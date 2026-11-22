@@ -85,6 +85,18 @@ public final class ClientScreens {
         }
     }
 
+    public static void openFirstStone(rafasconquest.net.ConquestNetwork.FirstStoneView view) {
+        Minecraft.getInstance().setScreen(new FirstStoneScreen(view));
+    }
+
+    /** The city manager over a founded city, which the client's world map doesn't have. */
+    public static void openFoundedCity(rafasconquest.net.ConquestNetwork.CityOpen open) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            mc.setScreen(new CityManagerScreen(rafasconquest.peerage.FirstStone.city(open.x(), open.z(), open.province()), open.name()));
+        }
+    }
+
     /** The server has the player in a court hall, out of session; or ({@code back}) over their city again. */
     public static void openCourtView(boolean back) {
         if (!back) {

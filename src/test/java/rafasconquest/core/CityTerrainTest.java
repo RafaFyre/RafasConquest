@@ -26,6 +26,28 @@ class CityTerrainTest {
     }
 
     @Test
+    void fieldClimbsFromTheCityToTheLand() {
+        int off = CityTerrain.OFF;
+        int n = 6;
+        int[] land = new int[n * n];
+        int[] fixed = new int[n * n];
+        for (int j = 0; j < n; j++) {
+            for (int i = 0; i < n; i++) {
+                land[j * n + i] = i == 0 || i == n - 1 ? off : 70; // the last column is left out
+                fixed[j * n + i] = i == 0 ? 64 : off; // the city's edge
+            }
+        }
+        int[] out = CityTerrain.field(land, fixed, n);
+        for (int j = 0; j < n; j++) {
+            assertEquals(64, out[j * n], "the city keeps its level");
+            for (int i = 1; i < n - 1; i++) {
+                assertEquals(64 + i, out[j * n + i], "one up a tile from the city");
+            }
+            assertEquals(off, out[j * n + n - 1], "left out stays out");
+        }
+    }
+
+    @Test
     void easingStartsThirtyBlocksPastTheWall() {
         int outset = 12;
         for (int cells : new int[]{4, 9}) {

@@ -1,13 +1,27 @@
 package rafasconquest.peerage;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.LongArrayTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.Mth;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.JigsawReplacementProcessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorType;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -46,34 +60,66 @@ public final class CityStock extends SavedData {
     private static final int COLUMNS_PER_TICK = 128;
 
     public enum Resource {
-        POPULATION("Population"), WORKERS("Workers"), HOUSING("Housing"), FOOD("Food"), LUXURY("Luxury goods"),
-        RAW("Raw materials"), HIGH_GRADE("High grade materials"), GOLD("Gold");
+        POPULATION("Population", false), WORKERS("Workers", false), HOUSING("Housing", false), FOOD("Food", true),
+        LUXURY("Luxury goods", true), RAW("Raw materials", true), HIGH_GRADE("High grade materials", true), GOLD("Gold", false);
 
         public final String label;
+        /** Kept in the city's stockpile, up to its {@link #capacity}. */
+        public final boolean stored;
 
-        Resource(String label) {
+        Resource(String label, boolean stored) {
             this.label = label;
+            this.stored = stored;
         }
     }
 
     public static final int DISTRICT_GOLD = 40;
     public static final int DISTRICT_RAW = 200;
 
-    /** What a district is for; its buildings come from its style's {@code city/districts/<name>} folder. */
+    /** What a district is for. Its buildings are vanilla plains village houses rebuilt wholly in the district's own block. */
     public enum District {
-        HOUSING("Housing", 0xC08A50), FOOD("Food", 0x78B040), EXTRACTION("Extraction", 0x9A9A9A), INDUSTRIAL("Industrial", 0xB85A30),
-        LOGISTICS("Logistics", 0x4A88C8);
+        HOUSING("Housing", 0xC08A50, Blocks.BLUE_WOOL, Blocks.BLUE_WOOL, Blocks.BLUE_WOOL,
+                "small_house_1", "small_house_2", "small_house_3", "small_house_4", "small_house_5", "small_house_6",
+                "small_house_7", "small_house_8", "medium_house_1", "medium_house_2", "big_house_1"),
+        FOOD("Food", 0x78B040, Blocks.PRISMARINE, Blocks.PRISMARINE_STAIRS, Blocks.PRISMARINE_SLAB,
+                "butcher_shop_1", "butcher_shop_2", "shepherds_house_1", "fisher_cottage_1", "animal_pen_1", "animal_pen_2",
+                "small_farm_1", "large_farm_1"),
+        EXTRACTION("Extraction", 0x9A9A9A, Blocks.YELLOW_GLAZED_TERRACOTTA, Blocks.YELLOW_GLAZED_TERRACOTTA, Blocks.YELLOW_GLAZED_TERRACOTTA,
+                "masons_house_1", "tool_smith_1", "medium_house_1", "medium_house_2", "tannery_1"),
+        INDUSTRIAL("Industrial", 0xB85A30, Blocks.BRICKS, Blocks.BRICK_STAIRS, Blocks.BRICK_SLAB,
+                "armorer_house_1", "tool_smith_1", "weaponsmith_1", "masons_house_1", "tannery_1", "fletcher_house_1"),
+        LOGISTICS("Logistics", 0x4A88C8, Blocks.CYAN_WOOL, Blocks.CYAN_WOOL, Blocks.CYAN_WOOL,
+                "cartographer_1", "library_1", "library_2", "stable_1", "stable_2");
 
         public final String label;
         public final int rgb;
+        final Block full;
+        final Block stairs;
+        final Block slab;
+        /** Vanilla pieces, as {@code minecraft:village/plains/houses/plains_<name>}. */
+        final String[] vanilla;
 
-        District(String label, int rgb) {
+        District(String label, int rgb, Block full, Block stairs, Block slab, String... vanilla) {
             this.label = label;
             this.rgb = rgb;
+            this.full = full;
+            this.stairs = stairs;
+            this.slab = slab;
+            this.vanilla = vanilla;
         }
 
-        public String slot() {
-            return "city/districts/" + name().toLowerCase(java.util.Locale.ROOT);
+        /** A vanilla piece's block in this district's material: every block but air, stairs and slabs keeping their shape where the material has them. */
+        BlockState material(BlockState s) {
+            if (s.isAir()) {
+                return s;
+            }
+            if (s.getBlock() instanceof StairBlock) {
+                return stairs.withPropertiesOf(s);
+            }
+            if (s.getBlock() instanceof SlabBlock) {
+                return slab.withPropertiesOf(s);
+            }
+            return full.defaultBlockState();
         }
     }
 
@@ -87,6 +133,15 @@ public final class CityStock extends SavedData {
         final List<Long> pending = new ArrayList<>();
         /** Districts by plate, as {@link District} ordinals. */
         final Map<Long, Integer> districts = new java.util.LinkedHashMap<>();
+        /** The level of each height tile ({@link CityPlates#tileAt}) of the flat and levelling plates. */
+        final Map<Long, Integer> heights = new HashMap<>();
+
+        /** The level of the ground under (x, z): the city's own over its box. */
+        int heightAt(CityPlates p, double x, double z) {
+            int bx = (int) Math.floor(x);
+            int bz = (int) Math.floor(z);
+            return p.inBoxArea(bx, bz) ? p.plateY() : heights.getOrDefault(p.tileAt(bx, bz), p.plateY());
+        }
         /** Main roads, {x1, z1, x2, z2} ({@link CityPlates}). */
         final List<int[]> roads = new ArrayList<>();
         /** Special buildings put down: their files, footprints {minX, minZ, maxX, maxZ} and quarter turns. */
@@ -97,14 +152,44 @@ public final class CityStock extends SavedData {
         }
         /** Columns of the first pending plate already levelled; not saved, so a restart levels it again from the start. */
         int column;
+        /** District plates and special buildings (by index) still going up: ticks left. */
+        final Map<Long, Integer> building = new HashMap<>();
+        final Map<Integer, Integer> specialBuilding = new HashMap<>();
+        /** Workers staffing each built district plate and special building (by index). */
+        final Map<Long, Integer> staff = new HashMap<>();
+        final Map<Integer, Integer> specialStaff = new HashMap<>();
 
+        /** Workers taken: levelling plates, builders, and those staffing districts and buildings. */
         int busyWorkers() {
-            return pending.size() * FLATTEN_WORKERS;
+            return pending.size() * FLATTEN_WORKERS + (building.size() + specialBuilding.size()) * BUILD_WORKERS
+                    + staff.values().stream().mapToInt(Integer::intValue).sum() + specialStaff.values().stream().mapToInt(Integer::intValue).sum();
         }
+
+        int freeWorkers(SeatCities.City c) {
+            return workforce(c) - busyWorkers();
+        }
+
+        /** The district plates of one kind joined to {@code plate} side by side (one district), in a fixed order. */
+        List<Long> group(long plate) {
+            return CityPlates.group(districts, plate);
+        }
+    }
+
+    /** Workers a district plate or special building takes to build (held while it goes up) and to run. */
+    public static final int BUILD_WORKERS = 100;
+    public static final int STAFF_PER_TILE = 100;
+    /** How long a district plate or special building takes to go up: 30 seconds. shortcut: one time for all; per kind when there are build costs per kind. */
+    public static final int BUILD_TICKS = 20 * 30;
+
+    /** A city's workforce: half its people. */
+    static int workforce(SeatCities.City c) {
+        return rafasconquest.people.RealmPlanner.population(c) / 2;
     }
 
     private final Map<Integer, Stock> cities = new HashMap<>();
     private static final Map<Integer, CityPlates> PLATES = new HashMap<>();
+    /** The ground the terrain plan laid over each map city's box, by world (x, z); a founded city's is its plate. */
+    private static final Map<Integer, CityTerrain.Heights> GROUND = new HashMap<>();
 
     static CityStock get(MinecraftServer server) {
         return SaveGuard.get(server, NAME, CityStock::new, CityStock::load);
@@ -117,14 +202,22 @@ public final class CityStock extends SavedData {
         });
     }
 
+    /** The city seating {@code province}: on the world map, or founded at a first stone. */
     @Nullable
-    private static SeatCities.City city(int province) {
+    static SeatCities.City city(int province) {
         BaseMap map = ConquestRuntime.map();
-        return map == null ? null : map.cities().stream().filter(c -> c.province() == province).findFirst().orElse(null);
+        SeatCities.City c = map == null ? null : map.cities().stream().filter(x -> x.province() == province).findFirst().orElse(null);
+        MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        FirstStone.Founded f = c != null || server == null ? null : FirstStone.founded(server, province);
+        return f != null ? f.city() : c;
     }
 
-    /** The plate grid round a city, from the terrain plan that built it. */
+    /** The plate grid round a city, from the terrain plan that built it (a founded city's: its walled plot). */
     static CityPlates plates(ServerLevel level, SeatCities.City c) {
+        FirstStone.Founded f = FirstStone.founded(level.getServer(), c.province());
+        if (f != null) {
+            return f.plates();
+        }
         return PLATES.computeIfAbsent(c.province(), p -> {
             CityLayout.Site site = site(c);
             var chunks = level.getChunkSource();
@@ -138,6 +231,7 @@ public final class CityStock extends SavedData {
             int[] walled = {ox - o, oz - o, ox + plan.size() - 1 + o, oz + plan.size() - 1 + o};
             int[] h = CityLayout.harbourCut(site);
             int[] harbour = h == null ? null : new int[]{ox + h[0], oz + h[1], ox + h[2], oz + h[3]};
+            GROUND.put(p, (x, z) -> plan.level(x - ox, z - oz));
             return new CityPlates(ox + plan.boxMin(), oz + plan.boxMin(), plan.boxMax() - plan.boxMin() + 1, plan.plateY(), walled, harbour, c.annex());
         });
     }
@@ -154,6 +248,27 @@ public final class CityStock extends SavedData {
         return true;
     }
 
+    /**
+     * Adds {@code amount} of {@code r} to the stockpile of the city {@code player} holds, a stored good no further than
+     * the city's {@link #capacity}; what was done, or null if they hold no city.
+     */
+    @Nullable
+    public static String give(ServerPlayer player, Resource r, int amount) {
+        int province = Peerage.get(player.server).of(player.getUUID()).hold;
+        if (province < 0 || city(province) == null) {
+            return null;
+        }
+        CityStock data = get(player.server);
+        Stock s = data.stock(province);
+        int had = s.res[r.ordinal()];
+        long sum = (long) had + amount;
+        s.res[r.ordinal()] = (int) Math.min(r.stored ? Math.max(had, capacity(s)) : Integer.MAX_VALUE, sum);
+        data.setDirty();
+        CityManager.viewers(player.server, province).forEach(pl -> send(pl, province));
+        int now = s.res[r.ordinal()];
+        return r.label + ": " + had + " → " + now + (now < sum ? " (the city's store holds " + capacity(s) + ")" : "");
+    }
+
     /** A player orders the plates {@code wanted} round the city seating {@code province} flattened: only their own city. */
     public static void flatten(ServerPlayer player, int province, Collection<Long> wanted) {
         SeatCities.City c = city(province);
@@ -164,7 +279,8 @@ public final class CityStock extends SavedData {
         Stock s = data.stock(province);
         Set<Long> reach = new LinkedHashSet<>(s.flat);
         reach.addAll(s.pending);
-        List<Long> ok = plates(player.server.overworld(), c).accept(wanted, reach);
+        CityPlates p = plates(player.server.overworld(), c);
+        List<Long> ok = p.accept(wanted, reach);
         int n = ok.size();
         int gold = n * FLATTEN_GOLD;
         int workers = n * FLATTEN_WORKERS;
@@ -172,19 +288,62 @@ public final class CityStock extends SavedData {
             player.sendSystemMessage(Component.literal("None of those plates can be flattened: each must touch the city or flat ground."));
         } else if (s.res[Resource.GOLD.ordinal()] < gold) {
             player.sendSystemMessage(Component.literal("Flattening " + n + " plates needs " + gold + " gold."));
-        } else if (s.res[Resource.WORKERS.ordinal()] - s.busyWorkers() < workers) {
+        } else if (s.freeWorkers(c) < workers) {
             player.sendSystemMessage(Component.literal("Flattening " + n + " plates needs " + workers + " free workers."));
         } else {
             s.res[Resource.GOLD.ordinal()] -= gold;
             s.pending.addAll(ok);
+            s.heights.putAll(field(player.server.overworld(), p, s, ok, GROUND.getOrDefault(province, (x, z) -> p.plateY())));
             data.setDirty();
         }
         send(player, province);
     }
 
     /**
+     * The levels of the height tiles of {@code plates}, laid as the city generator lays its own ground: following the
+     * land in 1-block steps a tile, carried on from the city's ground and the plates levelled before round them.
+     */
+    static Map<Long, Integer> field(ServerLevel level, CityPlates p, Stock s, List<Long> plates, CityTerrain.Heights city) {
+        Set<Long> fresh = new java.util.HashSet<>(plates);
+        int i0 = plates.stream().mapToInt(CityPlates::i).min().orElse(0) - 1; // one plate round: the ground they carry on from
+        int j0 = plates.stream().mapToInt(CityPlates::j).min().orElse(0) - 1;
+        int n = CityPlates.TILES * (Math.max(plates.stream().mapToInt(CityPlates::i).max().orElse(0) + 2 - i0,
+                plates.stream().mapToInt(CityPlates::j).max().orElse(0) + 2 - j0));
+        int[] land = new int[n * n];
+        int[] fixed = new int[n * n];
+        java.util.Arrays.fill(land, CityTerrain.OFF);
+        java.util.Arrays.fill(fixed, CityTerrain.OFF);
+        int t = CityTerrain.TILE;
+        for (int b = 0; b < n; b++) {
+            for (int a = 0; a < n; a++) {
+                long plate = CityPlates.key(i0 + a / CityPlates.TILES, j0 + b / CityPlates.TILES);
+                int x = p.minX(i0) + a * t + t / 2;
+                int z = p.minZ(j0) + b * t + t / 2;
+                if (fresh.contains(plate)) {
+                    land[b * n + a] = Math.max(level.getSeaLevel() - 1, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1);
+                } else if (p.inBoxArea(x, z)) {
+                    fixed[b * n + a] = city.at(x, z);
+                } else if (s.flat.contains(plate) || s.pending.contains(plate)) {
+                    fixed[b * n + a] = s.heightAt(p, x, z);
+                }
+            }
+        }
+        int[] out = CityTerrain.field(land, fixed, n);
+        Map<Long, Integer> levels = new HashMap<>();
+        for (int b = 0; b < n; b++) {
+            for (int a = 0; a < n; a++) {
+                if (land[b * n + a] != CityTerrain.OFF) {
+                    levels.put(p.tileAt(p.minX(i0) + a * t, p.minZ(j0) + b * t), out[b * n + a]);
+                }
+            }
+        }
+        return levels;
+    }
+
+    /**
      * A player orders districts of one kind on the plates {@code wanted} round the city seating {@code province}: flat
-     * plates touching the city or a district. Each is paid for and built at once.
+     * plates touching the city or a district. Each is paid for at once and goes up over {@link #BUILD_TICKS}, holding
+     * {@link #BUILD_WORKERS} builders till then.
      */
     public static void placeDistricts(ServerPlayer player, int province, int kind, Collection<Long> wanted) {
         SeatCities.City c = city(province);
@@ -203,21 +362,16 @@ public final class CityStock extends SavedData {
             player.sendSystemMessage(Component.literal("A district needs flat ground touching the city, another district or a main road."));
         } else if (s.res[Resource.GOLD.ordinal()] < n * DISTRICT_GOLD || s.res[Resource.RAW.ordinal()] < n * DISTRICT_RAW) {
             player.sendSystemMessage(Component.literal(n + " districts need " + n * DISTRICT_GOLD + " gold and " + n * DISTRICT_RAW + " raw materials."));
+        } else if (s.freeWorkers(c) < n * BUILD_WORKERS) {
+            player.sendSystemMessage(Component.literal(n + " districts need " + n * BUILD_WORKERS + " free workers to build."));
         } else {
             s.res[Resource.GOLD.ordinal()] -= n * DISTRICT_GOLD;
             s.res[Resource.RAW.ordinal()] -= n * DISTRICT_RAW;
-            District d = District.values()[kind];
-            CityLayout.Site site = site(c);
-            boolean built = false;
             for (long k : ok) {
                 s.districts.put(k, kind);
-                built |= build(level, site, p, k, d, s.roads);
+                s.building.put(k, BUILD_TICKS);
             }
             data.setDirty();
-            if (!built) {
-                player.sendSystemMessage(Component.literal("No buildings in this city's style for " + d.label
-                        + " districts yet: add .nbt files to structures/style/<style>/" + d.slot() + "."));
-            }
         }
         send(player, province);
     }
@@ -226,19 +380,43 @@ public final class CityStock extends SavedData {
         return new CityLayout.Site(c.x(), c.z(), c.tier().ordinal() >= rafasconquest.core.TitleMap.Tier.KINGDOM.ordinal(), c.districts());
     }
 
-    /** Fills a district's plate with its style's buildings, packed as a city block's houses are; false if it has none. */
-    private static boolean build(ServerLevel level, CityLayout.Site site, CityPlates p, long plate, District d, List<int[]> roads) {
-        List<rafasconquest.style.CityStyles.Building> buildings = rafasconquest.style.CityStyles.buildings(site, d.slot()).stream()
-                .filter(b -> b.x() <= CityPlates.PLATE && b.z() <= CityPlates.PLATE).toList();
-        if (buildings.isEmpty()) {
+    /** Fills a district's plate with vanilla plains village houses in the district's material, packed as a city block's are; false if none load. */
+    /** Each house stands on the height tile under its middle. */
+    private static boolean build(ServerLevel level, CityPlates p, long plate, Stock s, District d) {
+        List<StructureTemplate> templates = new ArrayList<>();
+        for (String name : d.vanilla) {
+            level.getStructureManager().get(ResourceLocation.withDefaultNamespace("village/plains/houses/plains_" + name))
+                    .filter(t -> t.getSize().getX() <= CityPlates.PLATE && t.getSize().getZ() <= CityPlates.PLATE)
+                    .ifPresent(templates::add);
+        }
+        if (templates.isEmpty()) {
             return false;
         }
-        List<rafasconquest.style.BlockPacker.Size> sizes = buildings.stream().map(b -> new rafasconquest.style.BlockPacker.Size(b.x(), b.z())).toList();
+        List<rafasconquest.style.BlockPacker.Size> sizes = templates.stream()
+                .map(t -> new rafasconquest.style.BlockPacker.Size(t.getSize().getX(), t.getSize().getZ())).toList();
         java.util.Random random = new java.util.Random(level.getSeed() ^ plate * 0x9E3779B97F4A7C15L);
         int x0 = p.minX(CityPlates.i(plate));
         int z0 = p.minZ(CityPlates.j(plate));
-        for (rafasconquest.style.BlockPacker.Placed b : rafasconquest.style.BlockPacker.pack(free(x0, z0, roads), CityPlates.PLATE, CityPlates.PLATE, sizes, random)) {
-            put(level, buildings.get(b.building()).file(), x0 + b.x(), p.plateY(), z0 + b.z(), b.turns());
+        StructureProcessor material = new StructureProcessor() {
+            @Override
+            public StructureTemplate.StructureBlockInfo processBlock(LevelReader l, BlockPos offset, BlockPos pos,
+                    StructureTemplate.StructureBlockInfo raw, StructureTemplate.StructureBlockInfo info, StructurePlaceSettings settings) {
+                return new StructureTemplate.StructureBlockInfo(info.pos(), d.material(info.state()), info.nbt());
+            }
+
+            @Override
+            protected StructureProcessorType<?> getType() {
+                return StructureProcessorType.NOP; // only ever used in place, never saved
+            }
+        };
+        for (rafasconquest.style.BlockPacker.Placed b : rafasconquest.style.BlockPacker.pack(free(x0, z0, s.roads), CityPlates.PLATE, CityPlates.PLATE, sizes, random)) {
+            StructureTemplate t = templates.get(b.building());
+            StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(Rotation.values()[Math.floorMod(b.turns(), 4)])
+                    .addProcessor(JigsawReplacementProcessor.INSTANCE).addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK).addProcessor(material);
+            var box = t.getBoundingBox(settings, BlockPos.ZERO);
+            int y = s.heightAt(p, x0 + b.x() + box.getXSpan() / 2.0, z0 + b.z() + box.getZSpan() / 2.0);
+            BlockPos origin = new BlockPos(x0 + b.x() - box.minX(), y, z0 + b.z() - box.minZ());
+            t.placeInWorld(level, origin, origin, settings, level.getRandom(), 2);
         }
         return true;
     }
@@ -259,13 +437,84 @@ public final class CityStock extends SavedData {
     record Special(String file, int[] box, int turns) {
     }
 
+    /** The Store House: a 25 × 25 shed of chests, built in code; listed with the special buildings under this name. */
+    public static final String STORE_HOUSE = "Store House";
+    public static final int STORE_HOUSE_SIZE = 25;
+    public static final int STORE_HOUSE_GOLD = 10;
+    public static final int STORE_HOUSE_RAW = 10;
+    /** Each stored resource a city holds at most: this much, and {@link #STORE_HOUSE_HOLDS} more per Store House. */
+    public static final int BASE_STORE = 500;
+    public static final int STORE_HOUSE_HOLDS = 1000;
+
+    /** How much of each stored resource ({@link Resource#stored}) the city can hold. */
+    static int capacity(Stock s) {
+        int built = 0;
+        for (int i = 0; i < s.specials.size(); i++) {
+            if (s.specials.get(i).file().equals(STORE_HOUSE) && !s.specialBuilding.containsKey(i)) {
+                built++;
+            }
+        }
+        return BASE_STORE + STORE_HOUSE_HOLDS * built;
+    }
+
+    /** Puts up a special building put down before, on the ground under its middle. */
+    private static void raise(ServerLevel level, CityPlates p, Stock s, Special sp) {
+        int[] box = sp.box();
+        int y = s.heightAt(p, (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0);
+        if (sp.file().equals(STORE_HOUSE)) {
+            storeHouse(level, box, y, sp.turns());
+        } else {
+            put(level, sp.file(), box[0], y, box[1], sp.turns());
+        }
+    }
+
+    /**
+     * A player sets the workers staffing a built district (the plates of one kind joined to {@code plate}) or special
+     * building ({@code special} ≥ 0, by index): {@code delta} more or fewer, within free workers and what it needs;
+     * {@link Integer#MAX_VALUE} fills it, {@link Integer#MIN_VALUE} empties it.
+     */
+    public static void staff(ServerPlayer player, int province, long plate, int special, int delta) {
+        SeatCities.City c = city(province);
+        if (c == null || Peerage.get(player.server).of(player.getUUID()).hold != province) {
+            return;
+        }
+        CityStock data = get(player.server);
+        Stock s = data.stock(province);
+        int free = Math.max(0, s.freeWorkers(c));
+        if (special >= 0) {
+            if (special < s.specials.size() && !s.specialBuilding.containsKey(special)) {
+                int now = s.specialStaff.getOrDefault(special, 0);
+                int want = Mth.clamp(delta == Integer.MAX_VALUE ? STAFF_PER_TILE : delta == Integer.MIN_VALUE ? 0 : now + delta, 0, STAFF_PER_TILE);
+                s.specialStaff.put(special, Math.min(want, now + free));
+            }
+        } else {
+            List<Long> group = s.group(plate).stream().filter(k -> !s.building.containsKey(k)).toList();
+            int now = group.stream().mapToInt(k -> s.staff.getOrDefault(k, 0)).sum();
+            int need = group.size() * STAFF_PER_TILE;
+            int want = Mth.clamp(delta == Integer.MAX_VALUE ? need : delta == Integer.MIN_VALUE ? 0 : now + delta, 0, need);
+            int left = Math.min(want, now + free);
+            for (long k : group) { // filled plate by plate, in order
+                int put = Math.min(STAFF_PER_TILE, left);
+                s.staff.put(k, put);
+                left -= put;
+            }
+        }
+        s.staff.values().removeIf(v -> v == 0);
+        s.specialStaff.values().removeIf(v -> v == 0);
+        data.setDirty();
+        send(player, province);
+    }
+
     private static List<CityStyles.Building> specialKinds(CityLayout.Site site) {
-        return CityStyles.buildings(site, SPECIALS);
+        List<CityStyles.Building> kinds = new ArrayList<>();
+        kinds.add(new CityStyles.Building(STORE_HOUSE, STORE_HOUSE_SIZE, 6, STORE_HOUSE_SIZE));
+        kinds.addAll(CityStyles.buildings(site, SPECIALS));
+        return kinds;
     }
 
     /**
      * A player puts down special buildings round the city seating {@code province}, each centred on its spot and
-     * checked beside those before it. Free for now.
+     * checked beside those before it. Free for now, but for the Store House.
      */
     public static void placeSpecials(ServerPlayer player, int province, List<ConquestNetwork.SpecialOrder> wanted) {
         SeatCities.City c = city(province);
@@ -282,15 +531,71 @@ public final class CityStock extends SavedData {
             int turns = Math.floorMod(o.turns(), 4);
             int[] box = b == null ? null : CityPlates.footprint(o.x(), o.z(), b.x(), b.z(), turns);
             String problem = box == null ? "That building is not in this city's style" : p.specialProblem(box, s.flat, s.districts.keySet(), s.roads, s.boxes());
+            boolean store = b != null && b.file().equals(STORE_HOUSE);
+            if (problem == null && store && (s.res[Resource.GOLD.ordinal()] < STORE_HOUSE_GOLD || s.res[Resource.RAW.ordinal()] < STORE_HOUSE_RAW)) {
+                problem = "A Store House needs " + STORE_HOUSE_GOLD + " gold and " + STORE_HOUSE_RAW + " raw materials";
+            }
+            if (problem == null && s.freeWorkers(c) < BUILD_WORKERS) {
+                problem = "Building it needs " + BUILD_WORKERS + " free workers";
+            }
             if (problem != null) {
                 player.sendSystemMessage(Component.literal(problem + "."));
                 break;
             }
-            s.specials.add(new Special(b.file(), box, turns));
-            put(level, b.file(), box[0], p.plateY(), box[1], turns);
+            s.specials.add(new Special(b.file(), box, turns)); // its ground is kept from now; it goes up in tick()
+            s.specialBuilding.put(s.specials.size() - 1, BUILD_TICKS);
+            if (store) {
+                s.res[Resource.GOLD.ordinal()] -= STORE_HOUSE_GOLD;
+                s.res[Resource.RAW.ordinal()] -= STORE_HOUSE_RAW;
+            }
             data.setDirty();
         }
         send(player, province);
+    }
+
+    /**
+     * Builds a Store House on {@code box}: an oak-framed spruce shed, 4 high under a slab roof, its door (3 wide) in the
+     * wall it is turned to (0 north, 1 east, 2 south, 3 west), filled with rows of chests about a cross of aisles.
+     */
+    private static void storeHouse(ServerLevel level, int[] box, int y, int turns) {
+        int midX = (box[0] + box[2]) / 2;
+        int midZ = (box[1] + box[3]) / 2;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int x = box[0]; x <= box[2]; x++) {
+            for (int z = box[1]; z <= box[3]; z++) {
+                boolean edgeX = x == box[0] || x == box[2];
+                boolean edgeZ = z == box[1] || z == box[3];
+                boolean door = switch (turns) {
+                    case 0 -> z == box[1] && Math.abs(x - midX) <= 1;
+                    case 1 -> x == box[2] && Math.abs(z - midZ) <= 1;
+                    case 2 -> z == box[3] && Math.abs(x - midX) <= 1;
+                    default -> x == box[0] && Math.abs(z - midZ) <= 1;
+                };
+                level.setBlock(pos.set(x, y, z), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+                for (int up = 1; up <= 4; up++) {
+                    BlockState state = Blocks.AIR.defaultBlockState();
+                    if (edgeX && edgeZ) {
+                        state = Blocks.OAK_LOG.defaultBlockState();
+                    } else if ((edgeX || edgeZ) && !(door && up <= 3)) {
+                        state = Blocks.SPRUCE_PLANKS.defaultBlockState();
+                    }
+                    level.setBlock(pos.setY(y + up), state, 2);
+                }
+                level.setBlock(pos.setY(y + 5), Blocks.SPRUCE_SLAB.defaultBlockState(), 2);
+                // Chest rows along x, one row in three left as an aisle, with aisles across the middle both ways.
+                boolean inside = !edgeX && !edgeZ && x > box[0] + 1 && x < box[2] - 1 && z > box[1] + 1 && z < box[3] - 1;
+                boolean aisle = Math.abs(x - midX) <= 1 || Math.abs(z - midZ) <= 1 || (z - box[1]) % 3 == 0;
+                if (inside && !aisle) {
+                    Direction face = (z - box[1]) % 3 == 1 ? Direction.NORTH : Direction.SOUTH;
+                    level.setBlock(pos.setY(y + 1), Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, face), 2);
+                }
+            }
+        }
+        // Lanterns hung over the middle aisles.
+        for (int d = -8; d <= 8; d += 4) {
+            level.setBlock(pos.set(midX + d, y + 4, midZ), Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true), 2);
+            level.setBlock(pos.set(midX, y + 4, midZ + d), Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true), 2);
+        }
     }
 
     /** A plate's room for buildings: whole, less the 4-block squares a road runs through (and a gap round them). */
@@ -347,9 +652,9 @@ public final class CityStock extends SavedData {
             int x = (int) Math.round(r[0] + t * (r[2] - r[0]));
             int z = (int) Math.round(r[1] + t * (r[3] - r[1]));
             fixed[k] = p.inBoxArea(x, z) || s.flat.contains(p.at(x, z));
-            h[k] = fixed[k] ? p.plateY() : level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+            h[k] = fixed[k] ? s.heightAt(p, x, z) : level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
         }
-        int[] steps = CityPlates.steps(h, fixed, p.plateY());
+        int[] steps = CityPlates.steps(h, fixed);
         BlockState slab = Blocks.COBBLESTONE_SLAB.defaultBlockState();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int[] col : CityPlates.columns(r)) {
@@ -373,9 +678,10 @@ public final class CityStock extends SavedData {
         }
     }
 
-    /** Levels a few columns of each city's first pending plate in turn; called each server tick. */
+    /** Levels a few columns of each city's first pending plate in turn, and counts down what is going up; called each server tick. */
     public static void tick(MinecraftServer server) {
         CityStock data = get(server);
+        buildTick(server, data);
         if (data.cities.values().stream().allMatch(s -> s.pending.isEmpty())) {
             return;
         }
@@ -391,7 +697,8 @@ public final class CityStock extends SavedData {
             long plate = s.pending.get(0);
             int area = CityPlates.PLATE * CityPlates.PLATE;
             while (budget-- > 0 && s.column < area) {
-                level(level, p.minX(CityPlates.i(plate)) + s.column % CityPlates.PLATE, p.minZ(CityPlates.j(plate)) + s.column / CityPlates.PLATE, p.plateY());
+                level(level, p.minX(CityPlates.i(plate)) + s.column % CityPlates.PLATE, p.minZ(CityPlates.j(plate)) + s.column / CityPlates.PLATE,
+                        s.heightAt(p, p.minX(CityPlates.i(plate)) + s.column % CityPlates.PLATE, p.minZ(CityPlates.j(plate)) + s.column / CityPlates.PLATE));
                 s.column++;
             }
             if (s.column >= area) {
@@ -412,8 +719,42 @@ public final class CityStock extends SavedData {
         }
     }
 
+    /** Counts down each district plate and special building going up; puts it up, freeing its builders, when done. */
+    private static void buildTick(MinecraftServer server, CityStock data) {
+        for (Map.Entry<Integer, Stock> e : data.cities.entrySet()) {
+            Stock s = e.getValue();
+            if (s.building.isEmpty() && s.specialBuilding.isEmpty()) {
+                continue;
+            }
+            s.building.replaceAll((k, t) -> t - 1);
+            s.specialBuilding.replaceAll((k, t) -> t - 1);
+            boolean done = s.building.containsValue(0) || s.specialBuilding.containsValue(0);
+            SeatCities.City c = done ? city(e.getKey()) : null;
+            if (c != null) {
+                ServerLevel level = server.overworld();
+                CityPlates p = plates(level, c);
+                s.building.forEach((k, t) -> {
+                    if (t <= 0) {
+                        build(level, p, k, s, District.values()[s.districts.get(k)]);
+                    }
+                });
+                s.specialBuilding.forEach((i, t) -> {
+                    if (t <= 0) {
+                        raise(level, p, s, s.specials.get(i));
+                    }
+                });
+            }
+            if (done) {
+                s.building.values().removeIf(t -> t <= 0);
+                s.specialBuilding.values().removeIf(t -> t <= 0);
+                data.setDirty();
+                CityManager.viewers(server, e.getKey()).forEach(pl -> send(pl, e.getKey()));
+            }
+        }
+    }
+
     /** One column to the plate's height: everything above cleared, gaps below filled with dirt, grass on top. */
-    private static void level(ServerLevel level, int x, int z, int plateY) {
+    static void level(ServerLevel level, int x, int z, int plateY) {
         int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
         for (int y = top; y > plateY; y--) {
@@ -438,10 +779,38 @@ public final class CityStock extends SavedData {
         }
         CityStock data = get(player.server);
         Stock s = data.stock(province);
-        ConquestNetwork.cityState(player, new ConquestNetwork.CityState(province, s.res.clone(), s.busyWorkers(),
-                plates(player.server.overworld(), c), new ArrayList<>(s.flat), new ArrayList<>(s.pending), new HashMap<>(s.districts), new ArrayList<>(s.roads),
+        int[] res = s.res.clone();
+        res[Resource.POPULATION.ordinal()] = rafasconquest.people.RealmPlanner.population(c);
+        res[Resource.WORKERS.ordinal()] = workforce(c);
+        List<Integer> specialStaff = new ArrayList<>();
+        List<Integer> specialBuilding = new ArrayList<>();
+        for (int i = 0; i < s.specials.size(); i++) {
+            specialStaff.add(s.specialStaff.getOrDefault(i, 0));
+            specialBuilding.add(s.specialBuilding.getOrDefault(i, 0));
+        }
+        ConquestNetwork.cityState(player, new ConquestNetwork.CityState(province, res, capacity(s), s.busyWorkers(),
+                plates(player.server.overworld(), c), new ArrayList<>(s.flat), new ArrayList<>(s.pending), new HashMap<>(s.districts), new HashMap<>(s.heights), new ArrayList<>(s.roads),
                 specialKinds(site(c)).stream().map(CityStyles.Building::file).toList(),
-                specialKinds(site(c)).stream().map(b -> new int[]{b.x(), b.z()}).toList(), new ArrayList<>(s.boxes())));
+                specialKinds(site(c)).stream().map(b -> new int[]{b.x(), b.z()}).toList(), new ArrayList<>(s.boxes()),
+                s.specials.stream().map(Special::file).toList(), new HashMap<>(s.building), new HashMap<>(s.staff), specialBuilding, specialStaff));
+    }
+
+    private static void putLongMap(CompoundTag tag, String name, Map<Long, Integer> map) {
+        tag.put(name + "Keys", new LongArrayTag(new ArrayList<>(map.keySet())));
+        tag.putIntArray(name, map.values().stream().mapToInt(Integer::intValue).toArray());
+    }
+
+    private static void getLongMap(CompoundTag tag, String name, Map<Long, Integer> map) {
+        long[] keys = tag.getLongArray(name + "Keys");
+        int[] values = tag.getIntArray(name);
+        for (int i = 0; i < Math.min(keys.length, values.length); i++) {
+            map.put(keys[i], values[i]);
+        }
+    }
+
+    /** An int-keyed map as {key, value, key, value, ...}. */
+    private static int[] pairs(Map<Integer, Integer> map) {
+        return map.entrySet().stream().flatMapToInt(e -> java.util.stream.IntStream.of(e.getKey(), e.getValue())).toArray();
     }
 
     @Override
@@ -453,6 +822,12 @@ public final class CityStock extends SavedData {
             one.put("flat", new LongArrayTag(new ArrayList<>(s.flat)));
             one.put("pending", new LongArrayTag(s.pending));
             one.put("districts", new LongArrayTag(new ArrayList<>(s.districts.keySet())));
+            one.put("heightTiles", new LongArrayTag(new ArrayList<>(s.heights.keySet())));
+            one.putIntArray("tileHeights", s.heights.values().stream().mapToInt(Integer::intValue).toArray());
+            putLongMap(one, "building", s.building);
+            putLongMap(one, "staff", s.staff);
+            one.putIntArray("specialBuilding", pairs(s.specialBuilding));
+            one.putIntArray("specialStaff", pairs(s.specialStaff));
             one.putIntArray("districtKinds", s.districts.values().stream().mapToInt(Integer::intValue).toArray());
             one.putIntArray("roads", s.roads.stream().flatMapToInt(java.util.Arrays::stream).toArray());
             net.minecraft.nbt.ListTag specials = new net.minecraft.nbt.ListTag();
@@ -489,6 +864,29 @@ public final class CityStock extends SavedData {
             for (int i = 0; i < Math.min(plates.length, kinds.length); i++) {
                 s.districts.put(plates[i], kinds[i]);
             }
+            long[] ht = one.getLongArray("heightTiles");
+            int[] th = one.getIntArray("tileHeights");
+            for (int i = 0; i < Math.min(ht.length, th.length); i++) {
+                s.heights.put(ht[i], th[i]);
+            }
+            long[] hp = one.getLongArray("heightPlates"); // saved before plates had height tiles: one level a plate
+            int[] hs = one.getIntArray("heights");
+            for (int i = 0; i < Math.min(hp.length, hs.length); i++) {
+                for (int k = 0; k < CityPlates.TILES * CityPlates.TILES; k++) {
+                    s.heights.put(CityPlates.key(CityPlates.i(hp[i]) * CityPlates.TILES + k % CityPlates.TILES,
+                            CityPlates.j(hp[i]) * CityPlates.TILES + k / CityPlates.TILES), hs[i]);
+                }
+            }
+            getLongMap(one, "building", s.building);
+            getLongMap(one, "staff", s.staff);
+            int[] sb = one.getIntArray("specialBuilding");
+            for (int i = 0; i + 1 < sb.length; i += 2) {
+                s.specialBuilding.put(sb[i], sb[i + 1]);
+            }
+            int[] ss = one.getIntArray("specialStaff");
+            for (int i = 0; i + 1 < ss.length; i += 2) {
+                s.specialStaff.put(ss[i], ss[i + 1]);
+            }
             int[] roads = one.getIntArray("roads");
             for (int i = 0; i + 3 < roads.length; i += 4) {
                 s.roads.add(java.util.Arrays.copyOfRange(roads, i, i + 4));
@@ -508,5 +906,6 @@ public final class CityStock extends SavedData {
     /** Cached grids are for this world only. */
     public static void clear() {
         PLATES.clear();
+        GROUND.clear();
     }
 }

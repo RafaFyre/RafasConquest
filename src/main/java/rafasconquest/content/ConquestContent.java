@@ -39,6 +39,11 @@ public final class ConquestContent {
             () -> new QuestBoardBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CARTOGRAPHY_TABLE)));
     public static final DeferredHolder<Item, Item> QUEST_BOARD_ITEM = ITEMS.register("quest_board",
             () -> new BlockItem(QUEST_BOARD.get(), new Item.Properties()));
+    /** The First Stone: founds a city in a county with none. */
+    public static final DeferredHolder<Block, Block> FIRST_STONE = BLOCKS.register("first_stone",
+            () -> new FirstStoneBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CHISELED_STONE_BRICKS)));
+    public static final DeferredHolder<Item, Item> FIRST_STONE_ITEM = ITEMS.register("first_stone",
+            () -> new BlockItem(FIRST_STONE.get(), new Item.Properties()));
     /** The Grand Strategy table: the player's fief over the world map. */
     public static final DeferredHolder<Block, Block> GRAND_STRATEGY = BLOCKS.register("grand_strategy",
             () -> new GrandStrategyBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CARTOGRAPHY_TABLE)));
@@ -215,6 +220,7 @@ public final class ConquestContent {
                 output.accept(COMMAND_TABLE_ITEM.get());
                 output.accept(WORLD_MAP.get());
                 output.accept(QUEST_BOARD_ITEM.get());
+                output.accept(FIRST_STONE_ITEM.get());
                 output.accept(GRAND_STRATEGY_ITEM.get());
                 output.accept(STRATEGY_BOARD_ITEM.get());
                 output.accept(GRAVEL_SLAB_ITEM.get());

@@ -40,7 +40,10 @@ final class CourtSession {
     private static final int EMOTE = 60;
     private static final int LEAVE = 300;
     private static final int GAP = 100;
-    private static final double INTERJECT = 0.45;
+    /** The chance an envoy speaks up after a petitioner's line, once {@link #HEARD_FIRST} of the plea has been heard. */
+    private static final double INTERJECT = 0.225;
+    /** The share of the petitioners' lines heard out before any envoy may speak up, rounded up to a whole line. */
+    private static final double HEARD_FIRST = 0.8;
     private static final int CROWDED = 30;
     private static final int HUSHED = 60;
     /** How far into the day's issues each city's court has got, by "province:day". */
@@ -255,13 +258,20 @@ final class CourtSession {
         List<Double> spoke = new ArrayList<>();
         double hushedUntil = -1;
         int lastEnvoy = -1;
+        int lines = 0;
+        for (int p = 0; p < petitioners.size(); p++) {
+            lines += issue.petitioners().get(p).says().size();
+        }
+        int quietFor = heardFirst(lines);
+        int heard = 0;
         for (int p = 0; p < petitioners.size(); p++) {
             List<String> says = issue.petitioners().get(p).says();
             for (int l = 0; l < says.size(); l++) {
                 Talk.View page = petitioner(p, fill(says.get(l)));
                 pages.add(page);
                 t += seconds(page);
-                if (t < hushedUntil || random.nextDouble() >= INTERJECT) {
+                heard++;
+                if (heard < quietFor || t < hushedUntil || random.nextDouble() >= INTERJECT) {
                     continue;
                 }
                 Talk.View envoy = interjection(court, issue, lastEnvoy);
@@ -293,6 +303,11 @@ final class CourtSession {
         }
         pages.add(judge(court, player));
         say(player, court, pages);
+    }
+
+    /** How many of a plea's {@code lines} are heard before an envoy may speak up: {@link #HEARD_FIRST} of them, rounded up. */
+    static int heardFirst(int lines) {
+        return (int) Math.ceil(lines * HEARD_FIRST - 1e-9); // 5 lines × 0.8 is 4.000…1 in doubles: still 4
     }
 
     /** An envoy speaks up for the judgement their faction likes best (one they like at all), not the one who spoke last. */

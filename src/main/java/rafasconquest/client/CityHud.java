@@ -87,6 +87,8 @@ final class CityHud {
     /** The city's stockpile by {@link rafasconquest.peerage.CityStock.Resource} ordinal, null until the server sends it. */
     @Nullable
     private int[] res;
+    /** How much of each stored resource the city can hold (its Store Houses). */
+    private int capacity;
     private int busy;
     private Runnable flatten;
     private Runnable districts;
@@ -149,7 +151,7 @@ final class CityHud {
     }
 
     /** The whole HUD on a window-sized image; returns its hover spots in reference units. */
-    static List<Spot> paint(BufferedImage img, String name, String date, long day, Runnable back, @Nullable int[] res, int busy, Runnable flatten, Runnable districts, Runnable roads,
+    static List<Spot> paint(BufferedImage img, String name, String date, long day, Runnable back, @Nullable int[] res, int capacity, int busy, Runnable flatten, Runnable districts, Runnable roads,
                             Runnable specials, Runnable map, Runnable court, Runnable ideas, CityFactions.Lineup lineup, IntConsumer faction) {
         float s = img.getWidth() / REF_W;
         float refH = img.getHeight() / s;
@@ -163,6 +165,7 @@ final class CityHud {
         sharp.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
         CityHud hud = new CityHud(g, sharp, refH);
         hud.res = res;
+        hud.capacity = capacity;
         hud.busy = busy;
         hud.flatten = flatten;
         hud.districts = districts;
@@ -450,7 +453,7 @@ final class CityHud {
     }
 
     private String amount(Resource r) {
-        return res == null ? "-" : Integer.toString(res[r.ordinal()]);
+        return res == null ? "-" : res[r.ordinal()] + (r.stored ? "/" + capacity : "");
     }
 
     private void medallion(float x, float y, String glyph, String name, String detail) {

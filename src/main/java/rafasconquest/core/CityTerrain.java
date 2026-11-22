@@ -320,6 +320,40 @@ public final class CityTerrain {
         return levels;
     }
 
+    /** A tile left out of {@link #field}: neither land to level nor ground already fixed. */
+    public static final int OFF = Integer.MIN_VALUE;
+
+    /**
+     * Levels ground round a city as its own tile field is levelled: {@code land} (n × n tiles, {@link #OFF} where left
+     * out) brought to the middle of the lowest field above it and the highest below it, neighbours (diagonals too) at
+     * most 1 apart, then held within 1 a tile of the {@code fixed} tiles (the city's ground and plates levelled
+     * before, OFF elsewhere), which keep their own level. OFF wherever {@code land} is.
+     */
+    public static int[] field(int[] land, int[] fixed, int n) {
+        int inf = 1 << 24;
+        int[] above = new int[n * n];
+        int[] below = new int[n * n];
+        int[] hi = new int[n * n];
+        int[] lo = new int[n * n];
+        for (int k = 0; k < n * n; k++) {
+            int v = fixed[k] != OFF ? fixed[k] : land[k];
+            above[k] = v == OFF ? inf : v;
+            below[k] = v == OFF ? inf : -v;
+            hi[k] = fixed[k] == OFF ? inf : fixed[k];
+            lo[k] = fixed[k] == OFF ? inf : -fixed[k];
+        }
+        lowestAbove(above, n);
+        lowestAbove(below, n); // negated: the highest field below the land
+        lowestAbove(hi, n); // each fixed tile's level plus its distance
+        lowestAbove(lo, n);
+        int[] out = new int[n * n];
+        for (int k = 0; k < n * n; k++) {
+            int mid = Math.floorDiv(above[k] - below[k], 2);
+            out[k] = fixed[k] != OFF ? fixed[k] : land[k] == OFF ? OFF : -lo[k] <= hi[k] ? Math.max(-lo[k], Math.min(hi[k], mid)) : Math.floorDiv(hi[k] - lo[k], 2);
+        }
+        return out;
+    }
+
     /** {@code v} for tiles [a0, a1] × [b0, b1], held within 1 a tile of each pin laid: their level ± their distance. */
     private static int within(List<int[]> laid, int a0, int b0, int a1, int b1, int v) {
         int lo = Integer.MIN_VALUE;

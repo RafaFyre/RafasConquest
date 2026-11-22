@@ -288,6 +288,53 @@ public final class CourtEnvoys {
         }
     }
 
+    /** Those stilled for the holder's entrance who walked about before it. */
+    private static final String STILLED = "rafasconquest_court_stilled";
+
+    /**
+     * The holder's entrance: everyone in the hall stands still, faces {@code holder} and bows their head ({@code down}),
+     * kept each tick as they pass; or, the holder seated, looks up again, and those who mingled before mingle again.
+     */
+    public static void homage(ServerLevel level, BlockPos o, int size, Entity holder, boolean down) {
+        for (Entity e : tagged(level, o, size, TAG)) {
+            if (down) {
+                if (e instanceof AbstractRecruitEntity r && !r.isNoAi()) {
+                    r.setNoAi(true);
+                    r.getNavigation().stop();
+                    r.addTag(STILLED);
+                }
+                face(e, (float) Math.toDegrees(Math.atan2(-(holder.getX() - e.getX()), holder.getZ() - e.getZ())));
+                e.setXRot(40);
+            } else {
+                e.setXRot(0);
+                if (e.removeTag(STILLED) && e instanceof AbstractRecruitEntity r) {
+                    r.setNoAi(false);
+                }
+            }
+        }
+    }
+
+    /** The walkway's half width about the rug's middle: the three-wide rug and a block either side. */
+    private static final double WALKWAY = 2.5;
+
+    /**
+     * Clears the walkway for the holder's entrance: anyone standing on or beside the rug, from the dais to the doors, is
+     * put just off it on their own side (done in the fade's black, before the hall is stilled by {@link #homage}).
+     */
+    public static void clearWalk(ServerLevel level, BlockPos o, int size) {
+        double mid = o.getX() + size / 2 + 0.5;
+        for (Entity e : tagged(level, o, size, TAG)) {
+            double off = e.getX() - mid;
+            if (Math.abs(off) < WALKWAY && e.getZ() > o.getZ() + 4) {
+                if (e instanceof AbstractRecruitEntity r) {
+                    r.getNavigation().stop();
+                    r.setHoldPos(new net.minecraft.world.phys.Vec3(mid + Math.copySign(WALKWAY + 0.5, off), e.getY(), e.getZ()));
+                }
+                e.teleportTo(mid + Math.copySign(WALKWAY + 0.5, off), e.getY(), e.getZ());
+            }
+        }
+    }
+
     /** A bow: kneeling down (crouched, head bent) or rising again. They stay still until sent walking ({@link #walk}). */
     public static void bow(Entity e, boolean down) {
         if (e instanceof AbstractRecruitEntity r) {

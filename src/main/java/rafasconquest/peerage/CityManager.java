@@ -31,7 +31,7 @@ public final class CityManager {
         if (map == null || player.level() != player.server.overworld() || Peerage.get(player.server).of(player.getUUID()).hold != province) {
             return;
         }
-        SeatCities.City city = map.cities().stream().filter(c -> c.province() == province).findFirst().orElse(null);
+        SeatCities.City city = CityStock.city(province);
         if (city == null) {
             return;
         }
@@ -61,6 +61,11 @@ public final class CityManager {
     static java.util.List<ServerPlayer> viewers(net.minecraft.server.MinecraftServer server, int province) {
         return VIEWING.entrySet().stream().filter(e -> e.getValue() == province)
                 .map(e -> server.getPlayerList().getPlayer(e.getKey())).filter(java.util.Objects::nonNull).toList();
+    }
+
+    /** Whether the player is looking over a city. */
+    public static boolean viewing(ServerPlayer player) {
+        return VIEWING.containsKey(player.getUUID());
     }
 
     /** Leaving the city manager (or the game): back where and as they were. Nothing if they were not away. */

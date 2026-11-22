@@ -592,7 +592,7 @@ public final class DistantArmyRenderer {
      * client lacks the chunk, or only Distant Horizons' terrain is on screen, it is that terrain's ground (else a whole
      * block stood at its middle's height, sunk into any slope); NaN where neither is known.
      */
-    private static double ground(double x, double z, double near) {
+    static double ground(double x, double z, double near) {
         Minecraft mc = Minecraft.getInstance();
         int bx = net.minecraft.util.Mth.floor(x);
         int bz = net.minecraft.util.Mth.floor(z);

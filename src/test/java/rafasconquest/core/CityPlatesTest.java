@@ -12,6 +12,18 @@ class CityPlatesTest {
     private final CityPlates plates = new CityPlates(0, 0, 100, 64, new int[]{30, 30, 69, 69}, null, null);
 
     @Test
+    void aDistrictIsThePlatesOfOneKindJoinedSideBySide() {
+        java.util.Map<Long, Integer> d = new java.util.HashMap<>();
+        d.put(CityPlates.key(0, 0), 1);
+        d.put(CityPlates.key(1, 0), 1);
+        d.put(CityPlates.key(1, 1), 1);
+        d.put(CityPlates.key(2, 0), 2); // another kind beside it
+        d.put(CityPlates.key(3, 3), 1); // same kind, apart
+        assertEquals(List.of(CityPlates.key(0, 0), CityPlates.key(1, 0), CityPlates.key(1, 1)), CityPlates.group(d, CityPlates.key(1, 1)));
+        assertEquals(List.of(), CityPlates.group(d, CityPlates.key(5, 5)));
+    }
+
+    @Test
     void platesTouchingTheBoxOrAnAcceptedOneAreAccepted() {
         long west = CityPlates.key(-1, 1);
         long further = CityPlates.key(-2, 1);
@@ -62,7 +74,7 @@ class CityPlatesTest {
         }
         boolean[] fixed = new boolean[24];
         fixed[0] = true; // starts on the city's flat ground at 64
-        int[] steps = CityPlates.steps(ground, fixed, 64);
+        int[] steps = CityPlates.steps(ground, fixed);
         assertEquals(List.of(64, 65, 66), java.util.Arrays.stream(steps).boxed().toList());
         assertEquals(List.of(64, 0), java.util.Arrays.stream(CityPlates.surface(steps, 3)).boxed().toList()); // full block
         assertEquals(List.of(65, 1), java.util.Arrays.stream(CityPlates.surface(steps, 5)).boxed().toList()); // slab up

@@ -104,7 +104,9 @@ public final class PlaceMusicClient {
             // shortcut: indoors is only quieter, no low-pass; that needs OpenAL EFX filters on the sound's channel.
             ambient.target = ambientVolume(mc.level.getBrightness(LightLayer.SKY, BlockPos.containing(mc.player.getEyePosition())));
         }
-        boolean atCourt = mc.player != null && mc.level != null && mc.level.dimension() == rafasconquest.peerage.Court.DIMENSION;
+        // Hushed while the holder walks in: only their footsteps until they sit.
+        boolean atCourt = mc.player != null && mc.level != null && mc.level.dimension() == rafasconquest.peerage.Court.DIMENSION
+                && !CourtEntrance.hushed();
         court = keep(mc, court, atCourt ? 1 : PlaceMusic.NONE, COURT_AMBIENT, SoundSource.AMBIENT, 0); // fades in from silence
         if (playing != null) {
             event.setMusic(null);

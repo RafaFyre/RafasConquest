@@ -9,7 +9,8 @@ import net.minecraft.world.level.levelgen.synth.ImprovedNoise;
 /**
  * The wind on cloth, after Physics Mod's: a steady push whose direction wanders over minutes and whose force varies
  * across the land, scaled by the weather (clear 0.1, rain +1, thunder +1.4, a third of those), plus fast gusts.
- * A slight breeze always blows; under a roof (below the highest blocking block in its column) that is all there is.
+ * Outdoors at least half a battle's wind always blows (all of it near a battle); under a roof (below the highest
+ * blocking block in its column) only a slight breeze.
  */
 public final class Wind {
     private static final ImprovedNoise NOISE = new ImprovedNoise(RandomSource.create(0x5EED_C107L));
@@ -24,6 +25,8 @@ public final class Wind {
      * evenly, so this flies them well out from the pole whatever the weather.
      */
     public static final double BATTLE = 80;
+    /** The share of {@link #BATTLE}'s wind that blows outdoors at all times, battle or none. */
+    private static final double ALWAYS = 0.5;
     /** How far (flat, blocks) from any formation of a battle its wind blows. */
     private static final double BATTLE_REACH = 400;
 
@@ -51,9 +54,9 @@ public final class Wind {
         double jitter = NOISE.noise(x / 4, z / 4, ticks / 2 + 71);
         double force = Mth.clamp((big * 0.5 + 0.5) * 0.7 + near * 0.125 + (jitter * 0.5 + 0.5) * 0.05, 0, 1);
         double push = Math.max(BREEZE, force * strength * PUSH * share);
-        if (rafasconquest.client.DistantArmies.near(x, z, BATTLE_REACH)) {
-            push = Math.max(push, BATTLE * (0.75 + 0.25 * force) * share);
-        }
+        // Always at least half a battle's wind outdoors; the whole of it near a battle.
+        double least = rafasconquest.client.DistantArmies.near(x, z, BATTLE_REACH) ? BATTLE : BATTLE * ALWAYS;
+        push = Math.max(push, least * (0.75 + 0.25 * force) * share);
         out[0] = Math.sin(angle) * push;
         out[2] = Math.cos(angle) * push;
         // Gusts: a direction changing every few seconds, a strength fluttering faster.

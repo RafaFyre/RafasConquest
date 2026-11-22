@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": ["CCC", "CDC", "CCC"],
+  "key": {
+    "C": { "item": "minecraft:cobblestone" },
+    "D": { "item": "minecraft:diamond" }
+  },
+  "result": { "id": "rafasconquest:first_stone" }
+}

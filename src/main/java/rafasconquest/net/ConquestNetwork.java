@@ -471,6 +471,27 @@ public final class ConquestNetwork {
                 .decoder(b -> new CourtView(b.readBoolean()))
                 .consumerMainThread((m, c) -> rafasconquest.client.ClientScreens.openCourtView(m.back()))
                 .add();
+        CHANNEL.messageBuilder(CourtEntrance.class, 65, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {
+                    b.writeBlockPos(m.throne());
+                    b.writeDouble(m.view().x);
+                    b.writeDouble(m.view().y);
+                    b.writeDouble(m.view().z);
+                })
+                .decoder(b -> new CourtEntrance(b.readBlockPos(), new net.minecraft.world.phys.Vec3(b.readDouble(), b.readDouble(), b.readDouble())))
+                .consumerMainThread((m, c) -> rafasconquest.client.CourtEntrance.start(m.throne(), m.view()))
+                .add();
+        CHANNEL.messageBuilder(CourtSeated.class, 66, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> {
+                })
+                .decoder(b -> new CourtSeated())
+                .consumerMainThread((m, c) -> {
+                    ServerPlayer player = SimpleChannel.sender(c);
+                    if (player != null) {
+                        rafasconquest.peerage.Court.seat(player);
+                    }
+                })
+                .add();
         CHANNEL.messageBuilder(CourtAct.class, 60, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> b.writeBoolean(m.hold()))
                 .decoder(b -> new CourtAct(b.readBoolean()))
@@ -480,6 +501,52 @@ public final class ConquestNetwork {
                         rafasconquest.peerage.Court.hold(player);
                     } else if (player != null) {
                         rafasconquest.peerage.Court.leaveView(player);
+                    }
+                })
+                .add();
+        CHANNEL.messageBuilder(FirstStoneView.class, 61, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {
+                    b.writeBlockPos(m.pos());
+                    b.writeUtf(m.title());
+                    b.writeUtf(m.problem());
+                    b.writeUtf(m.owner());
+                    b.writeCollection(m.close(), FriendlyByteBuf::writeUtf);
+                })
+                .decoder(b -> new FirstStoneView(b.readBlockPos(), b.readUtf(), b.readUtf(), b.readUtf(), b.readList(FriendlyByteBuf::readUtf)))
+                .consumerMainThread((m, c) -> rafasconquest.client.ClientScreens.openFirstStone(m))
+                .add();
+        CHANNEL.messageBuilder(FirstStoneFound.class, 62, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> b.writeBlockPos(m.pos()))
+                .decoder(b -> new FirstStoneFound(b.readBlockPos()))
+                .consumerMainThread((m, c) -> {
+                    ServerPlayer player = SimpleChannel.sender(c);
+                    if (player != null) {
+                        rafasconquest.peerage.FirstStone.found(player, m.pos());
+                    }
+                })
+                .add();
+        CHANNEL.messageBuilder(CityOpen.class, 63, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {
+                    b.writeInt(m.x());
+                    b.writeInt(m.z());
+                    b.writeVarInt(m.province());
+                    b.writeUtf(m.name());
+                })
+                .decoder(b -> new CityOpen(b.readInt(), b.readInt(), b.readVarInt(), b.readUtf()))
+                .consumerMainThread((m, c) -> rafasconquest.client.ClientScreens.openFoundedCity(m))
+                .add();
+        CHANNEL.messageBuilder(CityStaff.class, 64, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> {
+                    b.writeVarInt(m.province());
+                    b.writeLong(m.plate());
+                    b.writeInt(m.special());
+                    b.writeInt(m.delta());
+                })
+                .decoder(b -> new CityStaff(b.readVarInt(), b.readLong(), b.readInt(), b.readInt()))
+                .consumerMainThread((m, c) -> {
+                    ServerPlayer player = SimpleChannel.sender(c);
+                    if (player != null) {
+                        rafasconquest.peerage.CityStock.staff(player, m.province(), m.plate(), m.special(), m.delta());
                     }
                 })
                 .add();
@@ -521,12 +588,15 @@ public final class ConquestNetwork {
      * busy flattening, its plate grid, its flat plates, those still being levelled, and its districts (plate to
      * {@link rafasconquest.peerage.CityStock.District} ordinal).
      */
-    public record CityState(int province, int[] res, int busy, rafasconquest.core.CityPlates plates, List<Long> flat, List<Long> pending,
-                            Map<Long, Integer> districts, List<int[]> roads,
-                            List<String> specialFiles, List<int[]> specialSizes, List<int[]> specials) {
+    public record CityState(int province, int[] res, int capacity, int busy, rafasconquest.core.CityPlates plates, List<Long> flat, List<Long> pending,
+                            Map<Long, Integer> districts, Map<Long, Integer> heights, List<int[]> roads,
+                            List<String> specialFiles, List<int[]> specialSizes, List<int[]> specials,
+                            List<String> specialNames, Map<Long, Integer> building, Map<Long, Integer> staff,
+                            List<Integer> specialBuilding, List<Integer> specialStaff) {
         void write(FriendlyByteBuf b) {
             b.writeVarInt(province);
             b.writeVarIntArray(res);
+            b.writeVarInt(capacity);
             b.writeVarInt(busy);
             b.writeInt(plates.ax()).writeInt(plates.az()).writeVarInt(plates.boxSize()).writeInt(plates.plateY());
             for (int[] box : new int[][]{plates.walled(), plates.harbour(), plates.annex()}) {
@@ -538,15 +608,22 @@ public final class ConquestNetwork {
             b.writeCollection(flat, FriendlyByteBuf::writeLong);
             b.writeCollection(pending, FriendlyByteBuf::writeLong);
             b.writeMap(districts, FriendlyByteBuf::writeLong, FriendlyByteBuf::writeVarInt);
+            b.writeMap(heights, FriendlyByteBuf::writeLong, FriendlyByteBuf::writeInt);
             b.writeCollection(roads, FriendlyByteBuf::writeVarIntArray);
             b.writeCollection(specialFiles, FriendlyByteBuf::writeUtf);
             b.writeCollection(specialSizes, FriendlyByteBuf::writeVarIntArray);
             b.writeCollection(specials, FriendlyByteBuf::writeVarIntArray);
+            b.writeCollection(specialNames, FriendlyByteBuf::writeUtf);
+            b.writeMap(building, FriendlyByteBuf::writeLong, FriendlyByteBuf::writeVarInt);
+            b.writeMap(staff, FriendlyByteBuf::writeLong, FriendlyByteBuf::writeVarInt);
+            b.writeCollection(specialBuilding, FriendlyByteBuf::writeVarInt);
+            b.writeCollection(specialStaff, FriendlyByteBuf::writeVarInt);
         }
 
         static CityState read(FriendlyByteBuf b) {
             int province = b.readVarInt();
             int[] res = b.readVarIntArray();
+            int capacity = b.readVarInt();
             int busy = b.readVarInt();
             int ax = b.readInt();
             int az = b.readInt();
@@ -556,10 +633,12 @@ public final class ConquestNetwork {
             for (int i = 0; i < 3; i++) {
                 boxes[i] = b.readBoolean() ? b.readVarIntArray() : null;
             }
-            return new CityState(province, res, busy, new rafasconquest.core.CityPlates(ax, az, size, plateY, boxes[0], boxes[1], boxes[2]),
-                    b.readList(FriendlyByteBuf::readLong), b.readList(FriendlyByteBuf::readLong), b.readMap(FriendlyByteBuf::readLong, FriendlyByteBuf::readVarInt),
+            return new CityState(province, res, capacity, busy,new rafasconquest.core.CityPlates(ax, az, size, plateY, boxes[0], boxes[1], boxes[2]),
+                    b.readList(FriendlyByteBuf::readLong), b.readList(FriendlyByteBuf::readLong), b.readMap(FriendlyByteBuf::readLong, FriendlyByteBuf::readVarInt), b.readMap(FriendlyByteBuf::readLong, FriendlyByteBuf::readInt),
                     b.readList(FriendlyByteBuf::readVarIntArray), b.readList(FriendlyByteBuf::readUtf), b.readList(FriendlyByteBuf::readVarIntArray),
-                    b.readList(FriendlyByteBuf::readVarIntArray));
+                    b.readList(FriendlyByteBuf::readVarIntArray), b.readList(FriendlyByteBuf::readUtf),
+                    b.readMap(FriendlyByteBuf::readLong, FriendlyByteBuf::readVarInt), b.readMap(FriendlyByteBuf::readLong, FriendlyByteBuf::readVarInt),
+                    b.readList(FriendlyByteBuf::readVarInt), b.readList(FriendlyByteBuf::readVarInt));
         }
     }
 
@@ -1115,6 +1194,44 @@ public final class ConquestNetwork {
     public record CourtView(boolean back) {
     }
 
+    /**
+     * Server → client: The First Stone UI for the stone at {@code pos}: the county it stands in, why a city can't be
+     * founded there ("" if it can), the nation owning the land ("" if none) and the cities too close.
+     */
+    public record FirstStoneView(net.minecraft.core.BlockPos pos, String title, String problem, String owner, List<String> close) {
+    }
+
+    public static void firstStone(ServerPlayer player, FirstStoneView view) {
+        CHANNEL.send(player, view);
+    }
+
+    /**
+     * Client → server: staff the district joined to {@code plate} (when {@code special} is -1) or the special building
+     * {@code special} with {@code delta} more workers ({@link Integer#MAX_VALUE}: fill, {@link Integer#MIN_VALUE}: empty).
+     */
+    public record CityStaff(int province, long plate, int special, int delta) {
+    }
+
+    public static void cityStaff(int province, long plate, int special, int delta) {
+        CHANNEL.sendToServer(new CityStaff(province, plate, special, delta));
+    }
+
+    /** Client → server: found a city at the first stone at {@code pos}. */
+    public record FirstStoneFound(net.minecraft.core.BlockPos pos) {
+    }
+
+    public static void foundCity(net.minecraft.core.BlockPos pos) {
+        CHANNEL.sendToServer(new FirstStoneFound(pos));
+    }
+
+    /** Server → client: open the city manager over a founded city (one not on the client's world map). */
+    public record CityOpen(int x, int z, int province, String name) {
+    }
+
+    public static void cityOpen(ServerPlayer player, CityOpen open) {
+        CHANNEL.send(player, open);
+    }
+
     public static void courtView(ServerPlayer player, boolean back) {
         CHANNEL.send(player, new CourtView(back));
     }
@@ -1125,6 +1242,22 @@ public final class ConquestNetwork {
 
     public static void courtAct(boolean hold) {
         CHANNEL.sendToServer(new CourtAct(hold));
+    }
+
+    /** Server → client: Hold Court: walk in from the doors to the throne at {@code throne}, the camera starting at {@code view}. */
+    public record CourtEntrance(net.minecraft.core.BlockPos throne, net.minecraft.world.phys.Vec3 view) {
+    }
+
+    public static void courtEntrance(ServerPlayer player, net.minecraft.core.BlockPos throne, net.minecraft.world.phys.Vec3 view) {
+        CHANNEL.send(player, new CourtEntrance(throne, view));
+    }
+
+    /** Client → server: the walk-in reached the throne. */
+    public record CourtSeated() {
+    }
+
+    public static void courtSeated() {
+        CHANNEL.sendToServer(new CourtSeated());
     }
 
     public static void closeCityView(ServerPlayer player) {

@@ -119,6 +119,13 @@ public final class PveCommands {
                                 .then(Commands.literal("none").executes(ctx -> titleSet(ctx, EntityArgument.getPlayer(ctx, "player"), rafasconquest.peerage.NobleTitle.NONE)))
                                 .then(Commands.literal("knight").executes(ctx -> titleSet(ctx, EntityArgument.getPlayer(ctx, "player"), rafasconquest.peerage.NobleTitle.KNIGHT)))
                                 .then(Commands.literal("count").executes(ctx -> titleSet(ctx, EntityArgument.getPlayer(ctx, "player"), rafasconquest.peerage.NobleTitle.COUNT)))))
+                // Gold or raw materials into the stockpile of the city a player holds.
+                .then(Commands.literal("give").requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .then(Commands.literal("gold").then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                                        .executes(ctx -> give(ctx, rafasconquest.peerage.CityStock.Resource.GOLD))))
+                                .then(Commands.literal("raw").then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                                        .executes(ctx -> give(ctx, rafasconquest.peerage.CityStock.Resource.RAW))))))
                 // Testing: the nearest city's holder, stood beside the player, to talk to without travelling there.
                 .then(Commands.literal("holder").requires(source -> source.hasPermission(2))
                         .executes(PveCommands::holderHere))
@@ -656,6 +663,18 @@ public final class PveCommands {
      * Knights a player (or takes their knighthood) without their earning it, for testing: a noble enlists at a
      * barracks as a Major (rank 5). A landed player keeps their county.
      */
+    /** Adds gold or raw materials to the stockpile of the city the given player holds. */
+    private static int give(CommandContext<CommandSourceStack> ctx, rafasconquest.peerage.CityStock.Resource r) throws CommandSyntaxException {
+        net.minecraft.server.level.ServerPlayer player = EntityArgument.getPlayer(ctx, "player");
+        String result = rafasconquest.peerage.CityStock.give(player, r, IntegerArgumentType.getInteger(ctx, "amount"));
+        if (result == null) {
+            ctx.getSource().sendFailure(Component.literal(player.getName().getString() + " holds no city."));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal(result), true);
+        return 1;
+    }
+
     /** Spawns the holder of the city nearest the player two blocks in front of them, facing them. */
     private static int holderHere(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();

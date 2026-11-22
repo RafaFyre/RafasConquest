@@ -5,7 +5,6 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import rafasconquest.core.StreetWalks;
@@ -24,11 +23,17 @@ public final class ClientTownsfolk {
     /** Walking speed, blocks a tick (a stroll); each townsperson a little faster or slower. */
     private static final double SPEED = 0.045;
     /** Drawn within this many blocks. */
-    private static final double DRAWN_WITHIN = 96;
+    private static final double DRAWN_WITHIN = 128;
+    /** Drawn within this many blocks in the city manager. */
+    private static final double CITY_VIEW_WITHIN = 512;
     /** One walk cycle of the game's limb swing ({@code cos(swing * 0.6662)}), kept small for the shader's floats. */
     private static final double CYCLE = 2 * Math.PI / 0.6662;
+    /** Townsfolk sharing each stretch the server sends, each in their own place across the road, to fill the streets. */
+    static final int CROWD = 3;
+    /** How far off the road's middle line a townsperson may walk (the roads are 3 wide). */
+    private static final double LANE = 0.9;
 
-    private record Folk(StreetWalks.Walk walk, int skin, double start, double speed) {
+    private record Folk(StreetWalks.Walk walk, int skin, double start, double speed, double lane) {
     }
 
     private static List<Folk> folk = List.of();
@@ -41,7 +46,10 @@ public final class ClientTownsfolk {
         List<Folk> next = new ArrayList<>(walks.size());
         for (StreetWalks.Walk w : walks) {
             Random random = new Random(Double.hashCode(w.x0()) * 31L + Double.hashCode(w.z0()) * 961L + Double.hashCode(w.x1()));
-            next.add(new Folk(w, random.nextInt(SKINS), random.nextDouble() * 2 * w.length(), SPEED * (0.75 + random.nextDouble() * 0.5)));
+            for (int i = 0; i < CROWD; i++) {
+                next.add(new Folk(w, random.nextInt(SKINS), random.nextDouble() * 2 * w.length(),
+                        SPEED * (0.75 + random.nextDouble() * 0.5), (random.nextDouble() * 2 - 1) * LANE));
+            }
         }
         next.sort(java.util.Comparator.comparingInt(Folk::skin)); // one run per skin
         folk = next;
@@ -67,6 +75,8 @@ public final class ClientTownsfolk {
         }
         Vec3 eye = camera.getPosition();
         double ticks = mc.level.getGameTime() + partialTick;
+        // The city manager's camera circles the whole city from far out.
+        double within = DistantHorizonsLink.lodOnly() ? CITY_VIEW_WITHIN : DRAWN_WITHIN;
         RecruitFigures.begin();
         int skin = -1;
         for (Folk f : folk) {
@@ -74,20 +84,21 @@ public final class ClientTownsfolk {
             double length = w.length();
             double a = along(f.start() + f.speed() * ticks, length);
             double t = length == 0 ? 0 : Math.abs(a) / length;
-            double x = w.x0() + (w.x1() - w.x0()) * t;
-            double z = w.z0() + (w.z1() - w.z0()) * t;
+            double ux = (w.x1() - w.x0()) / Math.max(length, 1e-9);
+            double uz = (w.z1() - w.z0()) / Math.max(length, 1e-9);
+            // Sideways off the middle line: (-uz, ux) is across the road.
+            double x = w.x0() + (w.x1() - w.x0()) * t - uz * f.lane();
+            double z = w.z0() + (w.z1() - w.z0()) * t + ux * f.lane();
             double dx = x - eye.x;
             double dz = z - eye.z;
-            if (dx * dx + dz * dz > DRAWN_WITHIN * DRAWN_WITHIN) {
+            if (dx * dx + dz * dz > within * within) {
                 continue;
             }
-            int bx = net.minecraft.util.Mth.floor(x);
-            int bz = net.minecraft.util.Mth.floor(z);
-            if (!mc.level.hasChunk(bx >> 4, bz >> 4)) {
+            // The chunks' ground, or Distant Horizons' where only its terrain is drawn (the city manager).
+            double y = DistantArmyRenderer.ground(x, z, 0);
+            if (Double.isNaN(y)) {
                 continue;
             }
-            // MOTION_BLOCKING: the no-leaves map is server-only, empty on the client.
-            int y = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
             if (!frustum.isVisible(new AABB(x - 0.5, y, z - 0.5, x + 0.5, y + 2, z + 0.5))) {
                 continue;
             }
@@ -98,8 +109,8 @@ public final class ClientTownsfolk {
                 skin = f.skin();
             }
             double heading = a < 0 ? -1 : 1;
-            float fx = (float) (heading * (w.x1() - w.x0()) / Math.max(length, 1e-9));
-            float fz = (float) (heading * (w.z1() - w.z0()) / Math.max(length, 1e-9));
+            float fx = (float) (heading * ux);
+            float fz = (float) (heading * uz);
             // As the game animates a walk: 4 times the blocks a tick walked, at most 1.
             float amount = (float) Math.min(4 * f.speed(), 1);
             float swing = (float) ((amount * ticks) % CYCLE);

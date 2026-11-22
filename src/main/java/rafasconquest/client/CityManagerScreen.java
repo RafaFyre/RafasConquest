@@ -60,6 +60,9 @@ public class CityManagerScreen extends Screen {
     private double yaw = 45;
     private double pitch = 40;
     private double radius;
+    /** How far the point the camera circles has been moved (WASD) from the city's middle. */
+    private double panX;
+    private double panZ;
     private double groundY = Double.NaN;
     private final List<AbstractRecruitEntity> council = new ArrayList<>();
     /** A faction's Info scene over the city, opened by its icon at the bottom; its lit figure kept while the screen lasts. */
@@ -94,6 +97,15 @@ public class CityManagerScreen extends Screen {
     private int[] drag;
     /** The district kind being placed, a {@link CityStock.District} ordinal. */
     private int kind;
+    /** The district (one of its plates) or special building (by index, else -1) whose panel is open, from a right-click. */
+    @Nullable
+    private Long panelPlate;
+    private int panelSpecial = -1;
+    private static final int PANEL_W = 236;
+    private static final int PANEL_H = 84;
+    /** The panel's buttons: labels and the worker change each sends. */
+    private static final String[] STAFF_LABELS = {"None", "-100", "-10", "+10", "+100", "Full"};
+    private static final int[] STAFF_DELTAS = {Integer.MIN_VALUE, -100, -10, 10, 100, Integer.MAX_VALUE};
     private final List<Button> kinds = new ArrayList<>();
     private boolean paintAdd;
     private final Set<Long> selection = new LinkedHashSet<>();
@@ -359,7 +371,17 @@ public class CityManagerScreen extends Screen {
             Vec3 q = from.add(dir.scale(t));
             int x = Mth.floor(q.x);
             int z = Mth.floor(q.z);
-            if (minecraft.level.hasChunkAt(x, z) && q.y <= minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z)) {
+            // Past the loaded chunks, Distant Horizons' terrain (what is drawn there), else the view's ground height while it is read.
+            double h;
+            if (minecraft.level.hasChunkAt(x, z)) {
+                h = minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+            } else {
+                h = DistantHorizonsLink.ground(x, z);
+                if (Double.isNaN(h)) {
+                    h = groundY;
+                }
+            }
+            if (q.y <= h) {
                 return q;
             }
         }
@@ -377,50 +399,67 @@ public class CityManagerScreen extends Screen {
      * colour, picked gold (red: not allowed), the one under the mouse white.
      */
     public static void renderWorld(PoseStack pose, Camera cam) {
-        if (!(net.minecraft.client.Minecraft.getInstance().screen instanceof CityManagerScreen s) || s.mode == NONE || !s.mine()) {
+        if (!(net.minecraft.client.Minecraft.getInstance().screen instanceof CityManagerScreen s) || !s.mine()) {
             return;
         }
         CityPlates p = state.plates();
         Vec3 c = cam.getPosition();
+        if (s.mode == NONE) { // only the district or building whose panel is open
+            if (s.panelOpen()) {
+                RenderSystem.disableDepthTest();
+                if (s.panelSpecial >= 0) {
+                    int[] b = state.specials().get(s.panelSpecial);
+                    box(pose, c, height(p.at((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)), b, 0x30FFFFFF, 0xFFFFFFFF);
+                } else {
+                    for (long k : CityPlates.group(state.districts(), s.panelPlate)) {
+                        plate(pose, c, p, k, height(k), 0x30FFFFFF, 0xFFFFFFFF);
+                    }
+                }
+                RenderSystem.enableDepthTest();
+            }
+            return;
+        }
         List<Long> ok = s.accepted();
         RenderSystem.disableDepthTest(); // the city is Distant Horizons' terrain, not in the depth buffer
         for (long k : state.flat()) {
             Integer d = state.districts().get(k);
             if (d == null) {
-                plate(pose, c, p, k, 0, 0xA060C060);
+                plate(pose, c, p, k, height(k), 0, 0xA060C060);
             } else {
                 int rgb = CityStock.District.values()[d].rgb;
-                plate(pose, c, p, k, 0x50000000 | rgb, 0xE0000000 | rgb);
+                boolean up = !state.building().containsKey(k); // still going up: faint
+                plate(pose, c, p, k, height(k), (up ? 0x50000000 : 0x18000000) | rgb, (up ? 0xE0000000 : 0x80000000) | rgb);
             }
         }
         for (long k : state.pending()) {
-            plate(pose, c, p, k, 0x3060A0E0, 0xE060A0E0);
+            plate(pose, c, p, k, height(k), 0x3060A0E0, 0xE060A0E0);
         }
+        // Picked plates, at their own height.
         for (long k : s.selection) {
             boolean good = ok.contains(k);
-            plate(pose, c, p, k, good ? 0x40E0B040 : 0x40D8402C, good ? 0xFFE0B040 : 0xFFD8402C);
+            plate(pose, c, p, k, height(k), good ? 0x40E0B040 : 0x40D8402C, good ? 0xFFE0B040 : 0xFFD8402C);
         }
         if (s.mode != ROAD && s.hover != null && !s.selection.contains(s.hover)) {
-            plate(pose, c, p, s.hover, 0, s.allowed(s.hover, ok) ? 0xFFFFFFFF : 0xFFD8402C);
+            plate(pose, c, p, s.hover, height(s.hover), 0, s.allowed(s.hover, ok) ? 0xFFFFFFFF : 0xFFD8402C);
         }
         for (int[] r : state.roads()) {
             road(pose, c, p, r, 0x70FFFFFF);
         }
         for (int[] b : state.specials()) {
-            box(pose, c, p.plateY(), b, 0x30B080E0, 0xC0B080E0);
+            box(pose, c, height(p.at((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)), b, 0x30B080E0, 0xC0B080E0);
         }
         if (s.mode == SPECIAL) {
             List<ConquestNetwork.SpecialOrder> good = s.ordersAccepted();
             for (ConquestNetwork.SpecialOrder o : s.orders) {
                 int[] b = s.footprint(o);
                 if (b != null) {
-                    box(pose, c, p.plateY(), b, good.contains(o) ? 0x40E0B040 : 0x40D8402C, good.contains(o) ? 0xFFE0B040 : 0xFFD8402C);
+                    box(pose, c, height(p.at((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)), b, good.contains(o) ? 0x40E0B040 : 0x40D8402C, good.contains(o) ? 0xFFE0B040 : 0xFFD8402C);
                 }
             }
             ConquestNetwork.SpecialOrder o = s.hoverOrder();
             int[] b = o == null ? null : s.footprint(o);
             if (b != null) {
-                box(pose, c, p.plateY(), b, 0, s.hoverProblem() == null ? 0xFFFFFFFF : 0xFFD8402C);
+                box(pose, c, height(p.at((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0)), b, 0, s.hoverProblem() == null ? 0xFFFFFFFF : 0xFFD8402C);
             }
         }
         if (s.mode == ROAD) {
@@ -446,7 +485,7 @@ public class CityManagerScreen extends Screen {
             int bx = Mth.floor(x);
             int bz = Mth.floor(z);
             boolean flat = p.inBoxArea(bx, bz) || state.flat().contains(p.at(bx, bz));
-            double y = flat || level == null || !level.hasChunkAt(bx, bz) ? p.plateY() + 1 : level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
+            double y = flat || level == null || !level.hasChunkAt(bx, bz) ? heightAt(bx, bz) + 1 : level.getHeight(Heightmap.Types.MOTION_BLOCKING, bx, bz);
             Vec3 at = new Vec3(x, y, z);
             if (last != null) {
                 BattleSpotRing.strip(pose, cam, last, at, (float) CityPlates.ROAD_HALF, argb);
@@ -456,10 +495,165 @@ public class CityManagerScreen extends Screen {
     }
 
     /** One plate at the height it is levelled to: a fill (none if 0) and its outline. */
-    private static void plate(PoseStack pose, Vec3 cam, CityPlates p, long k, int fill, int line) {
+    private static void plate(PoseStack pose, Vec3 cam, CityPlates p, long k, int y, int fill, int line) {
         int x0 = p.minX(CityPlates.i(k));
         int z0 = p.minZ(CityPlates.j(k));
-        box(pose, cam, p.plateY(), new int[]{x0, z0, x0 + CityPlates.PLATE - 1, z0 + CityPlates.PLATE - 1}, fill, line);
+        box(pose, cam, y, new int[]{x0, z0, x0 + CityPlates.PLATE - 1, z0 + CityPlates.PLATE - 1}, fill, line);
+    }
+
+    // --- The panel of a district or special building: its workers, Frostpunk 2 style. ---
+
+    private boolean panelOpen() {
+        return mine() && (panelPlate != null && state.districts().containsKey(panelPlate)
+                || panelSpecial >= 0 && panelSpecial < state.specials().size());
+    }
+
+    /** Opens the panel of the special building or district under the mouse; closes it over anything else. */
+    private void openPanel(double mx, double my) {
+        panelPlate = null;
+        panelSpecial = -1;
+        Vec3 at = ground(mx, my);
+        if (at == null) {
+            return;
+        }
+        for (int i = 0; i < state.specials().size(); i++) {
+            int[] b = state.specials().get(i);
+            if (at.x >= b[0] && at.x < b[2] + 1 && at.z >= b[1] && at.z < b[3] + 1) {
+                panelSpecial = i;
+                return;
+            }
+        }
+        long k = state.plates().at(at.x, at.z);
+        if (state.districts().containsKey(k)) {
+            panelPlate = k;
+        }
+    }
+
+    private int panelX() {
+        return width - PANEL_W - 12;
+    }
+
+    private int panelY() {
+        return height / 2 - PANEL_H / 2;
+    }
+
+    /** A click on the open panel: a staffing button, or its close box. True if it was on the panel. */
+    private boolean panelClick(double mx, double my, int button) {
+        int x = panelX();
+        int y = panelY();
+        if (mx < x || my < y || mx >= x + PANEL_W || my >= y + PANEL_H) {
+            return false;
+        }
+        if (button == 0 && mx >= x + PANEL_W - 14 && my < y + 14) {
+            panelPlate = null;
+            panelSpecial = -1;
+            return true;
+        }
+        for (int b = 0; b < STAFF_LABELS.length; b++) {
+            int bx = x + 6 + b * 38;
+            int by = y + PANEL_H - 24;
+            if (button == 0 && mx >= bx && mx < bx + 36 && my >= by && my < by + 18 && !panelBuilding()) {
+                ConquestNetwork.cityStaff(city.province(), panelPlate == null ? 0 : panelPlate, panelSpecial, STAFF_DELTAS[b]);
+            }
+        }
+        return true;
+    }
+
+    /** Whether the panel's district or building is still all going up (nothing to staff yet). */
+    private boolean panelBuilding() {
+        if (panelSpecial >= 0) {
+            return state.specialBuilding().get(panelSpecial) > 0;
+        }
+        return CityPlates.group(state.districts(), panelPlate).stream().allMatch(state.building()::containsKey);
+    }
+
+    private void drawPanel(GuiGraphics g, int mouseX, int mouseY) {
+        int x = panelX();
+        int y = panelY();
+        g.fill(x, y, x + PANEL_W, y + PANEL_H, 0xE0201D18);
+        g.renderOutline(x, y, PANEL_W, PANEL_H, 0xFF8A7A50);
+        g.drawString(font, "x", x + PANEL_W - 10, y + 3, 0xFFA89F90, false);
+        String title;
+        int staffed;
+        int need;
+        int buildingLeft; // ticks till the last part is up, or 0
+        int parts = 1;
+        int partsBuilding = 0;
+        if (panelSpecial >= 0) {
+            title = shown(state.specialNames().get(panelSpecial));
+            staffed = state.specialStaff().get(panelSpecial);
+            need = CityStock.STAFF_PER_TILE;
+            buildingLeft = state.specialBuilding().get(panelSpecial);
+            partsBuilding = buildingLeft > 0 ? 1 : 0;
+            need = buildingLeft > 0 ? 0 : need;
+        } else {
+            List<Long> group = CityPlates.group(state.districts(), panelPlate);
+            parts = group.size();
+            title = CityStock.District.values()[state.districts().get(panelPlate)].label + " district · " + parts + " tile" + (parts == 1 ? "" : "s");
+            staffed = group.stream().mapToInt(k -> state.staff().getOrDefault(k, 0)).sum();
+            partsBuilding = (int) group.stream().filter(state.building()::containsKey).count();
+            need = (parts - partsBuilding) * CityStock.STAFF_PER_TILE;
+            buildingLeft = group.stream().mapToInt(k -> state.building().getOrDefault(k, 0)).max().orElse(0);
+        }
+        g.drawString(font, title, x + 6, y + 5, 0xFFE0C060, false);
+        int free = state.res()[CityStock.Resource.WORKERS.ordinal()] - state.busy();
+        g.drawString(font, "Workers: " + staffed + " / " + need + "   (free in the city: " + Math.max(0, free) + ")", x + 6, y + 20,
+                staffed < need ? 0xFFE08060 : 0xFFE8E0D0, false);
+        if (partsBuilding > 0) {
+            g.drawString(font, (partsBuilding == parts ? "Being built" : partsBuilding + " of " + parts + " tiles being built") + ": "
+                    + (buildingLeft + 19) / 20 + " s left (" + partsBuilding * CityStock.BUILD_WORKERS + " builders)", x + 6, y + 34, 0xFF60A0E0, false);
+        }
+        boolean active = !panelBuilding();
+        for (int b = 0; b < STAFF_LABELS.length; b++) {
+            int bx = x + 6 + b * 38;
+            int by = y + PANEL_H - 24;
+            boolean over = active && mouseX >= bx && mouseX < bx + 36 && mouseY >= by && mouseY < by + 18;
+            g.fill(bx, by, bx + 36, by + 18, !active ? 0xFF2A2620 : over ? 0xFF5A5040 : 0xFF3A342A);
+            g.renderOutline(bx, by, 36, 18, 0xFF8A7A50);
+            g.drawCenteredString(font, STAFF_LABELS[b], bx + 18, by + 5, active ? 0xFFE8E0D0 : 0xFF6A6460);
+        }
+    }
+
+    /** Why the city can't pay for {@code n} picked plates (flattening or districts), or null if it can. */
+    @Nullable
+    private String shortfall(int n) {
+        int[] res = state.res();
+        int gold = res[CityStock.Resource.GOLD.ordinal()];
+        if (mode == DISTRICT) {
+            int raw = res[CityStock.Resource.RAW.ordinal()];
+            if (gold < n * CityStock.DISTRICT_GOLD || raw < n * CityStock.DISTRICT_RAW) {
+                return n + " district" + (n == 1 ? "" : "s") + " need " + n * CityStock.DISTRICT_GOLD + " gold and " + n * CityStock.DISTRICT_RAW
+                        + " raw materials: the city has " + gold + " gold and " + raw;
+            }
+            int free = res[CityStock.Resource.WORKERS.ordinal()] - state.busy();
+            if (free < n * CityStock.BUILD_WORKERS) {
+                return n + " district" + (n == 1 ? "" : "s") + " need " + n * CityStock.BUILD_WORKERS + " free workers to build: the city has " + Math.max(0, free);
+            }
+        } else if (mode == SPECIAL) {
+            int free = res[CityStock.Resource.WORKERS.ordinal()] - state.busy();
+            if (free < n * CityStock.BUILD_WORKERS) {
+                return n + " building" + (n == 1 ? "" : "s") + " need " + n * CityStock.BUILD_WORKERS + " free workers to build: the city has " + Math.max(0, free);
+            }
+        } else if (mode == FLATTEN) {
+            int free = res[CityStock.Resource.WORKERS.ordinal()] - state.busy();
+            if (gold < n * CityStock.FLATTEN_GOLD || free < n * CityStock.FLATTEN_WORKERS) {
+                return "Flattening " + n + " plates needs " + n * CityStock.FLATTEN_GOLD + " gold and " + n * CityStock.FLATTEN_WORKERS
+                        + " free workers: the city has " + gold + " gold and " + free + " free";
+            }
+        }
+        return null;
+    }
+
+    /** The height a flat (or levelling) plate is levelled to at its middle; the city's own for any other. */
+    private static int height(long k) {
+        CityPlates p = state.plates();
+        return heightAt(p.minX(CityPlates.i(k)) + CityPlates.PLATE / 2, p.minZ(CityPlates.j(k)) + CityPlates.PLATE / 2);
+    }
+
+    /** The level of the ground under (x, z) on the city's box and flat plates (by height tile); the city's own elsewhere. */
+    private static int heightAt(int x, int z) {
+        CityPlates p = state.plates();
+        return p.inBoxArea(x, z) ? p.plateY() : state.heights().getOrDefault(p.tileAt(x, z), p.plateY());
     }
 
     /** A block box {minX, minZ, maxX, maxZ} on ground at {@code plateY}: a fill (none if 0) and its outline. */
@@ -497,14 +691,38 @@ public class CityManagerScreen extends Screen {
         place();
     }
 
+    /** Moves the point the camera circles with WASD, along the ground as the camera faces; faster the further out it is. */
+    private void pan() {
+        long window = minecraft.getWindow().getWindow();
+        int ahead = (down(window, org.lwjgl.glfw.GLFW.GLFW_KEY_W) ? 1 : 0) - (down(window, org.lwjgl.glfw.GLFW.GLFW_KEY_S) ? 1 : 0);
+        int side = (down(window, org.lwjgl.glfw.GLFW.GLFW_KEY_D) ? 1 : 0) - (down(window, org.lwjgl.glfw.GLFW.GLFW_KEY_A) ? 1 : 0);
+        if (ahead == 0 && side == 0) {
+            return;
+        }
+        double step = Math.max(1, radius * 0.04);
+        double yawR = Math.toRadians(yaw);
+        panX += (-Math.sin(yawR) * ahead - Math.cos(yawR) * side) * step;
+        panZ += (Math.cos(yawR) * ahead - Math.sin(yawR) * side) * step;
+        // Kept within a city's width of its middle, where the server has its chunks loaded.
+        double most = city.size();
+        panX = Mth.clamp(panX, -most, most);
+        panZ = Mth.clamp(panZ, -most, most);
+    }
+
+    private static boolean down(long window, int key) {
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(window, key);
+    }
+
     private void place() {
-        if (minecraft.level.hasChunkAt(city.x(), city.z())) {
-            groundY = minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, city.x(), city.z());
+        int fx = (int) Math.floor(city.x() + panX);
+        int fz = (int) Math.floor(city.z() + panZ);
+        if (minecraft.level.hasChunkAt(fx, fz)) {
+            groundY = minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING, fx, fz);
         } else if (Double.isNaN(groundY) && minecraft.player != null) {
             groundY = minecraft.player.getY() - 40; // the server holds the player 40 above the ground
         }
         Vec3 f = forward();
-        camera.setPos(city.x() + 0.5 - f.x * radius, groundY - f.y * radius, city.z() + 0.5 - f.z * radius);
+        camera.setPos(city.x() + panX + 0.5 - f.x * radius, groundY - f.y * radius, city.z() + panZ + 0.5 - f.z * radius);
         camera.setYRot((float) yaw);
         camera.setXRot((float) pitch);
     }
@@ -518,6 +736,9 @@ public class CityManagerScreen extends Screen {
 
     @Override
     public void tick() {
+        if (minecraft != null) {
+            pan();
+        }
         aim();
     }
 
@@ -572,9 +793,11 @@ public class CityManagerScreen extends Screen {
             String d = CityStock.District.values()[kind].label;
             String problem = mode == ROAD && drag != null ? dragProblem() : mode == SPECIAL ? hoverProblem() : null;
             String line = mode == SPECIAL
-                    ? specialFiles().isEmpty() ? "No special buildings in this city's style yet: add .nbt files to its " + CityStock.SPECIALS + " folder"
-                    : problem != null ? problem
-                    : n > 0 ? "Put down " + n + " building" + (n == 1 ? "" : "s") + " (free for now)"
+                    ? problem != null ? problem
+                    : n > 0 ? "Put down " + n + " building" + (n == 1 ? "" : "s") + " (Store House: " + CityStock.STORE_HOUSE_GOLD + " gold, "
+                            + CityStock.STORE_HOUSE_RAW + " raw materials; the rest free for now)"
+                    : specialFiles().size() > 0 && specialFiles().get(Math.floorMod(special, specialFiles().size())).equals(CityStock.STORE_HOUSE)
+                    ? "Store House: holds " + CityStock.STORE_HOUSE_HOLDS + " more of each good. R turns it"
                     : "Click to put it down: R turns it, right-drag turns the view"
                     : mode == ROAD
                     ? drag != null ? problem != null ? problem : Math.round(CityPlates.length(drag)) + " blocks"
@@ -584,10 +807,16 @@ public class CityManagerScreen extends Screen {
                     ? n == 0 ? "Click flat plates touching the city or a district: drag to paint, right-drag to turn"
                     : "Place " + n + " " + d + " district" + (n == 1 ? "" : "s") + ": " + n * CityStock.DISTRICT_GOLD + " gold, "
                     + n * CityStock.DISTRICT_RAW + " raw materials"
-                    : n == 0 ? "Click plates to flatten: drag to paint, right-drag to turn"
-                    : "Flatten " + n + " plates: " + n * CityStock.FLATTEN_GOLD + " gold, " + n * CityStock.FLATTEN_WORKERS + " workers";
-            g.drawString(font, line, 10, height - 118, problem != null ? 0xFFD8402C : 0xFFE6D7A6);
-            confirm.active = n > 0;
+                    : (n == 0 ? "Click plates to flatten: drag to paint, right-drag to turn"
+                    : "Flatten " + n + " plates: " + n * CityStock.FLATTEN_GOLD + " gold, " + n * CityStock.FLATTEN_WORKERS + " workers")
+                    + "  ·  the ground carries on from the city, following the land";
+            // What the city can't pay for, said here: the server's refusal goes to chat, which the view hides.
+            String cost = n == 0 ? null : shortfall(n);
+            if (cost != null) {
+                line = cost;
+            }
+            g.drawString(font, line, 10, height - 118, problem != null || cost != null ? 0xFFD8402C : 0xFFE6D7A6);
+            confirm.active = n > 0 && cost == null;
             confirm.render(g, mouseX, mouseY, partialTick); // not super.render: that would dim the city behind
             cancel.render(g, mouseX, mouseY, partialTick);
             for (Button b : kinds) {
@@ -595,6 +824,9 @@ public class CityManagerScreen extends Screen {
             }
             pick.render(g, mouseX, mouseY, partialTick);
             turn.render(g, mouseX, mouseY, partialTick);
+        }
+        if (mode == NONE && panelOpen()) {
+            drawPanel(g, mouseX, mouseY);
         }
 
         if (poster.shown()) {
@@ -626,7 +858,7 @@ public class CityManagerScreen extends Screen {
     /** Paints the HUD texture again if the window or the day has changed. */
     private void repaint(int w, int h) {
         long day = day();
-        String key = w + "x" + h + ":" + day + ":" + rafasconquest.client.map.GrandStrategyScreen.speed() + ":" + (mine() ? java.util.Arrays.toString(state.res()) + state.busy() : "");
+        String key = w + "x" + h + ":" + day + ":" + rafasconquest.client.map.GrandStrategyScreen.speed() + ":" + (mine() ? java.util.Arrays.toString(state.res()) + state.busy() + "/" + state.capacity() : "");
         if (key.equals(hudKey) || w <= 0 || h <= 0) {
             return;
         }
@@ -636,7 +868,7 @@ public class CityManagerScreen extends Screen {
         if (res != null) {
             res[CityStock.Resource.POPULATION.ordinal()] = rafasconquest.people.RealmPlanner.population(city); // the stock's own is a placeholder
         }
-        spots = CityHud.paint(img, title.getString(), date(), day, this::back, res, mine() ? state.busy() : 0, () -> toggle(FLATTEN), () -> toggle(DISTRICT), () -> toggle(ROAD),
+        spots = CityHud.paint(img, title.getString(), date(), day, this::back, res, mine() ? state.capacity() : 0, mine() ? state.busy() : 0,() -> toggle(FLATTEN), () -> toggle(DISTRICT), () -> toggle(ROAD),
                 () -> toggle(SPECIAL), this::back, this::callCourt, () -> over(new IdeaTreeScreen(this)),
                 lineup, f -> poster.show(f, false));
         minecraft.getTextureManager().register(HUD, upload(img));
@@ -709,6 +941,13 @@ public class CityManagerScreen extends Screen {
             }
         }
         if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        if (panelOpen() && panelClick(mouseX, mouseY, button)) {
+            return true;
+        }
+        if (button == 1 && mode == NONE && mine()) { // right-click a district or special building: its panel
+            openPanel(mouseX, mouseY);
             return true;
         }
         if (mode == SPECIAL && button == 0) {
@@ -788,7 +1027,8 @@ public class CityManagerScreen extends Screen {
         if (poster.shown()) {
             return true;
         }
-        radius = Mth.clamp(radius * Math.pow(0.85, delta), 15, 250);
+        // Out to a city and a half across, so the start (0.9 of its width) is never past the limit.
+        radius = Mth.clamp(radius * Math.pow(0.85, delta), 15, Math.max(250, city.size() * 1.5));
         return true;
     }
 

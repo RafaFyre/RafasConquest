@@ -115,11 +115,9 @@ public final class Court {
         player.stopRiding();
         // The Court View: unseen, high over the doors' end, looking down the hall to the throne.
         player.setGameMode(GameType.SPECTATOR);
-        double x = o.getX() + size / 2 + 0.5;
-        double y = o.getY() + 1 + (HIGH + (scale - 3) * RISE) * 0.6;
-        double z = o.getZ() + size - 3;
-        float pitch = (float) Math.toDegrees(Math.atan2(y - throne.getY(), z - throne.getZ()));
-        player.teleportTo(court, x, y, z, Direction.NORTH.toYRot(), pitch);
+        net.minecraft.world.phys.Vec3 view = viewPoint(o, scale, size);
+        float pitch = (float) Math.toDegrees(Math.atan2(view.y - throne.getY(), view.z - throne.getZ()));
+        player.teleportTo(court, view.x, view.y, view.z, Direction.NORTH.toYRot(), pitch);
         // Once the new level has loaded, or its loading screen would close the view.
         PENDING.put(player.getUUID(), new Pending(now + 20, () -> rafasconquest.net.ConquestNetwork.courtView(player, false)));
     }
@@ -141,17 +139,44 @@ public final class Court {
             BlockPos throne = throne(province);
             rafasconquest.bridge.CourtEnvoys.clear(court, o, size);
             rafasconquest.bridge.CourtEnvoys.seat(court, o, size, scale, 1, pillars(size), province);
-            CourtSession.start(player, province, o, size);
+            rafasconquest.bridge.CourtEnvoys.clearWalk(court, o, size);
+            rafasconquest.bridge.CourtEnvoys.homage(court, o, size, player, true); // stilled at once, before anyone drifts back on
             in.putBoolean("held", true);
             player.getPersistentData().put(IN, in);
             player.setGameMode(GameType.ADVENTURE); // the room stays as built
-            player.teleportTo(court, throne.getX() + 0.5, throne.getY() + 0.5, throne.getZ() + 0.5, Direction.SOUTH.toYRot(), 0);
-            PENDING.put(player.getUUID(), new Pending(now + 2, () -> { // a moment in place before sitting down
-                if (player.level() == court) {
-                    ThroneSeat.sit(player, throne, Direction.SOUTH);
-                }
-            }));
+            // In at the doors: the client walks them up the rug, the Court View's camera swooping after them.
+            player.teleportTo(court, o.getX() + size / 2 + 0.5, o.getY() + 1, o.getZ() + size - 1.5, Direction.NORTH.toYRot(), 0);
+            ENTERING.add(player.getUUID());
+            rafasconquest.net.ConquestNetwork.courtEntrance(player, throne, viewPoint(o, scale, size));
+            // Seated anyway should the client never say it got there (stuck, or gone).
+            PENDING.put(player.getUUID(), new Pending(now + size * 8L + 200, () -> seat(player)));
         }));
+    }
+
+    /** Players walking in to hold court, the hall bowing to them. */
+    private static final java.util.Set<UUID> ENTERING = new java.util.HashSet<>();
+
+    /** The client's walk-in reached the throne: the holder sits, the hall looks up, and the day's court begins. */
+    public static void seat(ServerPlayer player) {
+        if (!ENTERING.remove(player.getUUID())) {
+            return;
+        }
+        PENDING.remove(player.getUUID());
+        ServerLevel court = player.server.getLevel(DIMENSION);
+        if (court == null || player.level() != court || !player.getPersistentData().contains(IN)) {
+            return;
+        }
+        int province = player.getPersistentData().getCompound(IN).getInt("province");
+        BlockPos o = origin(province);
+        int size = size(scale(province));
+        rafasconquest.bridge.CourtEnvoys.homage(court, o, size, player, false);
+        ThroneSeat.sit(player, throne(province), Direction.SOUTH);
+        CourtSession.start(player, province, o, size);
+    }
+
+    /** The Court View's camera: high over the doors' end of the hall. */
+    private static net.minecraft.world.phys.Vec3 viewPoint(BlockPos o, int scale, int size) {
+        return new net.minecraft.world.phys.Vec3(o.getX() + size / 2 + 0.5, o.getY() + 1 + (HIGH + (scale - 3) * RISE) * 0.6, o.getZ() + size - 3);
     }
 
     /** Esc in the Court View: out of the hall, back to the city manager of the city whose court it was. */
@@ -172,6 +197,7 @@ public final class Court {
     /** Ends the player's court, if they are in one: back where they were, as they were, carrying what they carried. */
     public static void end(ServerPlayer player) {
         PENDING.remove(player.getUUID());
+        ENTERING.remove(player.getUUID());
         if (!player.getPersistentData().contains(IN)) {
             return;
         }
@@ -255,6 +281,10 @@ public final class Court {
             return;
         }
         for (ServerPlayer player : court.players()) {
+            if (ENTERING.contains(player.getUUID()) && player.getPersistentData().contains(IN)) {
+                int province = player.getPersistentData().getCompound(IN).getInt("province");
+                rafasconquest.bridge.CourtEnvoys.homage(court, origin(province), size(scale(province)), player, true);
+            }
             if (!player.getPersistentData().contains(IN) || PENDING.containsKey(player.getUUID())) {
                 continue;
             }

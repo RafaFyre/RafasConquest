@@ -2,6 +2,7 @@ package rafasconquest.core;
 
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -34,6 +35,14 @@ public record CityPlates(int ax, int az, int boxSize, int plateY, int[] walled, 
     /** The plate holding world (x, z), as a {@link #key}. */
     public long at(double x, double z) {
         return key(Math.floorDiv((int) Math.floor(x) - ax, PLATE), Math.floorDiv((int) Math.floor(z) - az, PLATE));
+    }
+
+    /** Height tiles a plate side: flattened ground steps by {@link CityTerrain#TILE}-block tiles, as the city's own does. */
+    public static final int TILES = PLATE / CityTerrain.TILE;
+
+    /** The height tile holding world (x, z), as a {@link #key} of tile indices ({@link #TILES} a plate side). */
+    public long tileAt(int x, int z) {
+        return key(Math.floorDiv(x - ax, CityTerrain.TILE), Math.floorDiv(z - az, CityTerrain.TILE));
     }
 
     public static long key(int i, int j) {
@@ -268,26 +277,53 @@ public record CityPlates(int ax, int az, int boxSize, int plateY, int[] walled, 
         return new int[]{x - w / 2, z - d / 2, x - w / 2 + w - 1, z - d / 2 + d - 1};
     }
 
+    /**
+     * One district: the plates of {@code plate}'s kind ({@code districts}: plate → kind) joined to it side by side,
+     * sorted; empty if {@code plate} has no district.
+     */
+    public static List<Long> group(java.util.Map<Long, Integer> districts, long plate) {
+        Integer kind = districts.get(plate);
+        List<Long> found = new ArrayList<>();
+        if (kind == null) {
+            return found;
+        }
+        java.util.ArrayDeque<Long> queue = new java.util.ArrayDeque<>(List.of(plate));
+        Set<Long> seen = new HashSet<>(List.of(plate));
+        while (!queue.isEmpty()) {
+            long k = queue.poll();
+            found.add(k);
+            for (long n : new long[]{key(i(k) + 1, j(k)), key(i(k) - 1, j(k)), key(i(k), j(k) + 1), key(i(k), j(k) - 1)}) {
+                if (kind.equals(districts.get(n)) && seen.add(n)) {
+                    queue.add(n);
+                }
+            }
+        }
+        found.sort(Long::compare);
+        return found;
+    }
+
     /** A road climbs in tiles this long along it, at most a block from one tile to the next. */
     public static final int STEP = 8;
 
     /**
      * A road's tile heights from the ground under it, one sample a block along it: each tile the mean of its samples
-     * (the city's height if any lies on {@code fixed} flat ground), then held within a block of its neighbours.
+     * (the flat ground's own height if any lies on {@code fixed} flat ground), then held within a block of its neighbours.
      */
-    public static int[] steps(int[] ground, boolean[] fixed, int plateY) {
+    public static int[] steps(int[] ground, boolean[] fixed) {
         int n = (ground.length + STEP - 1) / STEP;
         int[] h = new int[n];
         for (int m = 0; m < n; m++) {
             int sum = 0;
             int count = 0;
-            boolean flat = false;
+            Integer flat = null;
             for (int k = m * STEP; k < Math.min(ground.length, (m + 1) * STEP); k++) {
                 sum += ground[k];
                 count++;
-                flat |= fixed[k];
+                if (fixed[k] && flat == null) {
+                    flat = ground[k];
+                }
             }
-            h[m] = flat ? plateY : Math.round((float) sum / count);
+            h[m] = flat != null ? flat : Math.round((float) sum / count);
         }
         for (int m = 1; m < n; m++) {
             h[m] = Math.max(h[m - 1] - 1, Math.min(h[m - 1] + 1, h[m]));

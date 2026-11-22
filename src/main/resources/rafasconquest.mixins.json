@@ -25,7 +25,8 @@
     "DhTerrainShaderMixin",
     "SodiumShaderInterfaceMixin",
     "SodiumShaderLoaderMixin",
-    "ShoulderSurfingPickMixin"
+    "ShoulderSurfingPickMixin",
+    "LocalPlayerCameraMixin"
   ],
   "injectors": {
     "defaultRequire": 0
