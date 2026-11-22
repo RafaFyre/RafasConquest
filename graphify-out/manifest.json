@@ -672,8 +672,8 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/gear/Armoury.java": {
-    "mtime": 1795328233.6507618,
-    "seen": 1795328270.5191205,
+    "mtime": 1795329090.544549,
+    "seen": 1795329155.7145698,
     "ast_hash": "8ce5b67ab9f44ff573cbc3a241e52930",
     "semantic_hash": ""
   },
@@ -2064,9 +2064,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/CityManagerScreen.java": {
-    "mtime": 1795324074.222546,
-    "seen": 1795324203.5601118,
-    "ast_hash": "477564f9f793e594f7b75258799ef403",
+    "mtime": 1795328850.1175559,
+    "seen": 1795328898.1983335,
+    "ast_hash": "9520f868f754779c701cf769a288863f",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/peerage/CityManager.java": {
@@ -2460,9 +2460,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/rafasconquest_data/README.txt": {
-    "mtime": 1795324978.9705465,
-    "seen": 1795325654.1442175,
-    "ast_hash": "671762b3c86c426ffdc209a7d7eeb20a",
+    "mtime": 1795328860.530884,
+    "seen": 1795328898.1992924,
+    "ast_hash": "c95562cd20b7c09d0d7170cbf3133d60",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/data/DialogueTest.java": {
@@ -2478,9 +2478,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/DialogueScreen.java": {
-    "mtime": 1795326557.3430357,
-    "seen": 1795326648.3231544,
-    "ast_hash": "09108a61fc961a0ac3c855e6efac6b32",
+    "mtime": 1795328491.225227,
+    "seen": 1795328530.2178612,
+    "ast_hash": "d52b8b49d35e5942f1222b7f2337122a",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/MouthLayer.java": {
@@ -2958,9 +2958,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/TechTreeScreen.java": {
-    "mtime": 1795281547.6584694,
-    "seen": 1795291683.6527689,
-    "ast_hash": "e516f74fb36f80faa9a7ee627aa07c4e",
+    "mtime": 1795328839.6914375,
+    "seen": 1795328898.1984136,
+    "ast_hash": "2b0c0ffd46102dbbaa4fcb530515085a",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/tech/TechTree.java": {
@@ -3252,9 +3252,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/cloth/BattleBannerRenderer.java": {
-    "mtime": 1795281547.660464,
-    "seen": 1795291683.652777,
-    "ast_hash": "02be0da2e94bcd09d054d32c2c52adfb",
+    "mtime": 1795328997.3047802,
+    "seen": 1795329038.2530158,
+    "ast_hash": "d78260b783b716c2ad18dd3fe044e438",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/cloth/CapeCurio.java": {
@@ -3810,9 +3810,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/CityHud.java": {
-    "mtime": 1795324074.1467488,
-    "seen": 1795324203.56011,
-    "ast_hash": "91f9f883b327c0d9b744caad4a8541bf",
+    "mtime": 1795328850.162389,
+    "seen": 1795328898.1983316,
+    "ast_hash": "b7cae358cc1701a719da580c7a063403",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/client/CityHudPreviewTest.java": {
@@ -3966,15 +3966,15 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/FarFlags.java": {
-    "mtime": 1795281547.6465013,
-    "seen": 1795291683.6527328,
-    "ast_hash": "1cc0f9848b91d9c7503e1fef87ae25f2",
+    "mtime": 1795328997.220361,
+    "seen": 1795329038.2529614,
+    "ast_hash": "274a56ec3b77f5570de68b542c31487c",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/PlacedBanners.java": {
-    "mtime": 1795281547.685399,
-    "seen": 1795291683.6528487,
-    "ast_hash": "2111253e6ec33898f01647565bdc9080",
+    "mtime": 1795328997.2582595,
+    "seen": 1795329038.2530906,
+    "ast_hash": "06b41da9bc016e7bce97aeef46e813dc",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/client/cloth/StretchTest.java": {
@@ -4800,9 +4800,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/peerage/Court.java": {
-    "mtime": 1795328150.2382748,
-    "seen": 1795328233.1570077,
-    "ast_hash": "a4eac97d1685e91bc3be03d7039abb05",
+    "mtime": 1795328765.094908,
+    "seen": 1795328898.198638,
+    "ast_hash": "cebe1bb6a70c47f833246f046e014ab6",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/blockstates/throne.json": {
@@ -4842,14 +4842,14 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/CourtEnvoys.java": {
-    "mtime": 1795328233.816586,
-    "seen": 1795328270.5188305,
-    "ast_hash": "5f4453cba581c59a1fc27d857a8aca35",
+    "mtime": 1795329090.8192685,
+    "seen": 1795329155.7142715,
+    "ast_hash": "70ddfae2a56455c1a7e23d0c804639ab",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/people/CityFactions.java": {
-    "mtime": 1795324083.5313146,
-    "seen": 1795324203.5604377,
+    "mtime": 1795329069.1331294,
+    "seen": 1795329155.7146647,
     "ast_hash": "7598e41a72f00c1e50af52b13288eff6",
     "semantic_hash": ""
   },
@@ -4860,9 +4860,21 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/peerage/CourtSession.java": {
-    "mtime": 1795327653.5707276,
-    "seen": 1795327698.9639816,
-    "ast_hash": "1cec1b23a788e668e45636953a32ba38",
+    "mtime": 1795329167.7693098,
+    "seen": 1795329194.2561681,
+    "ast_hash": "263a52969dd1ffa7549dfc0766eadb94",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/client/IdeaTreeScreen.java": {
+    "mtime": 1795328839.7888074,
+    "seen": 1795328898.1983798,
+    "ast_hash": "a983a917d4ce1d8ac76c6a00b9a75727",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/tech/IdeaTree.java": {
+    "mtime": 1795328810.3214264,
+    "seen": 1795328898.1987338,
+    "ast_hash": "b41b9d6f88dcb084c0c0be6ea8c86cfc",
     "semantic_hash": ""
   }
 }
