@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 /**
  * A nation's page, opened from its capital on the world map: its banner at both top corners, its name and people, what
  * it is (its rank, faith, ways, culture and race, with their shares of its people), and its peerage as a pyramid of
- * people standing on the podiums of its court ({@link CourtView}), in a hall of its land's style: the ruler at the top,
+ * people standing on podiums in its Nation Information View ({@link NationInformationView}), in a hall of its land's style: the ruler at the top,
  * the greatest nobles under them, the lesser ones in wider rows below. Clicking someone glides the camera in on them and
  * shows who they are; clicking them again opens their page. Esc (or the arrow) glides back out, then goes back.
  */
@@ -38,12 +38,12 @@ public class NationScreen extends Screen {
     protected final int nation;
     /** The ruler, or -1. */
     private final int ruler;
-    /** The court and its camera, kept while the pages it opens come and go. */
+    /** The view and its camera, kept while the pages it opens come and go. */
     @Nullable
-    private CourtView court;
+    private NationInformationView view;
     @Nullable
     private Portraits.Banner banner;
-    /** Where the whole court is centred, and where someone looked at stands, on the screen. */
+    /** Where the whole view is centred, and where someone looked at stands, on the screen. */
     private static final float WHOLE_X = 0.5F;
     private static final float WHOLE_Y = 0.6F;
     private static final float CLOSE_X = 0.36F;
@@ -78,19 +78,19 @@ public class NationScreen extends Screen {
     protected void init() {
         Portraits.buttons(this, width, this::onClose, this::addRenderableWidget);
         banner = new Portraits.Banner(minecraft, base.nations().get(nation).id());
-        if (court == null) {
-            court = court();
-            court.showWhole(WHOLE_X, WHOLE_Y);
-            court.arrive();
-        } else if (court.focus() >= 0) {
-            court.showPerson(court.focus(), CLOSE_X, CLOSE_Y); // back from their page: still on them
+        if (view == null) {
+            view = view();
+            view.showWhole(WHOLE_X, WHOLE_Y);
+            view.arrive();
+        } else if (view.focus() >= 0) {
+            view.showPerson(view.focus(), CLOSE_X, CLOSE_Y); // back from their page: still on them
         }
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        court.render(g, width, height, mouseX, mouseY, partialTick);
-        int hovered = court.pick(mouseX, mouseY);
+        view.render(g, width, height, mouseX, mouseY, partialTick);
+        int hovered = view.pick(mouseX, mouseY);
 
         // The banners, at both top corners.
         int bannerWidth = Math.max(30, Math.min(64, (int) (width * 0.075)));
@@ -100,8 +100,8 @@ public class NationScreen extends Screen {
             banner.draw(g, leftBanner, 8, bannerWidth, bannerHeight);
             banner.draw(g, width - leftBanner - bannerWidth, 8, bannerWidth, bannerHeight);
         }
-        if (court.focus() >= 0) {
-            card(g, court.focus());
+        if (view.focus() >= 0) {
+            card(g, view.focus());
             for (net.minecraft.client.gui.components.Renderable widget : renderables) { // the widgets only: 1.21 Screen.render would paint the background over what is drawn above
                 widget.render(g, mouseX, mouseY, partialTick);
             }
@@ -152,8 +152,8 @@ public class NationScreen extends Screen {
         if (ruler < 0) {
             g.drawCenteredString(font, "No ruler", width / 2, (int) (height * 0.4), MUTED);
         }
-        if (court.unseated > 0) {
-            String more = unseated(court.unseated);
+        if (view.unseated > 0) {
+            String more = unseated(view.unseated);
             g.drawString(font, more, width - font.width(more) - 8, height - 12, MUTED, false);
         }
         for (net.minecraft.client.gui.components.Renderable widget : renderables) { // the widgets only: 1.21 Screen.render would paint the background over what is drawn above
@@ -162,9 +162,9 @@ public class NationScreen extends Screen {
         tooltip(g, hovered, mouseX, mouseY);
     }
 
-    /** The court shown: the nation's. */
-    protected CourtView court() {
-        return CourtView.ofNation(base, nation);
+    /** The view shown: the nation's. */
+    protected NationInformationView view() {
+        return NationInformationView.ofNation(base, nation);
     }
 
     /** "THE EMPIRE OF ULDARESH". */
@@ -222,7 +222,7 @@ public class NationScreen extends Screen {
         return lines;
     }
 
-    /** "and 4 more nobles": those with no room in the court. */
+    /** "and 4 more nobles": those with no room in the view. */
     protected String unseated(int count) {
         return "and " + count + " more noble" + (count == 1 ? "" : "s");
     }
@@ -233,7 +233,7 @@ public class NationScreen extends Screen {
             return;
         }
         Person p = base.realm().people().get(person);
-        String hint = person == court.focus() ? "Click to see their page" : "Holds " + base.names().get(p.hold().province()) + " (click)";
+        String hint = person == view.focus() ? "Click to see their page" : "Holds " + base.names().get(p.hold().province()) + " (click)";
         g.renderComponentTooltip(font, List.of(Component.literal(styled(p)),
                 Component.literal(hint).withStyle(net.minecraft.ChatFormatting.GRAY)), mouseX, mouseY);
     }
@@ -362,24 +362,24 @@ public class NationScreen extends Screen {
             return true;
         }
         if (button == 0) {
-            int person = court.pick(mouseX, mouseY);
-            if (person >= 0 && person == court.focus()) {
-                minecraft.setScreen(new CharacterScreen(this, base, person, court));
+            int person = view.pick(mouseX, mouseY);
+            if (person >= 0 && person == view.focus()) {
+                minecraft.setScreen(new CharacterScreen(this, base, person, view));
             } else if (person >= 0) {
-                court.showPerson(person, CLOSE_X, CLOSE_Y);
-            } else if (court.focus() >= 0) {
-                court.showWhole(WHOLE_X, WHOLE_Y);
+                view.showPerson(person, CLOSE_X, CLOSE_Y);
+            } else if (view.focus() >= 0) {
+                view.showWhole(WHOLE_X, WHOLE_Y);
             }
             return true;
         }
         return false;
     }
 
-    /** Back out to the whole court first, then to the page before. */
+    /** Back out to the whole view first, then to the page before. */
     @Override
     public void onClose() {
-        if (court != null && court.focus() >= 0) {
-            court.showWhole(WHOLE_X, WHOLE_Y);
+        if (view != null && view.focus() >= 0) {
+            view.showWhole(WHOLE_X, WHOLE_Y);
             return;
         }
         minecraft.setScreen(parent);

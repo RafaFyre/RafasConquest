@@ -54,6 +54,32 @@ final class CityHud {
     /** Each faction's colour: their figure's coat and hood, and the fill light on their poster. */
     static final int[] FACTION_DYE = {0x5A4A3A, 0x3A4048, 0x7A1E18};
     static final String[] RELATION = {"Content", "Restless", "Loyal"};
+    // shortcut: demo values for the Info scene until factions have real data; then read them from the city's state
+    /** Each faction's symbol ({@link FactionEmblem}), how much it likes the steward (0 to 1), its memories (1 good, -1 bad, 0 none) and its share of the city. */
+    static final int[] SYMBOL = {13, 6, 5};
+    static final float[] LIKING = {0.55F, 0.3F, 0.8F};
+    static final int[][] MEMORIES = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}; // every faction starts with none
+    static final int[] SHARE = {71, 18, 11};
+    /** Each faction's story: where they come from, who they are, what they stand for, and a last line. Drafts for the demo. */
+    static final String[][] STORY = {
+            {"Sprung from the fields that fed the first walls, the Peasantry are the hands that raise the city: its labourers, "
+                    + "carters and millers, and the poor of its lanes. They ask little of the steward but bread at a fair price, "
+                    + "roofs that hold, and a law that falls on all alike.",
+                    "Custom is their law: the old rights to common pasture, to glean the fields after harvest, to feast on holy days. "
+                            + "They remember who taxed them in the lean years and who opened the granaries.",
+                    "They have bent for generations. Nobody remembers what happens when they stop."},
+            {"Born of the market charters that first drew traders to the city's gates, the Guilds bind its merchants, smiths, "
+                    + "weavers and moneylenders under their seals. Every weight in the market and every bale leaving the city "
+                    + "passes through their hands.",
+                    "They hold that coin is the city's true blood: open roads, honest scales and low tolls make a city strong, and a "
+                            + "steward's first duty is to keep trade flowing. They lend to a steward they trust, and remember every penny.",
+                    "Loyalty can be bought. The Guilds simply prefer to know the price in advance."},
+            {"Descended from the knights who first held the city for its lords, the Great Houses are its old blood and its new "
+                    + "money: families whose names are carved over its gates and whose sons fill its garrison.",
+                    "They believe the city was raised by the sword and is held by it. Rank is earned in service and passed down in "
+                            + "blood; order comes from the top, and every man has his station. They stand beside a strong steward "
+                            + "to the last, and circle a weak one like crows.",
+                    "They do not ask for power. They remember that it was theirs."}};
     static final float RAIL = 1058;
 
 

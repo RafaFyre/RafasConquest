@@ -22,12 +22,12 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A character's page, opened from a hold on the world map or a figure on a nation's page. Over their court
- * ({@link CourtView}), the camera on them where they stand on the left (gliding there from wherever it was): their name
+ * A character's page, opened from a hold on the world map or a figure on a nation's page. Over their Nation Information View
+ * ({@link NationInformationView}), the camera on them where they stand on the left (gliding there from wherever it was): their name
  * and title at the top, with their culture, faith, race, marriage, sex and age under it; their nation's banner on the
  * right; their traits, titles and feats as icons (hovering over one names it and says what it means); a description of
  * them, with their liege, friends and rivals; their skills; and their retainers (vassals) along the bottom. Any person
- * shown, in the court too, opens their own page; the arrow at the top left goes back, the cross closes every page.
+ * shown, in the view too, opens their own page; the arrow at the top left goes back, the cross closes every page.
  */
 public class CharacterScreen extends Screen {
     private static final int TEXT = Portraits.TEXT;
@@ -48,9 +48,9 @@ public class CharacterScreen extends Screen {
     private final Screen parent;
     private final BaseMap base;
     private final int index;
-    /** Their court, with the camera on them (handed on from the page that opened this one, so it glides). */
+    /** Their view, with the camera on them (handed on from the page that opened this one, so it glides). */
     @Nullable
-    private CourtView court;
+    private NationInformationView view;
     @Nullable
     private Portraits.Banner banner;
     private final List<Retainer> retainers = new ArrayList<>();
@@ -78,12 +78,12 @@ public class CharacterScreen extends Screen {
         this(parent, base, index, null);
     }
 
-    public CharacterScreen(Screen parent, BaseMap base, int index, @Nullable CourtView court) {
+    public CharacterScreen(Screen parent, BaseMap base, int index, @Nullable NationInformationView view) {
         super(Component.literal(base.realm().people().get(index).name()));
         this.parent = parent;
         this.base = base;
         this.index = index;
-        this.court = court;
+        this.view = view;
     }
 
     /**
@@ -103,12 +103,12 @@ public class CharacterScreen extends Screen {
             rebuildWidgets();
         }).bounds((int) (width * 0.333) + 70, (int) (height * 0.726) - 5, 80, 16).build());
         Person p = base.realm().people().get(index);
-        CourtView shown = CourtView.of(base, index, court);
-        boolean fresh = shown != court;
-        court = shown;
-        court.showPerson(index, MODEL_X, MODEL_Y, MODEL_ZOOM);
+        NationInformationView shown = NationInformationView.of(base, index, view);
+        boolean fresh = shown != view;
+        view = shown;
+        view.showPerson(index, MODEL_X, MODEL_Y, MODEL_ZOOM);
         if (fresh) {
-            court.arrive();
+            view.arrive();
         }
         banner = p.nation() >= 0 ? new Portraits.Banner(minecraft, base.nations().get(p.nation()).id()) : null;
         layOutRetainers();
@@ -143,9 +143,9 @@ public class CharacterScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        court.render(g, width, height, mouseX, mouseY, partialTick);
-        // The court shows plainly behind them on the left, dimmed behind the page on the right.
-        g.fill((int) (width * 0.31), 0, width, height, 0xC8000000 | court.sky() & 0xFFFFFF);
+        view.render(g, width, height, mouseX, mouseY, partialTick);
+        // The view shows plainly behind them on the left, dimmed behind the page on the right.
+        g.fill((int) (width * 0.31), 0, width, height, 0xC8000000 | view.sky() & 0xFFFFFF);
         spots.clear();
         Realm realm = base.realm();
         Person p = realm.people().get(index);
@@ -194,7 +194,7 @@ public class CharacterScreen extends Screen {
                 : info(g, x, infoY, "Unmarried", 0xFFE07AB0, "Marriage", "Not married.");
         info(g, x, infoY, (p.female() ? "Female, " : "Male, ") + p.age(), 0xFFE08A8A, "Age", p.age() + " years old.");
 
-        // They stand in their court on the left (drawn above); their nation's banner on the right.
+        // They stand in the Nation Information View on the left (drawn above); their nation's banner on the right.
         int bannerX = (int) (width * 0.853);
         int bannerW = (int) (width * 0.077);
         int bannerH = (int) (height * 0.398);
@@ -447,21 +447,21 @@ public class CharacterScreen extends Screen {
             return true;
         }
         if (button == 0) {
-            // Someone else in the court, where it shows plainly on the left.
-            int other = mouseX < width * 0.31 ? court.pick(mouseX, mouseY) : -1;
+            // Someone else in the view, where it shows plainly on the left.
+            int other = mouseX < width * 0.31 ? view.pick(mouseX, mouseY) : -1;
             if (other >= 0 && other != index) {
-                minecraft.setScreen(new CharacterScreen(this, base, other, court));
+                minecraft.setScreen(new CharacterScreen(this, base, other, view));
                 return true;
             }
             for (Retainer r : retainers) {
                 if (r.contains(mouseX, mouseY)) {
-                    minecraft.setScreen(new CharacterScreen(this, base, r.person(), court));
+                    minecraft.setScreen(new CharacterScreen(this, base, r.person(), view));
                     return true;
                 }
             }
             for (Spot s : spots) {
                 if (s.person() >= 0 && s.contains(mouseX, mouseY)) {
-                    minecraft.setScreen(new CharacterScreen(this, base, s.person(), court));
+                    minecraft.setScreen(new CharacterScreen(this, base, s.person(), view));
                     return true;
                 }
             }

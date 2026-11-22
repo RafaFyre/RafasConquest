@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A nation's court, built in blocks for the nation and character pages to stand their people in (never placed in the
+ * The hall of the Nation Information View, built in blocks for the nation and character pages to stand their people in (never placed in the
  * world): a hall in the style of the nation's land, its floor, back wall and pillars, a carpet in the nation's colour up
  * the middle, and a stepped pyramid of podiums: the ruler's highest at the back, the three greatest nobles' below it, then
  * two rows of lesser ones, each lower and nearer. Generated for now; meant to be replaced by built ones later.
@@ -24,7 +24,7 @@ import java.util.Map;
  * <p>Coordinates: x across (0 the middle), y up (the floor's top at 0), z toward the viewer (the back wall at
  * {@link #BACK}).
  */
-final class CourtSet {
+final class NationHall {
     /** Seats, by row: the ruler, the greatest nobles, then the two rows of lesser ones. */
     static final int[] ROW_SEATS = {1, 3, 9, 8};
     static final int MAX_SEATS = 21;
@@ -50,11 +50,11 @@ final class CourtSet {
     final List<Seat> seats = new ArrayList<>();
     final Style style;
 
-    private CourtSet(Style style) {
+    private NationHall(Style style) {
         this.style = style;
     }
 
-    /** How many stand in each row when {@code people} fill the court in order: 1, 3, 9 and 8 at most. */
+    /** How many stand in each row when {@code people} fill the hall in order: 1, 3, 9 and 8 at most. */
     static int[] pyramid(int people) {
         int[] rows = new int[ROW_SEATS.length];
         int left = Math.min(people, MAX_SEATS);
@@ -66,11 +66,11 @@ final class CourtSet {
     }
 
     /**
-     * A court in {@code homeland}'s style, its carpet {@code carpet}, with {@code rows[i]} seats in row i (the second
+     * A hall in {@code homeland}'s style, its carpet {@code carpet}, with {@code rows[i]} seats in row i (the second
      * row up to {@link #WIDE_ROW}, the last two up to 9 and 8); the seats run row by row.
      */
-    static CourtSet build(Homeland homeland, DyeColor carpet, int[] rows) {
-        CourtSet set = new CourtSet(style(homeland));
+    static NationHall build(Homeland homeland, DyeColor carpet, int[] rows) {
+        NationHall set = new NationHall(style(homeland));
         set.hall(carpet);
         for (int row = 0; row < Math.min(rows.length, ROW_SEATS.length); row++) {
             if (rows[row] > 0) {

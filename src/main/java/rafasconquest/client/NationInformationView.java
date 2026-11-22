@@ -35,25 +35,34 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A nation's court as a little 3D scene behind the nation and character pages, in the way Create's Ponder shows its
- * scenes: the hall of {@link CourtSet} in the style of the nation's land, a carpet of its colour, and its people on
+ * The Nation Information View: a nation as a little 3D scene behind the nation and character pages, in the way Create's Ponder shows its
+ * scenes: the hall of {@link NationHall} in the style of the nation's land, a carpet of its colour, and its people on
  * their podiums, the ruler at the top. A camera looks on, from far enough back to see them all, and glides in on whoever
  * is chosen (and back out). Kept by the pages as they open one another, so the camera carries on where it was.
  */
-final class CourtView {
+final class NationInformationView {
     /** How much of the screen's height the hall fills, seen whole; and a person, seen up close. */
     private static final float WHOLE = 1 / 17F;
     private static final float CLOSE = 1 / 3.4F;
     /** How fast the camera closes on where it is going (per second, of what is left). */
     private static final float GLIDE = 5F;
-    /** The middle of the whole court, looked at from afar. */
-    private static final Vector3f COURT = new Vector3f(0, 4.2F, -5);
+    /** The middle of the whole scene, looked at from afar. */
+    private static final Vector3f MIDDLE = new Vector3f(0, 4.2F, -5);
 
     final BaseMap base;
     final int nation;
-    private final CourtSet set;
+    private final DyeColor colour;
+    private final NationHall set;
+    /**
+     * The scene's light, as the posters': one for whichever of these scenes is shown (the Nation Information View, the city
+     * court), put away by {@link #tick} once none has been drawn for a second (its layers cost the world while on, and
+     * pages hand a scene on to one another).
+     */
+    @Nullable
+    private static PosterFigure light;
+    private static long lit;
     private final List<Figure> figures = new ArrayList<>();
-    /** People of the nation with no seat (beyond the court's room). */
+    /** People of the nation with no seat (beyond the room on the podiums). */
     final int unseated;
 
     /** Where the camera looks, how close (screen heights per block), its turn and tilt, and where on the screen that point sits. */
@@ -66,11 +75,11 @@ final class CourtView {
     private float drawnScale;
     private int focus = -1;
 
-    private record Figure(int person, CourtSet.Seat seat, @Nullable net.minecraft.world.entity.LivingEntity entity) {
+    private record Figure(int person, NationHall.Seat seat, @Nullable net.minecraft.world.entity.LivingEntity entity) {
     }
 
     private static final class Camera {
-        final Vector3f at = new Vector3f(COURT);
+        final Vector3f at = new Vector3f(MIDDLE);
         float zoom = WHOLE;
         float yaw;
         float pitch = 14;
@@ -87,17 +96,50 @@ final class CourtView {
         }
     }
 
-    private CourtView(BaseMap base, int nation, Homeland homeland, DyeColor colour, List<Integer> people, int[] rows, int unseated) {
+    /** {@code people} are people of the realm, or {@link #rep}s standing for {@code reps[i]}. */
+    private NationInformationView(BaseMap base, int nation, Homeland homeland, DyeColor colour, List<Integer> people, int[] rows, int unseated,
+                      List<? extends net.minecraft.world.entity.LivingEntity> reps) {
         this.base = base;
         this.nation = nation;
         this.unseated = unseated;
-        this.set = CourtSet.build(homeland, colour, rows);
+        this.colour = colour;
+        this.set = NationHall.build(homeland, colour, rows);
         Minecraft mc = Minecraft.getInstance();
         for (int i = 0; i < Math.min(people.size(), set.seats.size()); i++) {
             int person = people.get(i);
-            figures.add(new Figure(person, set.seats.get(i), standIn(mc, base, person)));
+            figures.add(new Figure(person, set.seats.get(i), person < -1 ? reps.get(-2 - person) : standIn(mc, base, person)));
         }
         goal.set(now);
+    }
+
+    /** The id {@link #pick} gives a city faction's figure (never a person's, nor -1); and back. */
+    static int rep(int faction) {
+        return -2 - faction;
+    }
+
+    static int faction(int picked) {
+        return -2 - picked;
+    }
+
+    /**
+     * A city's court: its holder on top, the city's factions below, each as {@code reps.get(faction)}, in the hall of the
+     * land of the nation holding it.
+     */
+    static NationInformationView ofCity(BaseMap base, int province, List<? extends net.minecraft.world.entity.LivingEntity> reps) {
+        Realm realm = base.realm();
+        int holder = realm.holderOf(province);
+        int nation = base.holders()[province];
+        List<Integer> people = new ArrayList<>();
+        if (holder >= 0) {
+            people.add(holder);
+        }
+        for (int f = 0; f < reps.size(); f++) {
+            people.add(rep(f));
+        }
+        int culture = nation >= 0 && nation < realm.nationCulture().length ? realm.nationCulture()[nation]
+                : holder >= 0 ? realm.people().get(holder).culture() : 0;
+        DyeColor colour = nation >= 0 ? FactionBannerNbt.baseColor(FactionBanner.of(base.nations().get(nation).id())) : DyeColor.GRAY;
+        return new NationInformationView(base, nation, realm.cultures().get(culture).homeland(), colour, people, NationHall.pyramid(people.size()), 0, reps);
     }
 
     /**
@@ -130,19 +172,19 @@ final class CourtView {
         return copy;
     }
 
-    /** A nation's court: its ruler, then its nobles, most powerful first, as many as there is room for. */
-    static CourtView ofNation(BaseMap base, int nation) {
+    /** A nation's view: its ruler, then its nobles, most powerful first, as many as there is room for. */
+    static NationInformationView ofNation(BaseMap base, int nation) {
         return ofNation(base, nation, -1);
     }
 
-    /** A nation's court, with room kept for {@code also} (one of its people) even if they would not otherwise have a seat. */
-    static CourtView ofNation(BaseMap base, int nation, int also) {
+    /** A nation's view, with room kept for {@code also} (one of its people) even if they would not otherwise have a seat. */
+    static NationInformationView ofNation(BaseMap base, int nation, int also) {
         Realm realm = base.realm();
         int ruler = realm.ruler(nation);
         List<Integer> nobles = new ArrayList<>();
         for (int i = 0; i < realm.people().size(); i++) {
             Person p = realm.people().get(i);
-            // Not those whose hold has been conquered: they have lost their place in its court.
+            // Not those whose hold has been conquered: they have lost their place among its nobles.
             if (i != ruler && p.nation() == nation && base.holders()[p.hold().province()] == nation) {
                 nobles.add(i);
             }
@@ -153,46 +195,46 @@ final class CourtView {
             people.add(ruler);
         }
         people.addAll(nobles);
-        int seated = Math.min(people.size(), CourtSet.MAX_SEATS);
+        int seated = Math.min(people.size(), NationHall.MAX_SEATS);
         if (also >= 0 && people.indexOf(also) >= seated) {
             people.remove((Integer) also);
             people.add(seated - 1, also);
         }
         Homeland homeland = realm.cultures().get(realm.nationCulture()[nation]).homeland();
         DyeColor colour = FactionBannerNbt.baseColor(FactionBanner.of(base.nations().get(nation).id()));
-        return new CourtView(base, nation, homeland, colour, people.subList(0, seated), CourtSet.pyramid(seated), people.size() - seated);
+        return new NationInformationView(base, nation, homeland, colour, people.subList(0, seated), NationHall.pyramid(seated), people.size() - seated, List.of());
     }
 
     /**
-     * A sword sanctum's court: its Sword God on top, its Sword Kings in the wide row beneath, its Sword Saints in the two
+     * A sword sanctum's view: its Sword God on top, its Sword Kings in the wide row beneath, its Sword Saints in the two
      * rows below (the strongest first); in the hall of its nation's land.
      */
-    static CourtView ofOrganization(BaseMap base, rafasconquest.people.Organization o) {
+    static NationInformationView ofOrganization(BaseMap base, rafasconquest.people.Organization o) {
         Realm realm = base.realm();
         List<Integer> people = new ArrayList<>();
         int head = o.head() >= 0 ? 1 : 0;
         if (o.head() >= 0) {
             people.add(o.head());
         }
-        int kings = Math.min(o.kings().size(), CourtSet.WIDE_ROW);
+        int kings = Math.min(o.kings().size(), NationHall.WIDE_ROW);
         people.addAll(o.kings().subList(0, kings));
-        int saints = Math.min(o.saints().size(), CourtSet.ROW_SEATS[2] + CourtSet.ROW_SEATS[3]);
+        int saints = Math.min(o.saints().size(), NationHall.ROW_SEATS[2] + NationHall.ROW_SEATS[3]);
         people.addAll(o.saints().subList(0, saints));
-        int[] rows = {head, kings, Math.min(saints, CourtSet.ROW_SEATS[2]), Math.max(0, saints - CourtSet.ROW_SEATS[2])};
+        int[] rows = {head, kings, Math.min(saints, NationHall.ROW_SEATS[2]), Math.max(0, saints - NationHall.ROW_SEATS[2])};
         Homeland homeland = realm.cultures().get(realm.nationCulture()[o.nation()]).homeland();
         DyeColor colour = FactionBannerNbt.baseColor(FactionBanner.of(base.nations().get(o.nation()).id()));
-        return new CourtView(base, o.nation(), homeland, colour, people, rows, o.members().size() - people.size());
+        return new NationInformationView(base, o.nation(), homeland, colour, people, rows, o.members().size() - people.size(), List.of());
     }
 
     /** One person on their own podium in a hall of their own land: for someone of no nation. */
-    static CourtView ofOne(BaseMap base, int person) {
+    static NationInformationView ofOne(BaseMap base, int person) {
         Person p = base.realm().people().get(person);
         Homeland homeland = base.realm().cultures().get(p.culture()).homeland();
-        return new CourtView(base, -1, homeland, DyeColor.GRAY, List.of(person), CourtSet.pyramid(1), 0);
+        return new NationInformationView(base, -1, homeland, DyeColor.GRAY, List.of(person), NationHall.pyramid(1), 0, List.of());
     }
 
-    /** The court a page about {@code person} shows: theirs, or {@code current} if they already stand in it. */
-    static CourtView of(BaseMap base, int person, @Nullable CourtView current) {
+    /** The view a page about {@code person} shows: theirs, or {@code current} if they already stand in it. */
+    static NationInformationView of(BaseMap base, int person, @Nullable NationInformationView current) {
         if (current != null && current.has(person)) {
             return current;
         }
@@ -209,15 +251,15 @@ final class CourtView {
         return set.style.sky();
     }
 
-    /** Who the camera is on, or -1 for the whole court. */
+    /** Who the camera is on, or -1 for the whole scene. */
     int focus() {
         return focus;
     }
 
-    /** Glides out to the whole court, its middle at (anchorX, anchorY) of the screen. */
+    /** Glides out to the whole scene, its middle at (anchorX, anchorY) of the screen. */
     void showWhole(float anchorX, float anchorY) {
         focus = -1;
-        goal.at.set(COURT);
+        goal.at.set(MIDDLE);
         goal.zoom = WHOLE;
         goal.yaw = 0;
         goal.pitch = 14;
@@ -234,7 +276,7 @@ final class CourtView {
         for (Figure f : figures) {
             if (f.person() == person) {
                 focus = person;
-                CourtSet.Seat s = f.seat();
+                NationHall.Seat s = f.seat();
                 goal.at.set((float) s.x(), (float) s.y() + 1.0F, (float) s.z());
                 goal.zoom = zoom;
                 // A little from the side, as a portrait is painted, and from their own height.
@@ -252,23 +294,54 @@ final class CourtView {
         now.set(goal);
     }
 
-    /** Draws the court over the whole screen, then clears the depth so the page draws over it. */
+    /**
+     * Draws the scene over the whole screen, lit as the posters are (a warm key, a cold rim, a fill in its colour) when
+     * Veil is in, then clears the depth so the page draws over it.
+     */
     void render(GuiGraphics g, int width, int height, int mouseX, int mouseY, float partialTick) {
         glide();
         g.fill(0, 0, width, height, sky());
+        // shortcut: no Veil, the scene as the game lights it; Veil comes inside Sable
+        if (PosterFigure.available()) {
+            if (light == null) {
+                light = new PosterFigure();
+            }
+            lit = Util.getMillis();
+            com.mojang.blaze3d.platform.Window window = Minecraft.getInstance().getWindow();
+            // twice the screen's pixels, shown smoothed down: edges without stairs (the long side kept within 4096)
+            float sample = Math.min(2, 4096F / Math.max(1, Math.max(window.getWidth(), window.getHeight())));
+            int texture = light.draw(g, Math.round(window.getWidth() * sample), Math.round(window.getHeight() * sample), () -> scene(g, width, height, mouseX),
+                    new Vector3f(-0.55F, 0.45F, 0.7F), PosterFigure.fill(colour.getTextureDiffuseColor()));
+            PosterFigure.show(g, texture, 0, 0, width, height);
+        } else {
+            scene(g, width, height, mouseX);
+        }
+        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
+    }
+
+    /** Puts the light away once none of these scenes has been drawn for a second. */
+    static void tick() {
+        if (light != null && Util.getMillis() - lit > 1000) {
+            light.free();
+            light = null;
+        }
+    }
+
+    /** The hall and its people, as the game lights them, into whatever is bound. */
+    private void scene(GuiGraphics g, int width, int height, int mouseX) {
         Minecraft mc = Minecraft.getInstance();
         PoseStack pose = g.pose();
         float scale = now.zoom * height;
         pose.pushPose();
         pose.translate(now.anchorX * width, now.anchorY * height, 1500);
-        pose.last().pose().mul(new Matrix4f().scaling(scale, -scale, scale)); // the pose only: 1.21 mulPose would flip the normals too, lighting the court from below
+        pose.last().pose().mul(new Matrix4f().scaling(scale, -scale, scale)); // the pose only: 1.21 mulPose would flip the normals too, lighting the hall from below
         pose.mulPose(Axis.XP.rotationDegrees(now.pitch));
         pose.mulPose(Axis.YP.rotationDegrees(now.yaw));
         pose.translate(-now.at.x(), -now.at.y(), -now.at.z());
         drawn = new Matrix4f(pose.last().pose());
         drawnScale = scale;
 
-        FogRenderer.setupNoFog(); // the world's fog would wash the court out to its colour: it is thousands of GUI units "away"
+        FogRenderer.setupNoFog(); // the world's fog would wash the scene out to its colour: it is thousands of GUI units "away"
         RenderSystem.enableDepthTest();
         hallLights();
         MultiBufferSource.BufferSource buffers = g.bufferSource();
@@ -290,7 +363,7 @@ final class CourtView {
             if (e == null) {
                 continue;
             }
-            // Facing the hall's front, swaying, and now and then glancing at another of the court (the model's pupils lead the
+            // Facing the hall's front, swaying, and now and then glancing at another on the podiums (the model's pupils lead the
             // head, so the eyes slide over first); the one looked at turns their head toward the mouse instead.
             float t = Util.getMillis() / 1000F;
             float beat = f.person() * 1.7F;
@@ -313,7 +386,7 @@ final class CourtView {
             e.yHeadRotO = head;
             e.setXRot(look);
             e.xRotO = look;
-            CourtSet.Seat s = f.seat();
+            NationHall.Seat s = f.seat();
             float tick = Portraits.animate(e);
             pose.pushPose();
             pose.translate(s.x(), s.y(), s.z());
@@ -325,7 +398,6 @@ final class CourtView {
         entities.setRenderShadow(true);
         pose.popPose();
         Lighting.setupFor3DItems();
-        RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, Minecraft.ON_OSX);
     }
 
     private static final float GLANCE = 3.5F;
@@ -341,7 +413,7 @@ final class CourtView {
         return new float[]{Mth.lerp(turn, from[0], to[0]), Mth.lerp(turn, from[1], to[1])};
     }
 
-    /** A figure's mark for one glance: idly about the hall, or at the head of another of the court. */
+    /** A figure's mark for one glance: idly about the hall, or at the head of another on the podiums. */
     private float[] mark(Figure f, long slot, float t, float beat, float body) {
         java.util.Random pick = new java.util.Random(f.person() * 1_000_003L + slot);
         if (figures.size() < 2 || pick.nextInt(100) < 40) {
@@ -351,8 +423,8 @@ final class CourtView {
         if (other == f) {
             other = figures.get(figures.size() - 1);
         }
-        CourtSet.Seat a = f.seat();
-        CourtSet.Seat b = other.seat();
+        NationHall.Seat a = f.seat();
+        NationHall.Seat b = other.seat();
         double dx = b.x() - a.x();
         double dy = b.y() - a.y();
         double dz = b.z() - a.z();
@@ -363,7 +435,7 @@ final class CourtView {
 
     /**
      * 1.20.1's GUI 3D lights: 1.20.5 turned them for its new item look, which leaves the hall's floors and podium tops
-     * unlit, so the court sets the old ones (vanilla's level light directions, turned as 1.20.1 turned them).
+     * unlit, so the view sets the old ones (vanilla's level light directions, turned as 1.20.1 turned them).
      */
     private static void hallLights() {
         Matrix4f turn = new Matrix4f().scaling(1.0F, -1.0F, 1.0F).rotateYXZ((float) (-Math.PI / 8), (float) (Math.PI * 3.0 / 4.0), 0.0F);
@@ -379,7 +451,7 @@ final class CourtView {
         int best = -1;
         float nearest = -Float.MAX_VALUE;
         for (Figure f : figures) {
-            CourtSet.Seat s = f.seat();
+            NationHall.Seat s = f.seat();
             Vector3f feet = drawn.transformPosition(new Vector3f((float) s.x(), (float) s.y(), (float) s.z()));
             Vector3f head = drawn.transformPosition(new Vector3f((float) s.x(), (float) s.y() + 1.9F, (float) s.z()));
             float half = drawnScale * 0.4F;
@@ -399,7 +471,7 @@ final class CourtView {
         }
         for (Figure f : figures) {
             if (f.person() == person) {
-                CourtSet.Seat s = f.seat();
+                NationHall.Seat s = f.seat();
                 Vector3f head = drawn.transformPosition(new Vector3f((float) s.x(), (float) s.y() + 2.1F, (float) s.z()));
                 return new float[]{head.x(), head.y()};
             }

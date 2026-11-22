@@ -12,8 +12,8 @@ import java.util.Locale;
 
 /**
  * An organization's page (a sword sanctum's), opened from its city on the world map, laid out as a nation's: its banners
- * at the top corners, its title with its members counted beside it, what it is, and its people on the podiums of its
- * court: the Sword God on top, the Sword Kings trained there beneath, the Sword Saints below them.
+ * at the top corners, its title with its members counted beside it, what it is, and its people on the podiums of its Nation
+ * Information View: the Sword God on top, the Sword Kings trained there beneath, the Sword Saints below them.
  */
 public class OrganizationScreen extends NationScreen {
     private final int organization;
@@ -39,8 +39,8 @@ public class OrganizationScreen extends NationScreen {
     }
 
     @Override
-    protected CourtView court() {
-        return CourtView.ofOrganization(base, org());
+    protected NationInformationView view() {
+        return NationInformationView.ofOrganization(base, org());
     }
 
     @Override

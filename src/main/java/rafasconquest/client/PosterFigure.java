@@ -34,7 +34,9 @@ import org.lwjgl.opengl.GL11;
  * Needs Veil (it comes inside Sable): make one only when {@link #available()}.
  */
 final class PosterFigure {
-    private static final ResourceLocation LAYERS = ResourceLocation.fromNamespaceAndPath("rafasconquest", "posters");
+    private static int made;
+    /** Veil keeps layers on by name: each figure its own, so freeing one leaves another's on. */
+    private final ResourceLocation layers = ResourceLocation.fromNamespaceAndPath("rafasconquest", "posters_" + made++);
     private AdvancedFbo picture;
     private AdvancedFbo lit;
     /** Veil's active buffers when the picture was built: its layers sit in this order after the colour. */
@@ -43,7 +45,13 @@ final class PosterFigure {
     private int h;
 
     PosterFigure() {
-        VeilRenderSystem.renderer().enableBuffers(LAYERS, DynamicBufferType.ALBEDO, DynamicBufferType.NORMAL);
+        VeilRenderSystem.renderer().enableBuffers(layers, DynamicBufferType.ALBEDO, DynamicBufferType.NORMAL);
+    }
+
+    /** A fill light in colour {@code rgb}'s hue, at a fill's strength. */
+    static Vector3f fill(int rgb) {
+        Vector3f fill = new Vector3f(rgb >> 16 & 0xFF, rgb >> 8 & 0xFF, rgb & 0xFF);
+        return fill.mul(0.55F / Math.max(1, Math.max(fill.x, Math.max(fill.y, fill.z))));
     }
 
     static boolean available() {
@@ -51,7 +59,7 @@ final class PosterFigure {
     }
 
     void free() {
-        VeilRenderSystem.renderer().disableBuffers(LAYERS);
+        VeilRenderSystem.renderer().disableBuffers(layers);
         freePictures();
     }
 
@@ -87,6 +95,50 @@ final class PosterFigure {
      * y up, z to the lens). Returns the texture to show: lit, or unlit while Veil's layers are not on yet.
      */
     int draw(GuiGraphics g, LivingEntity e, int w, int h, float lookY, float distance, Vector3f key, Vector3f fill) {
+        return draw(g, java.util.List.of(new Placed(e, 0, 0, 0)), w, h, lookY, distance, key, fill);
+    }
+
+    /** A figure standing at ({@code x}, {@code y}, {@code z}) blocks from the first's feet, as the lens sees it (z toward the lens). */
+    record Placed(LivingEntity e, float x, float y, float z) {
+    }
+
+    /** As above, for several figures in one picture. */
+    int draw(GuiGraphics g, java.util.List<Placed> figures, int w, int h, float lookY, float distance, Vector3f key, Vector3f fill) {
+        return draw(g, w, h, () -> {
+            RenderSystem.backupProjectionMatrix();
+            RenderSystem.setProjectionMatrix(new Matrix4f().perspective((float) Math.toRadians(30), w / (float) h, 0.05F, 50F),
+                    VertexSorting.DISTANCE_TO_ORIGIN);
+            Matrix4fStack view = RenderSystem.getModelViewStack();
+            view.pushMatrix();
+            view.identity();
+            RenderSystem.applyModelViewMatrix();
+
+            PoseStack pose = new PoseStack();
+            pose.mulPose(Axis.XP.rotationDegrees(-8)); // the lens tilted up
+            pose.translate(0, -lookY, -distance);
+            FogRenderer.setupNoFog();
+            Lighting.setupForEntityInInventory();
+            RenderSystem.enableDepthTest();
+            Minecraft mc = Minecraft.getInstance();
+            EntityRenderDispatcher entities = mc.getEntityRenderDispatcher();
+            MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+            entities.setRenderShadow(false);
+            for (Placed p : figures) {
+                float tick = Portraits.animate(p.e());
+                RenderSystem.runAsFancy(() -> entities.render(p.e(), p.x(), p.y(), p.z(), 0, tick, pose, buffers, LightTexture.FULL_BRIGHT));
+            }
+            buffers.endBatch();
+            entities.setRenderShadow(true);
+
+            view.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.restoreProjectionMatrix();
+            Lighting.setupFor3DItems();
+        }, key, fill);
+    }
+
+    /** Draws {@code scene} (in whatever projection it sets, else the one in place) into a {@code w}×{@code h}-pixel picture and lights it, as above. */
+    int draw(GuiGraphics g, int w, int h, Runnable scene, Vector3f key, Vector3f fill) {
         Minecraft mc = Minecraft.getInstance();
         int active = VeilRenderSystem.renderer().getActiveBuffers();
         if (picture == null || builtFor != active || w != this.w || h != this.h) {
@@ -105,33 +157,7 @@ final class PosterFigure {
         g.flush(); // the page so far stays on the screen, not in the picture
         picture.bind(true);
         picture.clear(0, 0, 0, 0, GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
-
-        RenderSystem.backupProjectionMatrix();
-        RenderSystem.setProjectionMatrix(new Matrix4f().perspective((float) Math.toRadians(30), w / (float) h, 0.05F, 50F),
-                VertexSorting.DISTANCE_TO_ORIGIN);
-        Matrix4fStack view = RenderSystem.getModelViewStack();
-        view.pushMatrix();
-        view.identity();
-        RenderSystem.applyModelViewMatrix();
-
-        float tick = Portraits.animate(e);
-        PoseStack pose = new PoseStack();
-        pose.mulPose(Axis.XP.rotationDegrees(-8)); // the lens tilted up
-        pose.translate(0, -lookY, -distance);
-        FogRenderer.setupNoFog();
-        Lighting.setupForEntityInInventory();
-        RenderSystem.enableDepthTest();
-        EntityRenderDispatcher entities = mc.getEntityRenderDispatcher();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        entities.setRenderShadow(false);
-        RenderSystem.runAsFancy(() -> entities.render(e, 0, 0, 0, 0, tick, pose, buffers, LightTexture.FULL_BRIGHT));
-        buffers.endBatch();
-        entities.setRenderShadow(true);
-
-        view.popMatrix();
-        RenderSystem.applyModelViewMatrix();
-        RenderSystem.restoreProjectionMatrix();
-        Lighting.setupFor3DItems();
+        scene.run();
 
         int albedo = slot(DynamicBufferType.ALBEDO);
         int normal = slot(DynamicBufferType.NORMAL);
@@ -141,6 +167,10 @@ final class PosterFigure {
         }
         if (lit == null) {
             lit = AdvancedFbo.withSize(w, h).addColorTextureBuffer().setDebugLabel("rafasconquest poster figure lit").build(true);
+            // smooth when shown smaller than drawn (the Nation Information View is drawn at twice the screen's size, to smooth its edges)
+            RenderSystem.bindTexture(lit.getColorTextureAttachment(0).getId());
+            RenderSystem.texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+            RenderSystem.texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
         }
         lit.bind(true);
         lit.clear(0, 0, 0, 0, GL11.GL_COLOR_BUFFER_BIT);

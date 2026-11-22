@@ -97,14 +97,18 @@ public final class EpicKnightsCloaks {
         pose.popPose();
     }
 
-    /** Whether Epic Knights' decoration texture is a cloak this draws as cloth (its base or its overlay). */
+    /** Whether the wearer being drawn now is a battle soldier: they keep Epic Knights' stiff cloak (the cloth costs too much by the thousand). */
+    private static boolean stiff;
+
+    /** Whether Epic Knights' decoration texture is a cloak this draws as cloth (its base or its overlay) on the wearer being drawn. */
     public static boolean isCloth(ResourceLocation texture) {
-        return texture.getNamespace().equals("magistuarmoryaddon") && texture.getPath().contains("medieval_cloak");
+        return !stiff && texture.getNamespace().equals("magistuarmoryaddon") && texture.getPath().contains("medieval_cloak");
     }
 
-    /** Draws the cloak decorating {@code wearer}'s chestplate, if any, from the body of {@code model}. */
+    /** Draws the cloak decorating {@code wearer}'s chestplate, if any, from the body of {@code model}: anyone's but a battle soldier's. */
     public static void draw(HumanoidModel<?> model, PoseStack pose, MultiBufferSource buffers, int light, LivingEntity wearer) {
-        if (wearer.isInvisible()) {
+        stiff = rafasconquest.client.DistantArmies.isOurs(wearer);
+        if (stiff || wearer.isInvisible()) {
             return;
         }
         List<ClothRenderer.Layer> layers = layers(wearer);

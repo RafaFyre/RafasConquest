@@ -838,7 +838,7 @@ list what it is:
 - its culture, with the shares of the cultures among its people;
 - the race most of its people are, with the shares of the races.
 
-Behind it all stands its **court** (`client/CourtView`, `client/CourtSet`), a small 3D scene drawn in the page as Create's
+Behind it all stands its **Nation Information View** (`client/NationInformationView`, `client/NationHall`), a small 3D scene drawn in the page as Create's
 Ponder draws its scenes: a hall in the style of the nation's land (sandstone and terracotta for the desert, mossy stone
 and jungle wood for the jungle, stone brick for the plains, acacia and terracotta for the savanna, spruce, diorite and
 snow for the snow, mud brick and mangrove for the swamp, spruce and cobblestone for the taiga), with pillars, lanterns,
@@ -850,8 +850,8 @@ corner. Hovering over someone names them; a click **glides the camera in** on th
 them; a second click opens their character page; Esc (or the arrow) glides back out. The halls are generated for now,
 to be replaced by built ones.
 
-The character page stands over the same court, the camera on them on the left (gliding there from the nation page, or
-from one character to the next), the court dimmed behind the page on the right; anyone else showing in the court on
+The character page stands over the same Nation Information View, the camera on them on the left (gliding there from the nation page, or
+from one character to the next), the view dimmed behind the page on the right; anyone else showing in it on
 the left opens their page with a click. Their nation's banner hangs at the top right. A Sword King or Saint's page says
 which sanctum they trained at.
 
@@ -896,7 +896,7 @@ the armies marching on every five seconds.
   it raises another army and marches again; the defender's holds the field. One that can't raise an army makes peace.
 - A war still going after 120 days ends with each side keeping what it holds. Every peace brings a 15-day truce.
 - **Conquest**: a county taken goes to the attacker with all it holds: the map, its city's guards, recruiters and
-  banners (once its chunks reload), and its nobles, who leave their nation's court (their pages say they lost it).
+  banners (once its chunks reload), and its nobles, who leave their nation's peerage (their pages say they lost it).
 - **Muster**: when a side raises an army, its enlisted players are called, with a **[Muster]** button
   (`/pve muster`): answering takes them to their army (at its capital, or on the march), and when it reaches the
   field they are brought there, 70 blocks behind their own lines, so the battle is fought for real with them in it.
@@ -927,7 +927,7 @@ Sword Gods other than the sanctums' heads belong to none.
 
 **The organization page** (`client/OrganizationScreen`): a double-click on a sanctum's city on the world map opens it,
 laid out as a nation's page: the sanctum's banner at both top corners, its title with its members counted, what it is
-(its head, its kings and saints, its seat), and its court: the Sword God on the top podium, the Sword Kings in a wide
+(its head, its kings and saints, its seat), and its Nation Information View: the Sword God on the top podium, the Sword Kings in a wide
 row beneath, the Sword Saints (strongest first) in the two rows below, any beyond counted in the corner. The camera
 glides in on whoever is clicked, as on a nation's page.
 

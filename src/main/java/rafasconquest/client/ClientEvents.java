@@ -163,6 +163,7 @@ public final class ClientEvents {
         BattleSounds.tick();
         rafasconquest.client.cloth.ClothRenderer.tick();
         CannonControl.tick();
+        NationInformationView.tick();
     }
 
     /** A battle soldier (or its horse) past the handover is hidden; its figure stands in for it. */
