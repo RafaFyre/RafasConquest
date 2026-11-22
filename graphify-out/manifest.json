@@ -1,8 +1,8 @@
 {
   "build.gradle": {
-    "mtime": 1795281547.5537486,
-    "seen": 1795291683.652586,
-    "ast_hash": "471e570710bffbbf2a5c6795c6e82481",
+    "mtime": 1795303273.4289308,
+    "seen": 1795303464.5382323,
+    "ast_hash": "62155ccd1730c915eec1bef3cdffdac9",
     "semantic_hash": ""
   },
   "gradlew": {
@@ -246,15 +246,15 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientEvents.java": {
-    "mtime": 1795291566.4669695,
-    "seen": 1795291683.6527045,
-    "ast_hash": "22e8b891923baa58e36e8e867cc5bd9c",
+    "mtime": 1795303382.555718,
+    "seen": 1795303464.538341,
+    "ast_hash": "3d3e350da073eee8eb63922652c5e4f6",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientModEvents.java": {
-    "mtime": 1795281547.636528,
-    "seen": 1795291683.6527054,
-    "ast_hash": "71d09df4aec2338c130d4280ce9a5e01",
+    "mtime": 1795305340.754611,
+    "seen": 1795305408.2358508,
+    "ast_hash": "c31120aeb1af5aa134a89dc7703f6d6d",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientPeerage.java": {
@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/CourtView.java": {
-    "mtime": 1795281547.6405168,
-    "seen": 1795291683.6527176,
-    "ast_hash": "aab65ae717d699135c7b02d79bef842c",
+    "mtime": 1795304981.5685618,
+    "seen": 1795305027.6626358,
+    "ast_hash": "30a9bff7221c04701bd25410b85d8014",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/DistantArmies.java": {
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/Portraits.java": {
-    "mtime": 1795281547.6534824,
-    "seen": 1795291683.6527555,
-    "ast_hash": "a68ac1a96a09add890cb6fdf180cc656",
+    "mtime": 1795304981.4694874,
+    "seen": 1795305027.6626756,
+    "ast_hash": "a4096114aeebe5f931ed215cc80004d5",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/RecruiterRenderer.java": {
@@ -2076,9 +2076,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/CityManagerScreen.java": {
-    "mtime": 1795291566.4587717,
-    "seen": 1795291683.6527011,
-    "ast_hash": "c35a4beca654331da5709c39c9ee06de",
+    "mtime": 1795306522.9576173,
+    "seen": 1795306571.4772756,
+    "ast_hash": "93e0d9a8c6b27bd582c348d21eb6384d",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/peerage/CityManager.java": {
@@ -3822,9 +3822,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/CityHud.java": {
-    "mtime": 1795291566.4457908,
-    "seen": 1795291683.6526997,
-    "ast_hash": "792673914bac96f49ca71db0903337bf",
+    "mtime": 1795306471.12626,
+    "seen": 1795306571.4772732,
+    "ast_hash": "ac36ebcaeb94a4768ee83a928e292a0c",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/client/CityHudPreviewTest.java": {
@@ -4743,6 +4743,30 @@
     "mtime": 1795291566.4422927,
     "seen": 1795291683.652698,
     "ast_hash": "fbbb4754a93760ff3a4e6f4f3aed37de",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/client/PosterTestScreen.java": {
+    "mtime": 1795306456.8554776,
+    "seen": 1795306571.4773364,
+    "ast_hash": "b91a25b2022a1879737a8ab311974858",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/client/PosterLight.java": {
+    "mtime": 1795305340.6139865,
+    "seen": 1795305408.235907,
+    "ast_hash": "1b2a28d95b496afa744426ec978feda5",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/shaders/core/poster_light.json": {
+    "mtime": 1795305340.3267546,
+    "seen": 1795305408.2364008,
+    "ast_hash": "f84e509a2a881c425f811c9058b2ef13",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/client/PosterFigure.java": {
+    "mtime": 1795306444.2773323,
+    "seen": 1795306571.4773328,
+    "ast_hash": "194febda0148472a0f01769a6e242acd",
     "semantic_hash": ""
   }
 }
