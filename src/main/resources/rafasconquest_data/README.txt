@@ -8,6 +8,8 @@ court/     Court issues: one file per issue brought before the throne (see butch
            Add a file to add one; set weight = 0 to switch one off.
 techs/     The tech tree: one file per age (bronze, steel, gunpowder, steam). Your file for an age replaces the mod's
            whole. Read each time the tech tree is opened; see steel.toml for the fields.
+ideas/     A city's Idea Tree: one file per section (resources, countryside, city, society, hubs). Your file for a
+           section replaces the mod's whole. Read each time the Idea Tree is opened; see city.toml for the fields.
 
 The mod's own copies are read first, then yours: a line you leave out falls back to the mod's.
 Read on server start, and again with /pve data reload.

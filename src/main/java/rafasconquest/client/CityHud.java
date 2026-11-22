@@ -446,7 +446,7 @@ final class CityHud {
                 + CityStock.FLATTEN_GOLD + " gold and " + CityStock.FLATTEN_WORKERS + " workers a plate", flatten);
         medallion(283, b(1090), "hub", "Special buildings", "Put down a monument of the city's style on flat ground touching the city, a road, a district or another building; free for now", specials);
         ringButton(383, b(1080), 31, "spiral", "Court", "Call the court to session: you take the throne, the factions' envoys come before you", court);
-        ringButton(1617, b(1080), 31, "tree", "Idea Tree (R)", "The ages and what each one brings", ideas);
+        ringButton(1617, b(1080), 31, "tree", "Idea Tree (R)", "The ideas this city researches, each done one of two ways its factions argue over", ideas);
     }
 
     private String amount(Resource r) {

@@ -177,6 +177,8 @@ public final class Court {
         event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
         if (event.getEntity() instanceof ServerPlayer player && rafasconquest.bridge.CourtEnvoys.isPetitioner(event.getTarget())) {
             CourtSession.resume(player);
+        } else if (event.getEntity() instanceof ServerPlayer player) {
+            CourtSession.chatter(player, event.getTarget()); // a word with someone in the hall
         }
     }
 

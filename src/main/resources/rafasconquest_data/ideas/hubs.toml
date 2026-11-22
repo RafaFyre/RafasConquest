@@ -1,0 +1,62 @@
+# The Idea Tree's Hubs section: placeholders, laid out like Frostpunk 2's tiers, until the real list is written.
+# One [[idea]] per box:
+#   id     unique across every section
+#   name   shown when hovered
+#   x, y   where on the sheet: 0 to 100 across, 0 to 100 down
+#   needs  ids of ideas in this section researched first; each draws a line
+#   ways   the idea's two ways, one per zeitgeist of the section's axis, in the order its header shows (hubs have none)
+# This file is named after its section (resources, countryside, city, society, hubs); a file of your own replaces the mod's.
+
+[[idea]]
+id = "hubs_1"
+name = "Hubs 1"
+x = 8
+y = 20
+
+[[idea]]
+id = "hubs_2"
+name = "Hubs 2"
+x = 8
+y = 70
+
+[[idea]]
+id = "hubs_3"
+name = "Hubs 3"
+x = 36
+y = 28
+needs = ["hubs_1"]
+
+[[idea]]
+id = "hubs_4"
+name = "Hubs 4"
+x = 36
+y = 78
+needs = ["hubs_2"]
+
+[[idea]]
+id = "hubs_5"
+name = "Hubs 5"
+x = 64
+y = 20
+needs = ["hubs_3"]
+
+[[idea]]
+id = "hubs_6"
+name = "Hubs 6"
+x = 64
+y = 70
+needs = ["hubs_4"]
+
+[[idea]]
+id = "hubs_7"
+name = "Hubs 7"
+x = 92
+y = 28
+needs = ["hubs_5"]
+
+[[idea]]
+id = "hubs_8"
+name = "Hubs 8"
+x = 92
+y = 78
+needs = ["hubs_6"]

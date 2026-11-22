@@ -66,6 +66,8 @@ final class CourtSession {
     private final List<Boolean> angry = new ArrayList<>();
     /** The player left the issue's dialogue part way: the throne takes it up again ({@link #resume}). */
     private boolean paused;
+    /** A word with someone in the hall is on screen, not the plea: leaving it pauses nothing. */
+    private boolean chatting;
 
     private CourtSession(int province, BlockPos o, int size, CityFactions.Lineup lineup, String city, String dayKey, List<CourtIssues.Issue> issues, Random random) {
         this.province = province;
@@ -236,14 +238,8 @@ final class CourtSession {
     }
 
     private String name() {
-        BaseMap map = ConquestRuntime.map();
-        int nation = map == null ? -1 : map.holders()[province];
-        if (map == null || map.realm().cultures().isEmpty()) {
-            return "Petitioner";
-        }
-        int culture = nation >= 0 && nation < map.realm().nationCulture().length ? map.realm().nationCulture()[nation] : 0;
-        var c = map.realm().cultures().get(culture);
-        return c.givenName(random.nextInt(3) == 0, random) + " " + c.familyName(random);
+        String n = CourtEnvoys.name(province, random);
+        return n == null ? "Petitioner" : n;
     }
 
     /**
@@ -350,6 +346,10 @@ final class CourtSession {
         }
         switch (key) {
             case "pause" -> {
+                if (s.chatting) { // only a word with someone in the hall was left: the plea goes on
+                    s.chatting = false;
+                    return;
+                }
                 s.paused = true;
                 ConquestNetwork.sendBark(player, List.of(player.getName().getString()), List.of(Dialogue.say("court.pause")));
                 player.stopRiding();
@@ -395,7 +395,7 @@ final class CourtSession {
         for (int[] react : new int[][]{{most, 1}, {least, 0}}) {
             Entity envoy = react[0] < 0 ? null : CourtEnvoys.envoy(court, s.o, s.size, react[0]);
             if (envoy != null) {
-                pages.add(s.envoyPage(envoy, react[0], Dialogue.say(react[1] == 1 ? "court.approve" : "court.grumble")));
+                pages.add(s.envoyPage(envoy, react[0], Dialogue.say((s.lineup.groups()[react[0]] == CourtEnvoys.SPIED ? "court.spymaster_" : "court.") + (react[1] == 1 ? "approve" : "grumble"))));
             }
         }
         s.say(player, court, pages);
@@ -419,11 +419,67 @@ final class CourtSession {
                 List.of(new Talk.Option("court:again", Dialogue.say("court.again_yes")), new Talk.Option("court:judge", Dialogue.say("court.again_no"))))));
     }
 
+    /**
+     * A word with someone in the hall, right-clicked: an envoy or follower says what they think of the issue at hand
+     * (the judgement their faction wants), or pushes their faction or themselves forward; a guard keeps to their post.
+     */
+    static void chatter(ServerPlayer player, Entity who) {
+        CourtSession s = SESSIONS.get(player.getUUID());
+        if (s == null) {
+            return;
+        }
+        String name = who.getName().getString();
+        Talk.View page;
+        if (CourtEnvoys.isGuard(who)) {
+            page = new Talk.View(who.getId(), name, Dialogue.say("court.guard_title", "city", s.city), 0x3A3A44, 0xB8B8C8,
+                    List.of(Dialogue.say("court.guard", "ruler", player.getName().getString())), List.of());
+        } else {
+            int slot = CourtEnvoys.factionOf(who);
+            if (slot < 0 || slot >= s.lineup.size()) {
+                return;
+            }
+            boolean envoy = CourtEnvoys.isEnvoy(who);
+            String faction = s.lineup.names()[slot];
+            String line = null;
+            boolean issueAtHand = s.at < s.issues.size() && (s.phase == Phase.ARRIVE || s.phase == Phase.BOW || s.phase == Phase.PLEA);
+            if (issueAtHand && s.random.nextBoolean()) {
+                CourtIssues.Judgement best = null;
+                CourtIssues.Judgement worst = null;
+                for (CourtIssues.Judgement j : s.issue().judgements()) {
+                    int f = j.feeling(s.lineup.groups()[slot]);
+                    if (f > 0 && (best == null || f > best.feeling(s.lineup.groups()[slot]))) {
+                        best = j;
+                    }
+                    if (f < 0 && (worst == null || f < worst.feeling(s.lineup.groups()[slot]))) {
+                        worst = j;
+                    }
+                }
+                line = best != null ? Dialogue.say("court.opinion_for", "suggestion", s.fill(best.text()), "faction", faction)
+                        : worst != null ? Dialogue.say("court.opinion_against", "suggestion", s.fill(worst.text()), "faction", faction)
+                        : Dialogue.say("court.opinion_none", "faction", faction);
+            }
+            if (line == null) {
+                // Their faction's own aims (ideas, buildings, decrees, techs wanted or banned), the faction in general, or themselves.
+                int roll = s.random.nextInt(3);
+                String key = roll == 0 ? "court.aim_" + CourtIssues.KEYS.get(s.lineup.groups()[slot]) : s.lineup.groups()[slot] == CourtEnvoys.SPIED ? (envoy ? "court.spymaster" : "court.agent") // the king's people: they report, not plead
+                        : roll == 1 ? "court.push_faction" : envoy ? "court.push_envoy" : "court.push_follower";
+                line = Dialogue.say(key, "faction", faction, "city", s.city, "ruler", player.getName().getString());
+                if (line.equals(key)) { // no aims written for this faction
+                    line = Dialogue.say("court.push_faction", "faction", faction, "city", s.city, "ruler", player.getName().getString());
+                }
+            }
+            page = new Talk.View(who.getId(), name, CourtEnvoys.title(s.lineup, slot, envoy),
+                    s.lineup.groups()[slot] == CourtEnvoys.SPIED ? 0x1D1D21 : s.lineup.dyes()[slot], s.lineup.groups()[slot] == CourtEnvoys.SPIED ? 0xC9A24A : s.lineup.group(slot).trim(), List.of(line), List.of());
+        }
+        s.say(player, null, List.of(page));
+        s.chatting = true;
+    }
+
     // --- Pages ---
 
     private Talk.View herald(ServerLevel court, String line) {
         Entity h = CourtEnvoys.herald(court, o, size);
-        return new Talk.View(h == null ? -1 : h.getId(), Dialogue.say("court.herald_name"), Dialogue.say("court.herald_title", "city", city),
+        return new Talk.View(h == null ? -1 : h.getId(), h == null ? Dialogue.say("court.herald_name") : h.getName().getString(), Dialogue.say("court.herald_title", "city", city),
                 0x7A1E18, 0xC9A24A, List.of(line), List.of());
     }
 
@@ -433,8 +489,8 @@ final class CourtSession {
     }
 
     private Talk.View envoyPage(Entity envoy, int slot, String line) {
-        return new Talk.View(envoy.getId(), envoy.getName().getString(), lineup.names()[slot], lineup.dyes()[slot],
-                lineup.group(slot).trim(), List.of(line), List.of());
+        return new Talk.View(envoy.getId(), envoy.getName().getString(), CourtEnvoys.title(lineup, slot, true), lineup.groups()[slot] == CourtEnvoys.SPIED ? 0x1D1D21 : lineup.dyes()[slot],
+                lineup.groups()[slot] == CourtEnvoys.SPIED ? 0xC9A24A : lineup.group(slot).trim(), List.of(line), List.of());
     }
 
     /** How long the dialogue takes over a page, as it paces lines (a line no sooner than 2.5 s, and 25 letters a second). */
@@ -455,6 +511,7 @@ final class CourtSession {
     }
 
     private void say(ServerPlayer player, ServerLevel court, List<Talk.View> pages) {
+        chatting = false;
         ConquestNetwork.sendTalk(player, pages);
     }
 }

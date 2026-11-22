@@ -161,10 +161,13 @@ public class TechTreeScreen extends Screen {
      * bottom of one to the top of the other (or top to bottom when it is above).
      */
     private void arrow(GuiGraphics g, Tech from, Tech to) {
-        int fx = squareX(from);
-        int fy = squareY(from);
-        int tx = squareX(to);
-        int ty = squareY(to);
+        arrow(g, squareX(from), squareY(from), squareX(to), squareY(to), SIZE, ARROW);
+    }
+
+    /** The arrow above between any two squares {@code size} across, by their top-left corners; the idea tree's too. */
+    static void arrow(GuiGraphics g, int fx, int fy, int tx, int ty, int size, int colour) {
+        final int SIZE = size; // shadows the fields so the drawing below reads the same for both trees
+        final int ARROW = colour;
         double sx, sy, ex, ey, c1x, c1y, c2x, c2y;
         int head; // 0 right, 1 down, 2 up
         if (tx >= fx + SIZE + 4) {

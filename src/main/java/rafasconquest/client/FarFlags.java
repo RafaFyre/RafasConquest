@@ -36,12 +36,12 @@ import java.util.Set;
 
 /**
  * Flags held by humanoids the game is not drawing this frame (too far, culled, or stood in for by a figure): the flag
- * alone, upright at the hand, out to 512 blocks as placed flags are. A soldier past the server's tracking range is no
+ * alone, upright at the hand, out to 1000 blocks as placed flags are. A soldier past the server's tracking range is no
  * entity here at all, only a battle figure: the flag it was last seen holding is drawn on its figure. Placed banners and
  * flags past the chunks the game draws are drawn from the server's list of them ({@link PlacedBanners}). Render thread only.
  */
 public final class FarFlags {
-    private static final double RANGE = 512;
+    private static final double RANGE = 1000;
     private static final Set<Integer> DRAWN = new HashSet<>();
     /** Each flag held, by its holder's entity id, kept after the holder leaves the client. */
     private static final Map<Integer, Held> HELD = new HashMap<>();

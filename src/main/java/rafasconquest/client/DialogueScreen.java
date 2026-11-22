@@ -41,7 +41,8 @@ public class DialogueScreen extends Screen {
     private static final int TEXT = 0xFFF0EAD8;
     private static final int GOLD = 0xFFE0C060;
     private static final int LINE = 11;
-    private static final int OPTION = 12;
+    /** Space between answers, a thin line across its middle. */
+    private static final int GAP = 7;
     private static final String NEXT = "\u0000next";
     private static final String END = "\u0000end";
 
@@ -115,6 +116,39 @@ public class DialogueScreen extends Screen {
 
     private int boxWidth() {
         return Math.min(width - 40, 420);
+    }
+
+    private List<String> split(String text, int w) {
+        List<String> lines = new ArrayList<>();
+        for (FormattedText t : font.getSplitter().splitLines(text, w, Style.EMPTY)) {
+            lines.add(t.getString());
+        }
+        return lines.isEmpty() ? List.of("") : lines;
+    }
+
+    /** Each answer's lines, wrapped to the box under its number (the number's width hangs to the left). */
+    private List<List<String>> optionLines(List<Talk.Option> options) {
+        List<List<String>> out = new ArrayList<>();
+        for (int i = 0; i < options.size(); i++) {
+            out.add(split(options.get(i).label(), boxWidth() - 24 - font.width((i + 1) + ". ")));
+        }
+        return out;
+    }
+
+    /** Where each answer's first line sits, from {@code oy}; the last entry is where the answers end. */
+    private static int[] tops(List<List<String>> lines, int oy) {
+        int[] tops = new int[lines.size() + 1];
+        for (int i = 0; i < lines.size(); i++) {
+            tops[i] = oy;
+            oy += lines.get(i).size() * LINE + GAP;
+        }
+        tops[lines.size()] = oy - GAP;
+        return tops;
+    }
+
+    /** The box's height. */
+    private int boxHeight(List<List<String>> options) {
+        return 16 + wrapped.size() * LINE + 6 + tops(options, 0)[options.size()] + 1;
     }
 
     private void wrap() {
@@ -269,10 +303,10 @@ public class DialogueScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         // No background: the speaker is the view.
-        List<Talk.Option> options = options();
+        List<List<String>> options = optionLines(options());
         int w = boxWidth();
         int x = width / 2 - w / 2;
-        int h = 16 + wrapped.size() * LINE + 6 + options.size() * OPTION;
+        int h = boxHeight(options);
         int y = height - 10 - h;
         g.fill(x, y, x + w, y + h, 0xB0000000);
 
@@ -297,10 +331,20 @@ public class DialogueScreen extends Screen {
         if (!typed() || waiting) {
             return;
         }
-        int oy = y + 8 + wrapped.size() * LINE + 6;
+        int[] tops = tops(options, y + 8 + wrapped.size() * LINE + 6);
+        int over = option(mouseX, mouseY);
         for (int i = 0; i < options.size(); i++) {
-            boolean over = option(mouseX, mouseY) == i;
-            g.drawString(font, (i + 1) + ". " + options.get(i).label(), x + 12, oy + i * OPTION, over ? GOLD : 0xFFC8C0B0);
+            int colour = over == i ? GOLD : 0xFFC8C0B0;
+            String number = (i + 1) + ". ";
+            g.drawString(font, number, x + 12, tops[i], colour);
+            List<String> lines = options.get(i);
+            for (int l = 0; l < lines.size(); l++) {
+                g.drawString(font, lines.get(l), x + 12 + font.width(number), tops[i] + l * LINE, colour);
+            }
+            if (i > 0) {
+                int sy = tops[i] - GAP / 2 - 2;
+                g.fill(x + 10, sy, x + w - 10, sy + 1, 0x50C8C0B0);
+            }
         }
     }
 
@@ -318,13 +362,19 @@ public class DialogueScreen extends Screen {
 
     /** The option row under the mouse, or -1. */
     private int option(double mouseX, double mouseY) {
-        int count = options().size();
+        List<List<String>> options = optionLines(options());
         int w = boxWidth();
         int x = width / 2 - w / 2;
-        int h = 16 + wrapped.size() * LINE + 6 + count * OPTION;
-        int oy = height - 10 - h + 8 + wrapped.size() * LINE + 6;
-        int i = (int) Math.floor((mouseY - oy + 2) / OPTION);
-        return mouseX >= x && mouseX < x + w && mouseY >= oy - 2 && i >= 0 && i < count ? i : -1;
+        if (mouseX < x || mouseX >= x + w) {
+            return -1;
+        }
+        int[] tops = tops(options, height - 10 - boxHeight(options) + 8 + wrapped.size() * LINE + 6);
+        for (int i = 0; i < options.size(); i++) { // each row reaches halfway into the gaps around it
+            if (mouseY >= tops[i] - GAP / 2 - 1 && mouseY < tops[i] + options.get(i).size() * LINE + GAP / 2 - 1) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private void choose(int i) {

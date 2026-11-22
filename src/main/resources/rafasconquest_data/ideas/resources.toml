@@ -1,0 +1,70 @@
+# The Idea Tree's Resources section: placeholders, laid out like Frostpunk 2's tiers, until the real list is written.
+# One [[idea]] per box:
+#   id     unique across every section
+#   name   shown when hovered
+#   x, y   where on the sheet: 0 to 100 across, 0 to 100 down
+#   needs  ids of ideas in this section researched first; each draws a line
+#   ways   the idea's two ways, one per zeitgeist of the section's axis, in the order its header shows (hubs have none)
+# This file is named after its section (resources, countryside, city, society, hubs); a file of your own replaces the mod's.
+
+[[idea]]
+id = "resources_1"
+name = "Resources 1"
+x = 8
+y = 20
+ways = ["Resources 1, the Invention way", "Resources 1, the Land's way"]
+
+[[idea]]
+id = "resources_2"
+name = "Resources 2"
+x = 8
+y = 70
+ways = ["Resources 2, the Invention way", "Resources 2, the Land's way"]
+
+[[idea]]
+id = "resources_3"
+name = "Resources 3"
+x = 36
+y = 28
+needs = ["resources_1"]
+ways = ["Resources 3, the Invention way", "Resources 3, the Land's way"]
+
+[[idea]]
+id = "resources_4"
+name = "Resources 4"
+x = 36
+y = 78
+needs = ["resources_2"]
+ways = ["Resources 4, the Invention way", "Resources 4, the Land's way"]
+
+[[idea]]
+id = "resources_5"
+name = "Resources 5"
+x = 64
+y = 20
+needs = ["resources_3"]
+ways = ["Resources 5, the Invention way", "Resources 5, the Land's way"]
+
+[[idea]]
+id = "resources_6"
+name = "Resources 6"
+x = 64
+y = 70
+needs = ["resources_4"]
+ways = ["Resources 6, the Invention way", "Resources 6, the Land's way"]
+
+[[idea]]
+id = "resources_7"
+name = "Resources 7"
+x = 92
+y = 28
+needs = ["resources_5"]
+ways = ["Resources 7, the Invention way", "Resources 7, the Land's way"]
+
+[[idea]]
+id = "resources_8"
+name = "Resources 8"
+x = 92
+y = 78
+needs = ["resources_6"]
+ways = ["Resources 8, the Invention way", "Resources 8, the Land's way"]

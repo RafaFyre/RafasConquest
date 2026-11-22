@@ -59,10 +59,10 @@ public class BattleBannerRenderer implements BlockEntityRenderer<BattleBannerBlo
         pose.popPose();
     }
 
-    /** Seen as far as sails are, not vanilla's 64 blocks (the chunk must still be loaded). */
+    /** Seen out to 1000 blocks, not vanilla's 64 blocks (the chunk must still be loaded). */
     @Override
     public int getViewDistance() {
-        return 512;
+        return 1000;
     }
 
     /** The cloth blows well outside the block, the big one twice as far. */

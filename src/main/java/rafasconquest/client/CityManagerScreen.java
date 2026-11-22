@@ -637,7 +637,7 @@ public class CityManagerScreen extends Screen {
             res[CityStock.Resource.POPULATION.ordinal()] = rafasconquest.people.RealmPlanner.population(city); // the stock's own is a placeholder
         }
         spots = CityHud.paint(img, title.getString(), date(), day, this::back, res, mine() ? state.busy() : 0, () -> toggle(FLATTEN), () -> toggle(DISTRICT), () -> toggle(ROAD),
-                () -> toggle(SPECIAL), this::back, this::callCourt, () -> over(new TechTreeScreen(this)),
+                () -> toggle(SPECIAL), this::back, this::callCourt, () -> over(new IdeaTreeScreen(this)),
                 lineup, f -> poster.show(f, false));
         minecraft.getTextureManager().register(HUD, upload(img));
     }
@@ -830,7 +830,7 @@ public class CityManagerScreen extends Screen {
             if (mode == SPECIAL) {
                 turns++; // putting down a special building: R turns it
             } else {
-                over(new TechTreeScreen(this));
+                over(new IdeaTreeScreen(this));
             }
             return true;
         }

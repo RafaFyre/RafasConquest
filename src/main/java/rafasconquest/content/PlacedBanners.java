@@ -25,13 +25,13 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Where every battle banner and flag stands, saved with the world, so a client is told of those out to 512 blocks: its
+ * Where every battle banner and flag stands, saved with the world, so a client is told of those out to 1000 blocks: its
  * own chunks (render distance) reach far less, and the server may not have theirs loaded either. Each player hears once
  * a second of those about their camera.
  */
 public final class PlacedBanners extends SavedData {
     private static final String NAME = "rafasconquest_placed_banners";
-    public static final double RANGE = 512;
+    public static final double RANGE = 1000;
 
     /** One banner: its block and the nation whose arms it shows. */
     public record Banner(BlockState state, @Nullable UUID nation) {

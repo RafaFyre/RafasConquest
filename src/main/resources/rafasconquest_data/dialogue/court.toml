@@ -28,3 +28,186 @@ interject = [
 ]
 approve = ["Wisely judged, my lord.", "A fair judgement. We will remember it.", "Well done, my lord."]
 grumble = ["Hmph. We will remember this, my lord.", "A poor judgement, my lord.", "So that is how it is to be."]
+
+# A word with someone in the hall (right-clicked). {faction} is their faction, {ruler} the player, {city} the city;
+# {suggestion} the judgement their faction wants (opinion_for) or dreads most (opinion_against) on the issue at hand.
+envoy_title = "Envoy of {faction}"
+guard_title = "Guard of {city}"
+guard = [
+    "My post is here, my lord. I'll not leave it.",
+    "Quiet hall today. I like a quiet hall.",
+    "Eyes on the doors, my lord. Always the doors.",
+    "Nobody draws steel in this hall but us. They know it.",
+    "I've stood at this dais through three petitions about the same goat, my lord.",
+]
+opinion_for = [
+    "Between us, my lord? {suggestion} That is what {faction} hope to hear.",
+    "If my lord asks me, and he has not: {suggestion}",
+    "There's only one sound judgement here. {suggestion}",
+    "{faction} would remember it kindly, my lord, if it went like this: {suggestion}",
+    "Everyone in this hall knows the answer, they just won't say it. {suggestion}",
+]
+opinion_against = [
+    "Judge as you will, my lord, but not this: {suggestion} {faction} would not forget it.",
+    "I hear some want it settled so: {suggestion} It would be a grave mistake.",
+    "Whatever you do, my lord, spare us this: {suggestion}",
+]
+opinion_none = [
+    "This one is no business of {faction}'s. Judge as you see fit, my lord.",
+    "Honestly, my lord? Whatever you decide, we will live with it.",
+    "I've no stake in this quarrel. I'm only here for the spectacle.",
+]
+push_faction = [
+    "{faction} have served {city} longer than these walls have stood. A word from my lord would remind people of it.",
+    "There are other voices in this hall, my lord, but none so loyal as {faction}.",
+    "Give {faction} a little more say in {city}'s affairs, my lord, and you will not regret it.",
+    "When the lean years come, my lord, remember who stood by you. {faction} did.",
+    "{faction} ask for nothing unreasonable, my lord. Only to be heard, now and then.",
+    "Other factions make noise. {faction} make {city} work.",
+]
+push_envoy = [
+    "I've spoken for {faction} a good many years, my lord. I could serve you as well, given a seat at your council.",
+    "If my lord ever needs a steady hand, he need only send for me.",
+    "Some envoys come to court for the wine. I come to be useful, my lord.",
+    "I hold {faction} together, my lord. Hold me close, and you hold them too.",
+]
+push_follower = [
+    "Our envoy means well, my lord, but between us, I'd speak for {faction} better.",
+    "Remember my face, my lord. One day I'll be standing in that front row.",
+    "I've a head for figures and a strong back, my lord. Should you ever need either.",
+    "They say {ruler} rewards those who are useful. I mean to be very useful.",
+    "I'm not one to boast, my lord, but nobody in {faction} works harder than I do.",
+]
+
+# Each faction's own aims, said when pushing their faction: ideas to research or ban, buildings to raise or pull down,
+# decrees to enact or strike, techs to take up or put away. Flavour only for now: ideas, buildings and decrees aren't in
+# the game yet. A faction with no aim_ lines here uses push_faction.
+aim_peasantry = [
+    "My agents hear it in every tavern, my lord: open the granaries in the lean months, or the lanes will open them for you.",
+    "The new mills are cursed in the lanes, my lord. Hands put out of work talk, and lately they talk of fire.",
+    "The peasants whisper that the Great Houses graze their sheep on common pasture. They want it fenced for all.",
+    "The toll at the bridge gate, my lord. My people say it is hated more than the tax collector, and he is hated a great deal.",
+]
+aim_merchant_guilds = [
+    "A proper exchange hall, my lord, with weights and measures sealed by the crown. Trade would double.",
+    "Enact a guild charter: no stall in {city} without a guild's mark. Order, my lord, and good coin.",
+    "Research double-entry ledgers, my lord. A city that counts well grows rich.",
+    "Ban the pedlars from the market square. They undercut honest guildsmen and pay no dues.",
+]
+aim_great_houses = [
+    "Decree that the old families keep their seats on the council, my lord, whatever coin the newcomers wave about.",
+    "These printing presses spread nothing but sedition. Burn them, my lord, and the men who work them.",
+    "A tourney ground outside the walls, my lord. Let {city} remember what nobility looks like.",
+    "Let the old sumptuary laws stand. A tanner should not dress like a lord.",
+]
+aim_artificers = [
+    "Water-driven hammers, my lord. Fund the research and every forge in {city} will ring twice as fast.",
+    "Raise a great workshop by the river. One roof, a hundred hands, and engines no one else can build.",
+    "Lift the guild limits on apprentices. We could train twice the smiths, if the law let us.",
+    "Clockwork, my lord. Study it. The city that masters the escapement masters everything after it.",
+]
+aim_learned = [
+    "A university, my lord. Halls, a library, scholars from three kingdoms. {city} would never be forgotten.",
+    "Research the anatomy of the body, my lord. The physicians are ready, if the chapter would let them work.",
+    "Decree that the courts keep written records. Memory is no foundation for law.",
+    "The printing press, my lord. Books for every clerk, not only for abbots.",
+]
+aim_hedgefolk = [
+    "Ban the charcoal burners from the old wood, my lord, before there's no wood left to burn.",
+    "Decree the forest common, my lord. A man should be able to take a hare without hanging for it.",
+    "Pull down the new enclosure fences. The deer don't know whose land it is, and neither did our fathers.",
+    "No more clearing the western woods for fields. The land feeds us as it is.",
+]
+aim_banks = [
+    "A bank charter, my lord, sealed by the crown. Credit flows where trust is written down.",
+    "Strike the old laws against usury. Money must earn its keep, like everyone else.",
+    "A mint, my lord, in {city}. Our own coin, our own weight, our own profit.",
+    "Research bills of exchange, my lord. A merchant could cross the realm with a scrap of paper instead of a cart of silver.",
+]
+aim_chartered_company = [
+    "Build us a deep-water quay, my lord. Larger ships, longer voyages, fuller holds.",
+    "Research the astrolabe and the sea chart. A captain who knows where he is comes home.",
+    "Grant the Company a monopoly on the spice routes. Competition only feeds pirates.",
+    "A navy yard, my lord. Our ships need escorts, and {city} needs a fleet.",
+]
+aim_schools_of_progress = [
+    "Free schools in every district, my lord. A child who can read and reckon is worth ten who can't.",
+    "Steam, my lord. Fund the engine research and toil itself will be a memory.",
+    "Abolish the corvée. No one should be forced to labour on the roads for nothing.",
+    "Ban child labour in the mills. The future of {city} should be in a schoolroom, not a loom.",
+]
+aim_gun_barons = [
+    "A powder works, my lord, walled and guarded. Whoever makes the powder makes the peace.",
+    "Research cast-iron cannon. Bronze is for bells.",
+    "Decree that only sworn nobles may keep artillery. Guns in common hands are rebellion waiting.",
+    "Let the old fortress walls be rebuilt low and thick, for cannon. The high walls are a gift to our enemies.",
+]
+aim_shield_oath = [
+    "Every citizen drilled with pike and musket, my lord. Decree it, and {city} needs no hired swords.",
+    "An armoury in each district, my lord, so the Oath can muster before the bells stop ringing.",
+    "Ban the mercenary companies. Men who fight for coin will sell the gates for more of it.",
+    "Research the matchlock, my lord. The Oath should carry the best arms in the realm.",
+]
+aim_faith_chapter = [
+    "A hospital beside the cathedral, my lord. The sick lie in the streets as it is.",
+    "Ban the alchemists' tinctures. Healing belongs to prayer and honest herbs, not poisons sold in vials.",
+    "Decree a holy day each week, my lord. Rest for the body, and for the soul.",
+    "Close the playhouses. The College mocks the faith on every stage in {city}.",
+]
+aim_culture_roots = [
+    "Let our wanderers camp within the walls in winter, my lord. A decree, and no more of them freeze.",
+    "Ban the new tithes. The faithful already share all they have.",
+    "Keep the old ways, my lord. No new laws on who may heal, or how.",
+    "A common house for travellers, my lord, by the east gate. We will keep it ourselves.",
+]
+aim_trapping_guilds = [
+    "Decree the border woods ours to hunt, my lord. The old rites demand it, and the fur trade pays for it.",
+    "Ban the iron mines in the north hills. They foul the streams and drive the game away.",
+    "A fur market, my lord, by the north gate. Let the traders come to us.",
+    "Forget these steam engines, my lord. The wilds don't need machines, and nor do we.",
+]
+aim_winding_rose = [
+    "A playhouse, my lord, roofed and proper. {city}'s wit deserves a stage that doesn't leak.",
+    "Strike the censor's office. A city that fears a joke has already lost.",
+    "Research the printing press, my lord. Every pamphlet sold is a lord embarrassed.",
+    "Ban nothing, my lord. That is our whole platform.",
+]
+aim_thornwood = [
+    "Research distillation, my lord. Our tinctures could make a soldier march three days without sleep.",
+    "A physic garden, my lord, walled, for the rarest herbs. Some of them are rather dangerous.",
+    "Lift the chapter's ban on our remedies. People are dying of things we could cure.",
+    "Decree that only the Apothecary may sell tinctures in {city}. The quacks give us a bad name.",
+]
+
+# The Peasantry never had a seat at court: the king's spymaster stands in their place, and their agents listen to
+# the lanes' whispers. They report, they do not plead.
+spymaster_title = "Spymaster"
+agent_title = "The Spymaster's agents"
+spymaster = [
+    "Nothing is said in the lanes of {city} that does not reach me by nightfall, my lord.",
+    "The peasants have no voice at court. They have me instead, and I listen more carefully than any envoy would.",
+    "Half the faces in this hall are lying to you, my lord. I will tell you which half, in private.",
+    "My agents drink in every alehouse in {city}. It is an expensive network, my lord, but a thirsty one.",
+    "A rebellion begins as a whisper, my lord. I make it my business to hear the whisper.",
+]
+agent = [
+    "I'm only here for the spectacle, my lord. Nobody watches the watchers.",
+    "The lanes are restless, my lord. The Spymaster will tell you more, when it is wise to.",
+    "I heard nothing, my lord. That is what I'm paid to say in this hall.",
+    "Bread, rents and the bridge toll. It's all they talk about down there, my lord.",
+    "Don't look at me too long, my lord. People will wonder why.",
+]
+# The spymaster on a judgement: never "we will remember this". Pleased, they credit the lanes; displeased, they
+# contradict the lord sidelong, and lay it at the smallfolk's door.
+spymaster_approve = [
+    "The smallfolk will drink to that tonight, my lord. My birdies will make sure of it.",
+    "A judgement the lanes will approve of, my lord. Rare, and welcome.",
+    "The smallfolk will hear of this before supper, my lord. They will like what they hear.",
+]
+spymaster_grumble = [
+    "The smallfolk may not like that, my lord...",
+    "My birdies suggest the smallfolk would have been more amenable to an alternative decision, my lord.",
+    "Of course, my lord. Though I fear the lanes will not see the wisdom of it as clearly as I do.",
+    "I only report what I hear, my lord, and what I hear is that the smallfolk will grumble.",
+    "A bold judgement, my lord. The peasants, alas, are not known for admiring boldness.",
+]

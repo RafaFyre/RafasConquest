@@ -31,6 +31,15 @@ public final class CourtEnvoys {
     private static final String ENVOY = "rafasconquest_court_envoy_";
     private static final String HERALD = "rafasconquest_court_herald";
     private static final String PETITIONER = "rafasconquest_court_petitioner";
+    private static final String GUARD = "rafasconquest_court_guard";
+    /** On envoys and followers: the lineup slot of the faction they belong to. */
+    private static final String OF = "rafasconquest_court_of_";
+    /**
+     * The group with no seat at court, the Peasantry (an index into CityFactions.ALL): in its place stand the king's
+     * spymaster and their agents, who listen to its whispers. Its petitioners still come dressed as peasants.
+     */
+    public static final int SPIED = 0;
+    private static final int BLACK = 0x1D1D21;
     /** Recruits' follow state: hold this position. */
     private static final int HOLD_POSITION = 2;
     /** The envoys' row, its distance from the hall's north wall, and the space between them. */
@@ -47,6 +56,8 @@ public final class CourtEnvoys {
     /** A huddle's radius, and how fast people at court walk (Recruits' own pace is a run). */
     private static final double HUDDLE = 1.3;
     private static final double WALK = 0.12;
+    /** A player's walk (4.3 blocks a second): a mob's pace goes with its speed squared, so 0.31 to the player's 0.1. */
+    private static final double PETITIONER_WALK = 0.31;
 
     private CourtEnvoys() {
     }
@@ -65,15 +76,19 @@ public final class CourtEnvoys {
         CityFactions.Lineup lineup = CityFactions.lineup(city, map.names().get(province));
         int mid = size / 2;
         float north = Direction.NORTH.toYRot();
+        // Everyone named in the city's culture, the same names each time court is called.
+        Random named = new Random(province * 131L + 3);
         // The envoys: first right of the rug, then left, outwards.
         for (int f = 0; f < lineup.size(); f++) {
             int side = f % 2 == 0 ? 1 : -1;
             int x = mid + side * (rugHalf + 2 + (f / 2) * GAP);
             AbstractRecruitEntity envoy = dressed(level, lineup, f, true, lineup.group(f).skin());
             if (envoy != null) {
-                envoy.setCustomName(Component.literal("Envoy of " + lineup.names()[f]));
+                String name = name(province, named);
+                envoy.setCustomName(Component.literal(name != null ? name : "Envoy of " + lineup.names()[f]));
                 place(level, envoy, o.offset(x, 1, ROW), north);
                 envoy.addTag(ENVOY + f);
+                envoy.addTag(OF + f);
             }
         }
         // Their followers: most huddled by faction on the throne's flanks, out of the camera's way between the throne,
@@ -95,6 +110,11 @@ public final class CourtEnvoys {
                 AbstractRecruitEntity follower = dressed(level, lineup, f, false, r.nextInt(15));
                 if (follower == null) {
                     continue;
+                }
+                follower.addTag(OF + f);
+                String name = name(province, named);
+                if (name != null) {
+                    follower.setCustomName(Component.literal(name));
                 }
                 if (i >= huddled) {
                     stragglers.add(follower);
@@ -142,7 +162,12 @@ public final class CourtEnvoys {
                     rafasconquest.gear.Armoury.dressTier(guard, 3, map, nation.id());
                 }
                 AbstractRecruitEntity.applyBiomeAndVariant(guard);
+                String name = name(province, named);
+                if (name != null) {
+                    guard.setCustomName(Component.literal(name));
+                }
                 place(level, guard, o.offset(mid + side * (3 + 2 * k), 1, k == 0 ? 1 : 0), Direction.SOUTH.toYRot());
+                guard.addTag(GUARD);
             }
         }
         // The Herald, beside the rug at the dais's foot, facing across it: calls each petitioner forward.
@@ -151,7 +176,8 @@ public final class CourtEnvoys {
             herald.setVariant(4);
             rafasconquest.gear.Armoury.wearPieces(herald, 0x7A1E18, 0xC9A24A, "magistuarmoryaddon:fancy_hat", "magistuarmoryaddon:doublet",
                     "minecraft:leather_leggings", "magistuarmoryaddon:shoes", "minecraft:goat_horn", "magistuarmoryaddon:golden_necklace_decoration");
-            herald.setCustomName(Component.literal(rafasconquest.data.Dialogue.say("court.herald_name")));
+            String name = name(province, named);
+            herald.setCustomName(Component.literal(name != null ? name : rafasconquest.data.Dialogue.say("court.herald_name")));
             place(level, herald, o.offset(mid + rugHalf + 2, 1, 6), Direction.WEST.toYRot());
             herald.addTag(HERALD);
         }
@@ -188,8 +214,50 @@ public final class CourtEnvoys {
         e.addTag(PETITIONER);
         e.setNoAi(false);
         walking(e);
+        var speed = e.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        if (speed != null) {
+            speed.setBaseValue(PETITIONER_WALK);
+        }
         e.setHoldPos(standAt(o, size, i, count));
         return e;
+    }
+
+    /** A name in the culture of the nation holding {@code province} ("Aldric Kelford"), or null with no map. */
+    public static String name(int province, Random r) {
+        BaseMap map = rafasconquest.worldgen.ConquestRuntime.map();
+        if (map == null || map.realm().cultures().isEmpty()) {
+            return null;
+        }
+        int nation = map.holders()[province];
+        int culture = nation >= 0 && nation < map.realm().nationCulture().length ? map.realm().nationCulture()[nation] : 0;
+        var c = map.realm().cultures().get(culture);
+        return c.givenName(r.nextInt(3) == 0, r) + " " + c.familyName(r);
+    }
+
+    /** The lineup slot of the faction an envoy or follower belongs to, or -1 (a guard, the Herald, a petitioner). */
+    public static int factionOf(Entity e) {
+        for (String t : e.getTags()) {
+            if (t.startsWith(OF)) {
+                return Integer.parseInt(t.substring(OF.length()));
+            }
+        }
+        return -1;
+    }
+
+    public static boolean isEnvoy(Entity e) {
+        return e.getTags().stream().anyMatch(t -> t.startsWith(ENVOY));
+    }
+
+    /** What an envoy or follower of lineup slot {@code slot} is called at court: "Envoy of …", or the spymaster's people. */
+    public static String title(CityFactions.Lineup lineup, int slot, boolean envoy) {
+        if (lineup.groups()[slot] == SPIED) {
+            return rafasconquest.data.Dialogue.say(envoy ? "court.spymaster_title" : "court.agent_title");
+        }
+        return envoy ? rafasconquest.data.Dialogue.say("court.envoy_title", "faction", lineup.names()[slot]) : lineup.names()[slot];
+    }
+
+    public static boolean isGuard(Entity e) {
+        return e.getTags().contains(GUARD);
     }
 
     /** Where petitioner {@code i} of {@code count} stands before the throne: side by side on the rug, at the dais's foot. */
@@ -360,6 +428,21 @@ public final class CourtEnvoys {
 
     /** One of faction {@code slot}'s people, its leader's outfit or its people's, as on the City Manager's poster. */
     private static AbstractRecruitEntity dressed(ServerLevel level, CityFactions.Lineup lineup, int slot, boolean leader, int variant) {
+        if (lineup.groups()[slot] == SPIED) { // the spymaster in black, with a golden cross; their agents cloaked and hooded
+            AbstractRecruitEntity e = ModEntityTypes.RECRUIT.get().create(level);
+            if (e != null) {
+                String a = "magistuarmoryaddon:";
+                e.setVariant(variant);
+                if (leader) {
+                    rafasconquest.gear.Armoury.wearPieces(e, BLACK, BLACK, null, a + "doublet", "minecraft:leather_leggings", a + "shoes", null,
+                            a + "medieval_cloak_decoration", a + "golden_cross_necklace_decoration");
+                } else {
+                    rafasconquest.gear.Armoury.wearPieces(e, BLACK, BLACK, "minecraft:leather_helmet", a + "tunic", "minecraft:leather_leggings",
+                            a + "tunic_boots", null, "hood_decoration", a + "medieval_cloak_decoration");
+                }
+            }
+            return e;
+        }
         return dressedAs(level, lineup, lineup.groups()[slot], leader, variant);
     }
 
