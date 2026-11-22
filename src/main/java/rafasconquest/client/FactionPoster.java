@@ -8,18 +8,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
+import rafasconquest.gear.Armoury;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,11 +40,12 @@ final class FactionPoster {
     private static final int HAZE = 0x5C5F64;
     private static final int OVER_CROWD = 0xB4;
     private static final int OVER_MIDDLE = 0x46;
-    /** Each faction's skin and land for its figures (as the City Manager's rail), {variant, biome}. */
-    private static final int[][] LOOKS = {{6, 4}, {1, 0}, {11, 3}};
     private static final int CROWD = 9;
+    // shortcut: every group starts with no memories; read them from the city's state once factions keep them
+    private static final int[] NO_MEMORIES = new int[3];
 
-    /** The faction shown (a {@link CityHud#FACTIONS} index), or -1; and whether in its Court scene. */
+    /** The city's groups; the one shown (a slot of the lineup), or -1; and whether in its Court scene. */
+    private final CityFactions.Lineup lineup;
     private int faction = -1;
     private boolean court;
     @Nullable
@@ -66,15 +63,27 @@ final class FactionPoster {
     private int[] back = new int[4];
     private int[] next = new int[4];
 
-    /** A figure for faction {@code f}: skin {@code variant} of its land, its coat and hood in its colour, near the camera. */
+    FactionPoster(CityFactions.Lineup lineup) {
+        this.lineup = lineup;
+    }
+
+    /**
+     * A figure of slot {@code slot}'s group: skin {@code variant}, in the group's outfit (its leader's, if {@code leader}),
+     * dyed its colours, near the camera.
+     */
     @Nullable
-    static AbstractRecruitEntity figure(Minecraft mc, int f, int variant) {
+    static AbstractRecruitEntity figure(Minecraft mc, CityFactions.Lineup lineup, int slot, boolean leader, int variant) {
         AbstractRecruitEntity e = mc.level == null ? null : ModEntityTypes.RECRUIT.get().create(mc.level);
         if (e != null) {
-            e.setBiome((byte) LOOKS[f][1]);
+            CityFactions.Group g = lineup.group(slot);
+            CityFactions.Outfit o = leader ? g.lead() : g.wear();
             e.setVariant(variant);
-            e.setItemSlot(EquipmentSlot.HEAD, dyed(Items.LEATHER_HELMET, CityHud.FACTION_DYE[f]));
-            e.setItemSlot(EquipmentSlot.CHEST, dyed(Items.LEATHER_CHESTPLATE, CityHud.FACTION_DYE[f]));
+            String[] decorations = new String[o.decorations().length];
+            for (int i = 0; i < decorations.length; i++) {
+                decorations[i] = lineup.piece(o.decorations()[i]);
+            }
+            Armoury.wearPieces(e, lineup.dyes()[slot], g.trim(), lineup.piece(o.head()), lineup.piece(o.chest()), lineup.piece(o.legs()),
+                    lineup.piece(o.feet()), o.hand(), decorations);
             Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
             e.setPos(eye.x, eye.y, eye.z); // animated models (EMF) idle only near the camera
             e.setOnGround(true);
@@ -82,16 +91,10 @@ final class FactionPoster {
         return e;
     }
 
-    /** Faction {@code f}'s figure on the City Manager's rail. */
+    /** Slot {@code slot}'s leader, as on the City Manager's rail and in the city court. */
     @Nullable
-    static AbstractRecruitEntity figure(Minecraft mc, int f) {
-        return figure(mc, f, LOOKS[f][0]);
-    }
-
-    private static ItemStack dyed(net.minecraft.world.item.Item item, int rgb) {
-        ItemStack s = new ItemStack(item);
-        s.set(DataComponents.DYED_COLOR, new DyedItemColor(rgb, false));
-        return s;
+    static AbstractRecruitEntity figure(Minecraft mc, CityFactions.Lineup lineup, int slot) {
+        return figure(mc, lineup, slot, true, lineup.group(slot).skin());
     }
 
     boolean shown() {
@@ -116,7 +119,7 @@ final class FactionPoster {
         if (button != 0) {
             return;
         }
-        int n = CityHud.FACTIONS.length;
+        int n = lineup.size();
         if (!court && inside(back, x, y)) {
             faction = (faction + n - 1) % n;
         } else if (!court && inside(next, x, y)) {
@@ -173,11 +176,12 @@ final class FactionPoster {
             int w = Math.max(4, (int) Math.round(pw * gs));
             int h = Math.max(4, (int) Math.round(ph * gs));
             Vector3f key = new Vector3f(-0.55F, 0.45F, 0.7F);
-            Vector3f fill = PosterFigure.fill(CityHud.FACTION_DYE[f]);
+            Vector3f fill = PosterFigure.fill(lineup.dyes()[f]);
             float t = Util.getMillis() / 1000F;
-            // The lens: 3 blocks off, aimed at the front figure's chest, so they show from the upper thigh up.
-            float lookY = 1.45F;
-            float distance = 3.0F;
+            // The lens: 4.4 blocks off, so the front figure shows from halfway up the leg to a little over the head (the
+            // lens tilts up 8°, lifting what it sees by distance × tan 8°, so it aims that much lower).
+            float distance = 4.4F;
+            float lookY = 1.47F - distance * 0.1405F;
 
             Random spots = new Random(f * 31L + 7);
             List<PosterFigure.Placed> far = new ArrayList<>();
@@ -207,10 +211,10 @@ final class FactionPoster {
         int hh = Math.max(34, ph / 9);
         g.fillGradient(px, py, px + pw, py + hh, 0xA0101418, 0x40101418);
         g.fill(px + 24, py + hh, px + pw - 24, py + hh + 1, 0x80D2DAE0);
-        g.drawString(font, CityHud.RELATION[f].toUpperCase(), px + 34, py + 8, 0xFFE4E9EE);
-        String share = CityHud.SHARE[f] + "% OF THE CITY";
+        g.drawString(font, lineup.group(f).relation().toUpperCase(), px + 34, py + 8, 0xFFE4E9EE);
+        String share = lineup.shares()[f] + "% OF THE CITY";
         g.drawString(font, share, px + pw - 34 - font.width(share), py + 8, 0xFFE4E9EE);
-        String name = CityHud.FACTIONS[f].toUpperCase();
+        String name = lineup.names()[f].toUpperCase();
         g.pose().pushPose();
         g.pose().translate(px + pw / 2F - font.width(name), py + hh - 20, 0);
         g.pose().scale(2, 2, 1);
@@ -225,17 +229,18 @@ final class FactionPoster {
         int es = (int) (pw * 0.36);
         emblem(mc, f);
         RenderSystem.enableBlend();
-        g.blit(EMBLEM, px + (pw - es) / 2, py + (int) (ph * 0.5) - es / 2, es, es, 0, 0, 256, 256, 256, 256);
+        g.blit(EMBLEM, px + (pw - es) / 2, py + (int) (ph * 0.54) - es / 2, es, es, 0, 0, 256, 256, 256, 256);
         RenderSystem.disableBlend();
 
         // Their story, over a darkening at the bottom.
+        String[] story = CityFactions.story(lineup, f);
         int top = py + (int) (ph * 0.69);
         g.fillGradient(px, top - 20, px + pw, py + ph, 0x00101418, 0xD0101418);
         int tw = pw - 48;
         float scale = 1;
         for (; scale > 0.5F; scale -= 0.05F) { // as large as fits above "I see"
             int total = 0;
-            for (String para : CityHud.STORY[f]) {
+            for (String para : story) {
                 total += font.wordWrapHeight(para, (int) (tw / scale)) + 7;
             }
             if (total * scale <= py + ph - 22 - top) {
@@ -246,7 +251,7 @@ final class FactionPoster {
         g.pose().translate(px + 24, top, 0);
         g.pose().scale(scale, scale, 1);
         int y = 0;
-        for (String para : CityHud.STORY[f]) {
+        for (String para : story) {
             g.drawWordWrap(font, Component.literal(para), 0, y, (int) (tw / scale), 0xFFE8ECEF);
             y += font.wordWrapHeight(para, (int) (tw / scale)) + 7;
         }
@@ -270,7 +275,7 @@ final class FactionPoster {
         if (them.isEmpty() && mc.level != null) {
             Random skins = new Random(f * 101L + 3);
             for (int i = 0; i < 3 + CROWD; i++) {
-                AbstractRecruitEntity e = figure(mc, f, i == 0 ? LOOKS[f][0] : skins.nextInt(15));
+                AbstractRecruitEntity e = figure(mc, lineup, f, i == 0, i == 0 ? lineup.group(f).skin() : skins.nextInt(15));
                 if (e != null) {
                     them.add(e);
                 }
@@ -295,10 +300,10 @@ final class FactionPoster {
 
     /** Paints faction {@code f}'s emblem into its texture, when it is not the one already there. */
     private void emblem(Minecraft mc, int f) {
-        String key = CityHud.SYMBOL[f] + ":" + CityHud.LIKING[f] + ":" + java.util.Arrays.toString(CityHud.MEMORIES[f]);
+        String key = lineup.group(f).symbol() + ":" + lineup.group(f).liking() + ":" + java.util.Arrays.toString(NO_MEMORIES);
         if (!key.equals(emblemKey)) {
             emblemKey = key;
-            DynamicTexture texture = CityManagerScreen.upload(FactionEmblem.cluster(CityHud.SYMBOL[f], CityHud.LIKING[f], CityHud.MEMORIES[f], 256));
+            DynamicTexture texture = CityManagerScreen.upload(FactionEmblem.cluster(lineup.group(f).symbol(), lineup.group(f).liking(), NO_MEMORIES, 256));
             texture.setFilter(true, false);
             mc.getTextureManager().register(EMBLEM, texture);
         }
@@ -336,7 +341,7 @@ final class FactionPoster {
             }
             double gs = Minecraft.getInstance().getWindow().getGuiScale();
             int texture = figure.draw(g, e, Math.max(1, (int) Math.round(fw * gs)), Math.max(1, (int) Math.round(bh * gs)),
-                    1.25F, 2.6F, new Vector3f(0.55F, 0.45F, 0.7F), PosterFigure.fill(CityHud.FACTION_DYE[f]));
+                    1.25F, 2.6F, new Vector3f(0.55F, 0.45F, 0.7F), PosterFigure.fill(lineup.dyes()[f]));
             PosterFigure.show(g, texture, fx, by, fw, bh);
         }
 
@@ -349,15 +354,15 @@ final class FactionPoster {
         g.pose().pushPose();
         g.pose().translate(tx, y, 0);
         g.pose().scale(2, 2, 1);
-        g.drawString(font, CityHud.FACTIONS[f], 0, 0, 0xFFE0B040);
+        g.drawString(font, lineup.names()[f], 0, 0, 0xFFE0B040);
         g.pose().popPose();
         y += 24;
-        g.drawString(font, CityHud.RELATION[f].toUpperCase() + "   ·   FERVOUR " + CityHud.FERVOUR[f] + " OF 3", tx, y, 0xFFC4CCD2);
+        g.drawString(font, lineup.group(f).relation().toUpperCase() + "   ·   FERVOUR " + lineup.group(f).fervour() + " OF 3", tx, y, 0xFFC4CCD2);
         y += 14;
         g.fill(tx, y, tx + tw, y + 1, 0x60D2DAE0);
         y += 10;
-        g.drawWordWrap(font, Component.literal(CityHud.ABOUT[f]), tx, y, tw, 0xFFE8ECEF);
-        y += font.wordWrapHeight(CityHud.ABOUT[f], tw) + 14;
+        g.drawWordWrap(font, Component.literal(lineup.group(f).about()), tx, y, tw, 0xFFE8ECEF);
+        y += font.wordWrapHeight(lineup.group(f).about(), tw) + 14;
         g.drawString(font, "They ask of you:", tx, y, 0xFFE6D7A6);
         g.drawString(font, "Nothing yet", tx + 10, y + 12, muted);
         y += 34;

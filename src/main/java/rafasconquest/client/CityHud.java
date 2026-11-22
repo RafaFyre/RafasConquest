@@ -45,41 +45,11 @@ final class CityHud {
     static final String SAMPLE = "Sample figure: not built yet";
     static final int MUTED_RGB = 0x9AA4AC;
 
-    /** The city's factions at court: each one's x on the rail, its name, what it is, its fervour (0 to 3) and how it feels about the holder. */
-    static final float[] FACTION_X = {560, 800, 1250};
-    static final String[] FACTIONS = {"The Peasantry", "The Merchant Guilds", "The Great Houses"};
-    static final String[] ABOUT = {"The common folk of the city: labourers, craftsmen, the poor",
-            "The guilds of traders and makers who run the city's markets", "The families of standing in the city, old blood and new money"};
-    static final int[] FERVOUR = {0, 1, 0};
-    /** Each faction's colour: their figure's coat and hood, and the fill light on their poster. */
-    static final int[] FACTION_DYE = {0x5A4A3A, 0x3A4048, 0x7A1E18};
-    static final String[] RELATION = {"Content", "Restless", "Loyal"};
-    // shortcut: demo values for the Info scene until factions have real data; then read them from the city's state
-    /** Each faction's symbol ({@link FactionEmblem}), how much it likes the steward (0 to 1), its memories (1 good, -1 bad, 0 none) and its share of the city. */
-    static final int[] SYMBOL = {13, 6, 5};
-    static final float[] LIKING = {0.55F, 0.3F, 0.8F};
-    static final int[][] MEMORIES = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}}; // every faction starts with none
-    static final int[] SHARE = {71, 18, 11};
-    /** Each faction's story: where they come from, who they are, what they stand for, and a last line. Drafts for the demo. */
-    static final String[][] STORY = {
-            {"Sprung from the fields that fed the first walls, the Peasantry are the hands that raise the city: its labourers, "
-                    + "carters and millers, and the poor of its lanes. They ask little of the steward but bread at a fair price, "
-                    + "roofs that hold, and a law that falls on all alike.",
-                    "Custom is their law: the old rights to common pasture, to glean the fields after harvest, to feast on holy days. "
-                            + "They remember who taxed them in the lean years and who opened the granaries.",
-                    "They have bent for generations. Nobody remembers what happens when they stop."},
-            {"Born of the market charters that first drew traders to the city's gates, the Guilds bind its merchants, smiths, "
-                    + "weavers and moneylenders under their seals. Every weight in the market and every bale leaving the city "
-                    + "passes through their hands.",
-                    "They hold that coin is the city's true blood: open roads, honest scales and low tolls make a city strong, and a "
-                            + "steward's first duty is to keep trade flowing. They lend to a steward they trust, and remember every penny.",
-                    "Loyalty can be bought. The Guilds simply prefer to know the price in advance."},
-            {"Descended from the knights who first held the city for its lords, the Great Houses are its old blood and its new "
-                    + "money: families whose names are carved over its gates and whose sons fill its garrison.",
-                    "They believe the city was raised by the sword and is held by it. Rank is earned in service and passed down in "
-                            + "blood; order comes from the top, and every man has his station. They stand beside a strong steward "
-                            + "to the last, and circle a weak one like crows.",
-                    "They do not ask for power. They remember that it was theirs."}};
+    /** Where slot {@code i} of a city's {@code n} groups stands on the rail: the first half left of the tension sphere, the rest right. */
+    static float slotX(int n, int i) {
+        int left = (n + 1) / 2;
+        return i < left ? 470 + (935 - 470) * (i + 0.5F) / left : 1085 + (1430 - 1085) * (i - left + 0.5F) / (n - left);
+    }
     static final float RAIL = 1058;
 
 
@@ -117,6 +87,7 @@ final class CityHud {
     private Runnable court;
     private Runnable ideas;
     private IntConsumer faction;
+    private CityFactions.Lineup lineup;
 
     private CityHud(Graphics2D g, float refH) {
         this.g = g;
@@ -147,7 +118,7 @@ final class CityHud {
 
     /** The whole HUD on a window-sized image; returns its hover spots in reference units. */
     static List<Spot> paint(BufferedImage img, String name, String date, long day, Runnable back, @Nullable int[] res, int busy, Runnable flatten, Runnable districts, Runnable roads,
-                            Runnable specials, Runnable map, Runnable court, Runnable ideas, IntConsumer faction) {
+                            Runnable specials, Runnable map, Runnable court, Runnable ideas, CityFactions.Lineup lineup, IntConsumer faction) {
         float s = img.getWidth() / REF_W;
         Graphics2D g = smooth(img, s);
         CityHud hud = new CityHud(g, img.getHeight() / s);
@@ -161,6 +132,7 @@ final class CityHud {
         hud.court = court;
         hud.ideas = ideas;
         hud.faction = faction;
+        hud.lineup = lineup;
         hud.draw(name, date, day, back);
         g.dispose();
         return hud.spots;
@@ -375,31 +347,41 @@ final class CityHud {
 
     private void council() {
         float rail = b(RAIL);
+        int n = lineup.size();
         g.setStroke(new BasicStroke(1));
-        for (int i = 0; i < FACTION_X.length; i++) {
-            if (FERVOUR[i] > 0) {
+        for (int i = 0; i < n; i++) {
+            if (lineup.group(i).fervour() > 0) {
                 g.setColor(new Color(210, 218, 224, 45));
-                g.draw(circle(FACTION_X[i], rail, 72));
+                g.draw(circle(slotX(n, i), rail, 72));
             }
         }
         g.setStroke(new BasicStroke(1.3F));
         g.setColor(new Color(210, 218, 224, 150));
         g.draw(new Line2D.Float(425, rail, 958, rail));
         g.draw(new Line2D.Float(1042, rail, 1460, rail));
-        for (float x : new float[]{425, 655, 665, 800, 935, 1060, 1070, 1225, 1235, 1460}) {
+        List<Float> marks = new ArrayList<>(List.of(425F, 935F, 1060F, 1460F));
+        for (int i = 0; i + 1 < n; i++) {
+            if ((slotX(n, i) < 1000) == (slotX(n, i + 1) < 1000)) { // a pair of diamonds between neighbours on one side
+                float mid = (slotX(n, i) + slotX(n, i + 1)) / 2;
+                marks.add(mid - 5);
+                marks.add(mid + 5);
+            }
+        }
+        for (float x : marks) {
             diamond(x, rail, 5, new Color(14, 18, 22), new Color(210, 218, 224, 220), 1.2F);
         }
         diamond(383, b(1042), 5, new Color(14, 18, 22), new Color(210, 218, 224, 220), 1.2F);
 
         // Fervour: three diamonds over the faction's head, red as it rises.
-        for (int i = 0; i < FACTION_X.length; i++) {
-            float cx = FACTION_X[i];
+        for (int i = 0; i < n; i++) {
+            float cx = slotX(n, i);
             int f = i;
-            if (FERVOUR[i] > 0) {
+            int fervour = lineup.group(i).fervour();
+            if (fervour > 0) {
                 for (int d = 0; d < 3; d++) {
                     float dx = cx - 32 + d * 32;
                     float dy = b(d == 1 ? 992 : 1004);
-                    if (d < FERVOUR[i]) {
+                    if (d < fervour) {
                         diamond(dx, dy, 12, RED, new Color(0x6A160C), 1.4F);
                         diamond(dx, dy, 3.5F, Color.WHITE, Color.WHITE, 0.5F);
                     } else {
@@ -407,9 +389,9 @@ final class CityHud {
                     }
                 }
             }
-            spots.add(new Spot(cx - 40, b(985), 80, 120, List.of(Component.literal(FACTIONS[i]),
-                    mutedLine(ABOUT[i]), mutedLine("Relations: " + RELATION[i]),
-                    mutedLine("Fervour: " + FERVOUR[i] + " of 3 diamonds; radicals protest, then riot"), mutedLine(SAMPLE),
+            spots.add(new Spot(cx - 40, b(985), 80, 120, List.of(Component.literal(lineup.names()[i]),
+                    mutedLine(lineup.group(i).about()), mutedLine("Relations: " + lineup.group(i).relation()),
+                    mutedLine("Fervour: " + fervour + " of 3 diamonds; radicals protest, then riot"), mutedLine(SAMPLE),
                     Component.literal("Click: their faction's poster").withColor(0xE0B040)), () -> faction.accept(f)));
         }
 

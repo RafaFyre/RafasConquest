@@ -889,6 +889,27 @@ public final class Armoury {
         return armour;
     }
 
+    /**
+     * Dresses {@code who} in pieces by name (as {@link #stack}; a missing one leaves its slot empty): head, chest, legs, feet
+     * dyed {@code colour}, {@code hand} in the main hand ("@musket" for {@link #musket}), then each decoration, dyed {@code trim}, on whichever worn piece
+     * takes it (a hood on the head, a cloak on the chest).
+     */
+    public static void wearPieces(net.minecraft.world.entity.LivingEntity who, int colour, int trim, @Nullable String head, @Nullable String chest,
+                                  @Nullable String legs, @Nullable String feet, @Nullable String hand, String... decorations) {
+        Map<EquipmentSlot, ItemStack> slots = new EnumMap<>(EquipmentSlot.class);
+        put(slots, EquipmentSlot.HEAD, stack(head, colour));
+        put(slots, EquipmentSlot.CHEST, stack(chest, colour));
+        put(slots, EquipmentSlot.LEGS, stack(legs, colour));
+        put(slots, EquipmentSlot.FEET, stack(feet, colour));
+        put(slots, EquipmentSlot.MAINHAND, "@musket".equals(hand) ? musket() : stack(hand, -1));
+        for (String d : decorations) {
+            for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+                decorate(slots, slot, d, trim); // only the piece of the decoration's own slot takes it
+            }
+        }
+        slots.forEach(who::setItemSlot);
+    }
+
     private static void put(Map<EquipmentSlot, ItemStack> slots, EquipmentSlot slot, @Nullable ItemStack stack) {
         if (stack != null) {
             slots.put(slot, stack);

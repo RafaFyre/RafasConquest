@@ -672,9 +672,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/gear/Armoury.java": {
-    "mtime": 1795281547.7083368,
-    "seen": 1795291683.652923,
-    "ast_hash": "81e62166c128a09bb13fcc9d6b885e06",
+    "mtime": 1795314376.1357834,
+    "seen": 1795314524.5313902,
+    "ast_hash": "25f3078283f6224a22854efd5571a50e",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/gear/RankKits.java": {
@@ -2064,9 +2064,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/CityManagerScreen.java": {
-    "mtime": 1795311424.546005,
-    "seen": 1795311486.7002194,
-    "ast_hash": "2e3f00c02c0651c46c22f0134c899ac0",
+    "mtime": 1795314443.297874,
+    "seen": 1795314524.531144,
+    "ast_hash": "dc0efe07da45f8497fbe2dbf1bd1cd6e",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/peerage/CityManager.java": {
@@ -3810,9 +3810,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/CityHud.java": {
-    "mtime": 1795311704.4618528,
-    "seen": 1795313205.2031472,
-    "ast_hash": "68ffcb308368692efb1e13e98ae571f8",
+    "mtime": 1795314431.7330115,
+    "seen": 1795314524.5311422,
+    "ast_hash": "a85e4af432733219e52e16b75bbe2c54",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/client/CityHudPreviewTest.java": {
@@ -4728,9 +4728,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/CityCourtScreen.java": {
-    "mtime": 1795309767.807814,
-    "seen": 1795309851.1139104,
-    "ast_hash": "d6386877bf6d7f5c51823038f1fb8d83",
+    "mtime": 1795314449.1579626,
+    "seen": 1795314524.5311377,
+    "ast_hash": "8d58c8d4aba8d8d509ea2edaa9010070",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/PosterTestScreen.java": {
@@ -4758,9 +4758,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/FactionPoster.java": {
-    "mtime": 1795311413.580374,
-    "seen": 1795311486.7002513,
-    "ast_hash": "052b8816d96715d4016cbed311696da3",
+    "mtime": 1795314407.9597442,
+    "seen": 1795314524.5311778,
+    "ast_hash": "5edd0595fed269c6440bf77e7e201c06",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/NationHall.java": {
@@ -4779,6 +4779,12 @@
     "mtime": 1795311318.9499998,
     "seen": 1795311486.7002478,
     "ast_hash": "7e682f53b6213009a35e227f07a7c4c0",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/client/CityFactions.java": {
+    "mtime": 1795314364.4112575,
+    "seen": 1795314524.53114,
+    "ast_hash": "237f30f47691db2e36cc51a17edba248",
     "semantic_hash": ""
   }
 }

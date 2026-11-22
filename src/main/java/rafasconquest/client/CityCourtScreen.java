@@ -25,13 +25,16 @@ public class CityCourtScreen extends Screen {
     private final List<? extends LivingEntity> council;
     @Nullable
     private NationInformationView court;
-    private final FactionPoster poster = new FactionPoster();
+    private final CityFactions.Lineup lineup;
+    private final FactionPoster poster;
 
-    public CityCourtScreen(Screen parent, String city, int province, List<? extends LivingEntity> council) {
+    public CityCourtScreen(Screen parent, String city, int province, CityFactions.Lineup lineup, List<? extends LivingEntity> council) {
         super(Component.literal("The Court of " + city));
         this.parent = parent;
         this.province = province;
         this.council = council;
+        this.lineup = lineup;
+        this.poster = new FactionPoster(lineup);
     }
 
     @Override
@@ -65,8 +68,8 @@ public class CityCourtScreen extends Screen {
             return;
         }
         int picked = court == null ? -1 : court.pick(mouseX, mouseY);
-        if (picked < -1 && NationInformationView.faction(picked) < CityHud.FACTIONS.length) {
-            g.renderComponentTooltip(font, List.of(Component.literal(CityHud.FACTIONS[NationInformationView.faction(picked)]),
+        if (picked < -1 && NationInformationView.faction(picked) < lineup.size()) {
+            g.renderComponentTooltip(font, List.of(Component.literal(lineup.names()[NationInformationView.faction(picked)]),
                     Component.literal("Click to hear them").withStyle(net.minecraft.ChatFormatting.GRAY)), mouseX, mouseY);
         } else if (picked >= 0) {
             g.renderTooltip(font, Component.literal(ClientMapCache.map().realm().people().get(picked).name()), mouseX, mouseY);
@@ -90,7 +93,7 @@ public class CityCourtScreen extends Screen {
             return true;
         }
         int picked = button == 0 && court != null ? court.pick(mouseX, mouseY) : -1;
-        if (picked < -1 && NationInformationView.faction(picked) < CityHud.FACTIONS.length) {
+        if (picked < -1 && NationInformationView.faction(picked) < lineup.size()) {
             poster.show(NationInformationView.faction(picked), true);
             return true;
         }

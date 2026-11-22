@@ -62,7 +62,9 @@ public class CityManagerScreen extends Screen {
     private double groundY = Double.NaN;
     private final List<AbstractRecruitEntity> council = new ArrayList<>();
     /** A faction's Info scene over the city, opened by its icon at the bottom; its lit figure kept while the screen lasts. */
-    private final FactionPoster poster = new FactionPoster();
+    private final FactionPoster poster;
+    /** The city's four or five groups, as they stand on the rail. */
+    private final CityFactions.Lineup lineup;
     private List<CityHud.Spot> spots = List.of();
     private String hudKey = "";
     /** The last city state the server sent; {@link #mine()} says whether it is this city's. */
@@ -105,6 +107,8 @@ public class CityManagerScreen extends Screen {
         super(Component.literal(name));
         this.city = city;
         this.radius = city.size() * 0.9;
+        this.lineup = CityFactions.lineup(city, name);
+        this.poster = new FactionPoster(lineup);
     }
 
     @Override
@@ -120,8 +124,8 @@ public class CityManagerScreen extends Screen {
         addButtons();
         if (council.isEmpty() && minecraft != null && minecraft.level != null) {
             // One figure per faction (peasantry, merchant guilds, great houses): their own skins, coats and hoods dyed apart.
-            for (int f = 0; f < CityHud.FACTIONS.length; f++) {
-                AbstractRecruitEntity e = FactionPoster.figure(minecraft, f);
+            for (int f = 0; f < lineup.size(); f++) {
+                AbstractRecruitEntity e = FactionPoster.figure(minecraft, lineup, f);
                 if (e != null) {
                     council.add(e);
                 }
@@ -600,8 +604,8 @@ public class CityManagerScreen extends Screen {
         hudKey = key;
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         spots = CityHud.paint(img, title.getString(), date(), day, this::back, mine() ? state.res() : null, mine() ? state.busy() : 0, () -> toggle(FLATTEN), () -> toggle(DISTRICT), () -> toggle(ROAD),
-                () -> toggle(SPECIAL), this::back, () -> over(new CityCourtScreen(this, title.getString(), city.province(), council)), () -> over(new TechTreeScreen(this)),
-                f -> poster.show(f, false));
+                () -> toggle(SPECIAL), this::back, () -> over(new CityCourtScreen(this, title.getString(), city.province(), lineup, council)), () -> over(new TechTreeScreen(this)),
+                lineup, f -> poster.show(f, false));
         minecraft.getTextureManager().register(HUD, upload(img));
     }
 
@@ -629,10 +633,10 @@ public class CityManagerScreen extends Screen {
         float clipBottom = (refH - (CityHud.REF_H - 1106)) * s / gs;
         float scale = 74 * s / gs; // GUI units per block: head to waist spans about 80 reference units
         float[] turn = {20, -12, 15, -18, 10};
-        for (int i = 0; i < CityHud.FACTION_X.length && i < council.size(); i++) {
+        for (int i = 0; i < council.size(); i++) {
             AbstractRecruitEntity e = council.get(i);
             Portraits.animate(e);
-            float cx = CityHud.FACTION_X[i] * s / gs;
+            float cx = CityHud.slotX(council.size(), i) * s / gs;
             float half = 60 * s / gs;
             e.yBodyRot = e.yBodyRotO = 180 + turn[i];
             e.setYRot(180 + turn[i]);
