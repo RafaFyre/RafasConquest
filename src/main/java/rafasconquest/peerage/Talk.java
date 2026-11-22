@@ -188,6 +188,10 @@ public final class Talk {
             }
             return;
         }
+        if (key.startsWith("court:")) { // a choice at court: the session checks it
+            CourtSession.choose(player, key.substring(6));
+            return;
+        }
         Entity entity = player.serverLevel().getEntity(entityId);
         if (!(entity instanceof Recruiter npc) || entity.distanceTo(player) > REACH) {
             return;

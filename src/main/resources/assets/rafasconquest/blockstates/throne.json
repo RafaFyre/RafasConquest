@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=south": { "model": "rafasconquest:block/throne" },
+    "facing=west": { "model": "rafasconquest:block/throne", "y": 90 },
+    "facing=north": { "model": "rafasconquest:block/throne", "y": 180 },
+    "facing=east": { "model": "rafasconquest:block/throne", "y": 270 }
+  }
+}

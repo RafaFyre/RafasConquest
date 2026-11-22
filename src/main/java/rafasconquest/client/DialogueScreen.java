@@ -58,6 +58,8 @@ public class DialogueScreen extends Screen {
     private List<Integer> beats = List.of();
     private long skippedAt = -1;
     private boolean waiting;
+    /** The conversation was seen to its end ("Continue" on its last page), not left part way. */
+    private boolean ended;
 
     private Marker camera;
     private Vec3 fromPos;
@@ -76,6 +78,11 @@ public class DialogueScreen extends Screen {
 
     static int speaking() {
         return speaking;
+    }
+
+    /** Whether this is said at court (in the court dimension). */
+    private boolean atCourt() {
+        return minecraft != null && minecraft.level != null && minecraft.level.dimension() == rafasconquest.peerage.Court.DIMENSION;
     }
 
     /** What is said next, in the same conversation: the camera goes on from where it is, the words start again. */
@@ -200,14 +207,15 @@ public class DialogueScreen extends Screen {
         }
         Entity npc = view.entity() < 0 ? null : minecraft.level.getEntity(view.entity());
         // Hurt (its hurt time starts again), or the speaker gone or out of reach: the conversation is over.
-        if (view.entity() >= 0 && (npc == null || npc.distanceTo(minecraft.player) > 8) || minecraft.player.hurtTime > lastHurt) {
+        double reach = atCourt() ? 40 : 8; // at court, across the hall
+        if (view.entity() >= 0 && (npc == null || npc.distanceTo(minecraft.player) > reach) || minecraft.player.hurtTime > lastHurt) {
             onClose();
             return;
         }
         lastHurt = minecraft.player.hurtTime;
         ticks++;
         speaking = npc == null || progress()[1] == 0 ? -1 : npc.getId(); // the mouth rests between lines
-        if (!waiting && page < pages.size() - 1 && Util.getMillis() >= doneAt()) {
+        if (!waiting && !atCourt() && page < pages.size() - 1 && Util.getMillis() >= doneAt()) { // at court, the player goes on (1)
             page++; // the next speaker goes on, at the same pace
             turnTo(pages.get(page));
         }
@@ -331,6 +339,7 @@ public class DialogueScreen extends Screen {
             return;
         }
         if (key.equals(END)) {
+            ended = true;
             onClose();
             return;
         }
@@ -376,6 +385,9 @@ public class DialogueScreen extends Screen {
     @Override
     public void removed() {
         speaking = -1;
+        if (atCourt() && !ended) {
+            ConquestNetwork.choose(view.entity(), "court:pause"); // left mid-issue: the player rises, and the throne takes it up again
+        }
         if (minecraft == null || camera == null) {
             return;
         }

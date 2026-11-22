@@ -88,6 +88,11 @@ public final class ConquestContent {
             () -> new HelmBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).mapColor(net.minecraft.world.level.material.MapColor.COLOR_RED)));
     public static final DeferredHolder<Item, Item> HELM_ITEM = ITEMS.register("helm",
             () -> new BlockItem(HELM.get(), new Item.Properties()));
+    /** The Throne Seat: where court is held ({@link ThroneBlock}). */
+    public static final DeferredHolder<Block, Block> THRONE = BLOCKS.register("throne",
+            () -> new ThroneBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS).noOcclusion()));
+    public static final DeferredHolder<Item, Item> THRONE_ITEM = ITEMS.register("throne",
+            () -> new BlockItem(THRONE.get(), new Item.Properties()));
     /** The Medium Cannon: our own gun on a carriage, not a Siegeworks one ({@link MediumCannonBlock}). */
     public static final DeferredHolder<Block, Block> MEDIUM_CANNON = BLOCKS.register("medium_cannon",
             () -> new MediumCannonBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.OAK_PLANKS).noOcclusion()));
@@ -219,6 +224,7 @@ public final class ConquestContent {
                 output.accept(OAR_LEFT_ITEM.get());
                 output.accept(OAR_RIGHT_ITEM.get());
                 output.accept(HELM_ITEM.get());
+                output.accept(THRONE_ITEM.get());
                 output.accept(MEDIUM_CANNON_ITEM.get());
                 SHIP_ENGINE_ITEMS.values().forEach(i -> output.accept(i.get()));
                 output.accept(SAIL_STITCHER.get());

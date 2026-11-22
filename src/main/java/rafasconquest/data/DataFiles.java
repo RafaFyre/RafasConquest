@@ -47,7 +47,8 @@ public final class DataFiles {
     public static String reload() {
         int lines = Dialogue.load();
         int quests = Quests.load();
-        return lines + " dialogue line(s) and " + quests + " kind(s) of quest read from " + root();
+        int issues = rafasconquest.peerage.CourtIssues.load();
+        return lines + " dialogue line(s), " + quests + " kind(s) of quest and " + issues + " court issue(s) read from " + root();
     }
 
     /** Every {@code .toml} in a folder of the tree, as its id (its path in the folder, without .toml) and contents: the shipped first, then the user's. */

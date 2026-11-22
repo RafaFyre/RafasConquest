@@ -369,6 +369,11 @@ public final class RealmPlanner {
         return land;
     }
 
+    /** The people living in a city, as its nation's count has them. */
+    public static int population(SeatCities.City c) {
+        return PER_DISTRICT * c.districts() * c.districts();
+    }
+
     /**
      * Each nation's people: counted from the cities, castles and countryside of the provinces it holds; of the race of
      * the land each lives in, but for a few wanderers from other lands; and of the nation's culture as far as it has
@@ -380,7 +385,7 @@ public final class RealmPlanner {
         int[] living = new int[holder.length];
         java.util.Arrays.fill(living, RURAL);
         for (SeatCities.City c : cities) {
-            living[c.province()] += PER_DISTRICT * c.districts() * c.districts();
+            living[c.province()] += population(c);
         }
         for (Countryside.Settlement s : settlements) {
             living[s.province()] += switch (s.kind()) {

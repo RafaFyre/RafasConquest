@@ -3,9 +3,7 @@ package rafasconquest.client;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;
-import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
-import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Area;
@@ -16,26 +14,41 @@ import java.util.Random;
 
 /**
  * A city faction's emblem for its Info scene, painted in plain Java (no Minecraft, so {@link #main} can save them): one of
- * {@link #COUNT} gold symbols made at random from a seed (a ring of teeth, spikes or petals, blades or rays, a hub), and
+ * {@link #COUNT} white pixel symbols made at random from a seed (a ring of teeth, spikes or petals, blades or rays, a hub), and
  * the cluster around it: a ring, the relationship bar along it (how much they like the steward, filling from the bottom),
  * and three memory rhombuses on top (white good, red bad, empty unmarked).
  */
 final class FactionEmblem {
     static final int COUNT = 16;
-    private static final Color GOLD_LIGHT = new Color(0xF4DDA6);
-    private static final Color GOLD_DARK = new Color(0x93703A);
-    private static final Color GOLD_EDGE = new Color(0x4A361A);
+
+    static {
+        assert rafasconquest.people.CityFactions.ALL.size() == COUNT : "one symbol per group";
+    }
 
     private FactionEmblem() {
     }
 
-    /** Symbol {@code seed} (0 to {@link #COUNT} - 1), {@code size} pixels square, gold on clear. */
-    static BufferedImage symbol(int seed, int size) {
-        BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = smooth(img);
-        paintSymbol(g, seed, size / 2F, size / 2F, size * 0.47F);
+    /** How many pixels across a symbol is drawn: few, so it shows pixelated. */
+    static final int PIXELS = 32;
+
+    /** Symbol {@code seed} (0 to {@link #COUNT} - 1), {@link #PIXELS} square, plain white on clear, unsmoothed. */
+    static BufferedImage symbol(int seed) {
+        BufferedImage img = new BufferedImage(PIXELS, PIXELS, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics(); // no smoothing: every pixel white or clear
+        paintSymbol(g, seed, PIXELS / 2F, PIXELS / 2F, PIXELS * 0.47F);
         g.dispose();
         return img;
+    }
+
+    /** Draws a symbol {@code scale} times its size, centred at ({@code cx}, {@code cy}), its pixels kept square. */
+    private static void drawSymbol(Graphics2D g, int seed, float cx, float cy, int scale) {
+        Object before = g.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        int size = PIXELS * scale;
+        g.drawImage(symbol(seed), Math.round(cx - size / 2F), Math.round(cy - size / 2F), size, size, null);
+        if (before != null) {
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, before);
+        }
     }
 
     /**
@@ -60,7 +73,7 @@ final class FactionEmblem {
         float extent = 360 * Math.max(0, Math.min(1, liking));
         g.setColor(new Color(0xD9B26A));
         g.draw(new Arc2D.Float(c - br, c - br, 2 * br, 2 * br, 270 - extent / 2, extent, Arc2D.OPEN));
-        paintSymbol(g, seed, c, c, r * 0.62F);
+        drawSymbol(g, seed, c, c, Math.max(1, Math.round(r * 1.32F / PIXELS))); // whole pixels: 4 to one at 256
         // The memories, on the ring's upper left, top and upper right.
         float d = size * 0.065F;
         double[] angles = {140, 112, 84};
@@ -148,13 +161,8 @@ final class FactionEmblem {
         AffineTransform place = new AffineTransform();
         place.translate(cx, cy);
         place.scale(radius, radius);
-        Shape s = place.createTransformedShape(shape);
-        g.setPaint(new RadialGradientPaint(cx - radius * 0.3F, cy - radius * 0.35F, radius * 1.4F,
-                new float[]{0, 1}, new Color[]{GOLD_LIGHT, GOLD_DARK}));
-        g.fill(s);
-        g.setStroke(new BasicStroke(Math.max(1, radius * 0.025F)));
-        g.setColor(GOLD_EDGE);
-        g.draw(s);
+        g.setColor(Color.WHITE);
+        g.fill(place.createTransformedShape(shape));
     }
 
     private static Area disc(double r) {
@@ -200,14 +208,14 @@ final class FactionEmblem {
         g.setColor(new Color(0x4E5157));
         g.fillRect(0, 0, sheet.getWidth(), sheet.getHeight());
         for (int i = 0; i < COUNT; i++) {
-            BufferedImage s = symbol(i, 160);
+            BufferedImage s = symbol(i);
             int filled = 0;
-            for (int p : s.getRGB(0, 0, 160, 160, null, 0, 160)) {
+            for (int p : s.getRGB(0, 0, PIXELS, PIXELS, null, 0, PIXELS)) {
                 filled += p >>> 24 > 0 ? 1 : 0;
             }
-            assert filled > 160 * 160 / 10 : "symbol " + i + " is nearly empty";
+            assert filled > PIXELS * PIXELS / 10 : "symbol " + i + " is nearly empty";
             javax.imageio.ImageIO.write(s, "png", new java.io.File(dir, "symbol-" + i + ".png"));
-            g.drawImage(s, (i % 4) * 160, (i / 4) * 160, null);
+            g.drawImage(s, (i % 4) * 160, (i / 4) * 160, 160, 160, null); // 5 to one, pixels kept square
         }
         g.dispose();
         javax.imageio.ImageIO.write(sheet, "png", new java.io.File(dir, "all-symbols.png"));

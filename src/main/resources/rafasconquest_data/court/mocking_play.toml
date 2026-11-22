@@ -1,0 +1,48 @@
+# See butchered_pig.toml for what each field means.
+title = "The Mocking Play"
+weight = 1
+needs = []
+
+[[petitioner]]
+role = "Steward of a great house"
+look = "noble"
+says = ["My lord, a troupe of players in the square is performing a farce about a fat lord who cannot find his own horse.",
+        "The fat lord wears my master's colours. The whole city has seen it. My master asks that they be whipped out of {city}."]
+
+[[petitioner]]
+role = "The troupe's leader"
+look = "player"
+says = ["It is a play about a fat lord, my lord. If the cap fits, that is hardly the cap's fault.",
+        "We have played it in six cities. Only here has anyone recognised himself."]
+
+[[option]]
+text = "Whip them out of the city. Nobody mocks a house of {city} in its own square."
+result = "The players are whipped to the gate. The farce is now the most famous play in the land."
+glad = [1]
+pleases = ["custom"]
+favours = ["great_houses"]
+angers = ["reason", "commonweal"]
+slights = ["winding_rose"]
+
+[[option]]
+text = "They may play, but not in his colours. Change the costume."
+result = "The fat lord now wears green. Everyone still knows exactly who he is."
+glad = []
+pleases = ["reason", "custom"]
+
+[[option]]
+text = "Let them play on. If a lord cannot bear a joke, he should be less of one."
+result = "The square roars. The house sends you a cold letter; the College sends you a sonnet."
+glad = [2]
+pleases = ["reason", "commonweal"]
+favours = ["winding_rose", "peasantry"]
+slights = ["great_houses"]
+
+[[option]]
+text = "Pay the troupe to perform for the house instead, privately, a play in its praise."
+gold = 5
+result = "A dreadful play about a magnificent lord. The house is delighted. The players drink well."
+glad = [1,2]
+pleases = ["fortune", "custom"]
+favours = ["great_houses", "merchant_guilds"]
+angers = ["reason"]

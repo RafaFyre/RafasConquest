@@ -1,10 +1,9 @@
-package rafasconquest.client;
+package rafasconquest.people;
 
 import net.minecraft.world.item.DyeColor;
 import rafasconquest.client.map.ClientMapCache;
 import rafasconquest.core.SeatCities;
 import rafasconquest.map.BaseMap;
-import rafasconquest.people.Realm;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -14,22 +13,22 @@ import java.util.Random;
  * The city factions, as Frostpunk 2's: six zeitgeists on three opposing axes (Invention / The Land, Commonweal / Fortune,
  * Reason / Custom), six communities holding one each and ten factions holding one from each axis. A city shows four or
  * five of them ({@link #lineup}), their names filled in for it ("Banks of Weshaven", "Red Shield Oath"). Each has its
- * colours, its symbol ({@link FactionEmblem}), its story, and what its people wear (Epic Knights, its Addon and Antique
+ * colours, its symbol (rafasconquest.client.FactionEmblem), its story, and what its people wear (Epic Knights, its Addon and Antique
  * Legacy pieces by name): everyone the same outfit, the leader (the front figure) with an accessory or two more.
  */
-final class CityFactions {
+public final class CityFactions {
     private static final String A = "magistuarmoryaddon:";
     private static final String AL = "antiquelegacy:";
     private static final String CAP = "minecraft:leather_helmet"; // under hoods, crowns and wreaths: decorations need a piece to sit on
     private static final String LEGS = "minecraft:leather_leggings";
     /** In a hand: Armoury's musket (from the gunpowder mod), not an item by name. */
-    static final String MUSKET = "@musket";
+    public static final String MUSKET = "@musket";
 
     /**
      * What one figure wears, by item name (Epic Knights' plain, others as mod:name; null leaves the slot empty), and the
      * decorations put on whichever worn piece takes each. "{colour}" in a name is the city's colour for its Shield Oath.
      */
-    record Outfit(String head, String chest, String legs, String feet, String hand, String... decorations) {
+    public record Outfit(String head, String chest, String legs, String feet, String hand, String... decorations) {
     }
 
     /**
@@ -38,12 +37,12 @@ final class CityFactions {
      * feels (a word, fervour 0 to 3, liking of the steward 0 to 1: demo values), its leader's skin, its story, and the
      * outfits of its people and its leader.
      */
-    record Group(String name, String about, int dye, int trim, int symbol, String relation, int fervour, float liking, int skin,
+    public record Group(String name, String about, int dye, int trim, int symbol, String relation, int fervour, float liking, int skin,
                  String[] story, Outfit wear, Outfit lead) {
     }
 
     // shortcut: mood, liking and shares are demo values until factions have real data; then read them from the city's state
-    static final List<Group> ALL = List.of(
+    public static final List<Group> ALL = List.of(
             // --- The communities ---
             new Group("The Peasantry", "The common folk of the city: labourers, craftsmen, the poor",
                     0x5A4A3A, 0x8A7A5A, 13, "Content", 0, 0.55F, 6,
@@ -229,17 +228,17 @@ final class CityFactions {
      * The groups a city shows, in the order they stand on the rail: their indexes into {@link #ALL}, their names, colours
      * and shares of the city, and the city's colour for its Shield Oath (a dye's name, as "light_blue").
      */
-    record Lineup(int province, String city, int[] groups, String[] names, int[] dyes, int[] shares, String colour) {
-        Group group(int slot) {
+    public record Lineup(int province, String city, int[] groups, String[] names, int[] dyes, int[] shares, String colour) {
+        public Group group(int slot) {
             return ALL.get(groups[slot]);
         }
 
-        int size() {
+        public int size() {
             return groups.length;
         }
 
         /** {@code name} with the city's colour for "{colour}", and "{colour:x}" as x (a fixed colour). */
-        String piece(String name) {
+        public String piece(String name) {
             return name == null ? null : name.replaceAll("\\{colour:([a-z_]+)}", "$1").replace("{colour}", colour);
         }
     }
@@ -251,7 +250,7 @@ final class CityFactions {
      * A city's four or five groups, picked at random by its province (the Chartered Company only in a port).
      * shortcut: no other rule yet (age, piety, frontier); add them when the city's state carries those.
      */
-    static Lineup lineup(SeatCities.City city, String cityName) {
+    public static Lineup lineup(SeatCities.City city, String cityName) {
         Random r = new Random(city.province() * 7_919L + 104_729L);
         List<Integer> pool = new ArrayList<>();
         for (int i = 0; i < ALL.size(); i++) {
@@ -284,11 +283,11 @@ final class CityFactions {
     }
 
     /** A name or story with the city's {City}, {Abbr}, {Colour}, {Faith} and {Culture} filled in. */
-    static String fill(String text, int province, String cityName, DyeColor colour) {
+    public static String fill(String text, int province, String cityName, DyeColor colour) {
         if (text.indexOf('{') < 0) {
             return text;
         }
-        BaseMap base = ClientMapCache.map();
+        BaseMap base = rafasconquest.worldgen.ConquestRuntime.map() != null ? rafasconquest.worldgen.ConquestRuntime.map() : ClientMapCache.map();
         Realm realm = base == null ? null : base.realm();
         int nation = base == null ? -1 : base.holders()[province];
         String faith = realm != null && nation >= 0 && nation < realm.nationFaith().length
@@ -305,7 +304,7 @@ final class CityFactions {
     }
 
     /** "Port Aldric" as "P.A.", "Weshaven" as "Wesh.". */
-    static String abbreviated(String name) {
+    public static String abbreviated(String name) {
         String[] words = name.trim().split("\\s+");
         if (words.length > 1) {
             StringBuilder b = new StringBuilder();
@@ -318,7 +317,7 @@ final class CityFactions {
     }
 
     /** The story's paragraphs for slot {@code slot} of {@code lineup}, filled in for the city. */
-    static String[] story(Lineup lineup, int slot) {
+    public static String[] story(Lineup lineup, int slot) {
         String[] story = lineup.group(slot).story().clone();
         DyeColor colour = DyeColor.byName(lineup.colour(), DyeColor.WHITE);
         for (int i = 0; i < story.length; i++) {
@@ -328,7 +327,6 @@ final class CityFactions {
     }
 
     static {
-        assert ALL.size() == FactionEmblem.COUNT : "one symbol per group";
         assert ALL.stream().map(Group::symbol).distinct().count() == ALL.size() : "each group its own symbol";
         assert abbreviated("Port Aldric").equals("P.A.") && abbreviated("Weshaven").equals("Wesh.");
     }

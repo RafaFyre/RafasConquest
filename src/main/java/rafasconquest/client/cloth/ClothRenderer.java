@@ -118,9 +118,13 @@ public final class ClothRenderer {
     /**
      * A carrier drawn far off and {@code scale} times its size (the grand strategy map's marcher): its cloth moves at
      * any distance, under gravity and a steady {@code wind} (blocks/s² at full size) both scaled with it, so it moves
-     * as a life-size cloth would on screen.
+     * as a life-size cloth would on screen. {@code fix} (or null) is added after a cape's wind is kept off its wearer's
+     * back: a correction to gravity, for a figure drawn in a picture whose frame is turned from the world's.
      */
-    public record Far(double scale, double[] wind) {
+    public record Far(double scale, double[] wind, @Nullable double[] fix) {
+        public Far(double scale, double[] wind) {
+            this(scale, wind, null);
+        }
     }
 
     private static final Map<Integer, Far> FAR = new HashMap<>();
@@ -229,6 +233,11 @@ public final class ClothRenderer {
             }
             if (live.kind.onBack()) {
                 offTheBack(live.atTick, wind);
+            }
+            if (far != null && far.fix() != null) {
+                for (int k = 0; k < 3; k++) {
+                    wind[k] += far.fix()[k] * far.scale();
+                }
             }
             Level level = live.level;
             Cloth.Solid solid = live.kind.blocks() && far == null && !live.distant // far off, the blocks under it are not where it is drawn

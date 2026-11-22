@@ -1,0 +1,49 @@
+# See butchered_pig.toml for what each field means.
+title = "The Bones in the Churchyard"
+weight = 1
+needs = []
+
+[[petitioner]]
+role = "A sexton"
+look = "priest"
+says = ["My lord, three graves in the chapter's yard were opened in the night. The dead are gone.",
+        "The watch followed a cart to the physicians' hall. They are cutting up the faithful dead like butchers' meat."]
+
+[[petitioner]]
+role = "A physician"
+look = "scholar"
+says = ["We are learning how the body is made, my lord, so that we may mend it. The dead feel nothing.",
+        "Those three were paupers nobody mourned. Last winter, what we learned from such men saved the alderman's son."]
+
+[[option]]
+text = "Grave robbing is grave robbing. The physicians will hang."
+result = "Two men hang at the crossroads. The hall's windows stay dark for a long time."
+glad = [1]
+pleases = ["custom"]
+favours = ["faith_chapter"]
+angers = ["reason", "invention"]
+slights = ["learned", "thornwood"]
+
+[[option]]
+text = "Rebury the dead with rites. The physicians will pay for the rites, and do it no more."
+result = "The dead are laid back with candles and prayers. The physicians pay, and go quiet, for now."
+glad = [1]
+pleases = ["custom", "commonweal"]
+angers = ["reason"]
+
+[[option]]
+text = "From now, the bodies of hanged criminals go to the physicians' hall. Leave the churchyard be."
+result = "The hall has all it needs from the gallows. The sexton still crosses the road when he passes it."
+glad = [2]
+pleases = ["reason", "invention"]
+favours = ["learned", "schools_of_progress"]
+angers = ["custom"]
+
+[[option]]
+text = "Let the hall work in the open, with the chapter's blessing, so long as it treats the poor for free."
+gold = 4
+result = "A strange peace: priests and physicians at the same sickbeds. Both claim the cures."
+glad = [1,2]
+pleases = ["reason", "commonweal"]
+favours = ["learned", "faith_chapter"]
+angers = ["fortune"]

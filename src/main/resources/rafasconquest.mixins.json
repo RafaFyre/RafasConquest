@@ -20,6 +20,7 @@
     "ClientChunkWindowMixin",
     "EpicKnightsCloakMixin",
     "ArmorLegsMixin",
+    "RecruitBiomeHatMixin",
     "DhShaderLoaderMixin",
     "DhTerrainShaderMixin",
     "SodiumShaderInterfaceMixin",

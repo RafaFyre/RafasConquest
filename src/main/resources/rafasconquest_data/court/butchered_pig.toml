@@ -1,0 +1,85 @@
+# A court issue: who walks up to the throne, what they say, and the judgements the ruler may give.
+#
+# title       Shown over the issue.
+# weight      How often it comes up beside the others; 0 switches it off.
+# needs       Groups that must be in the city for it to come up (keys below); [] for any city.
+# [[petitioner]]  Each one-time character who comes before the throne, in order:
+#   role      Who they are, shown under the name the game gives them.
+#   look      Their clothes: peasant, craftsman, merchant, noble, priest, scholar, hunter, soldier, player (a travelling player).
+#   says      What they say when they reach the throne's foot. A list: one line after another.
+# [[option]]  Each judgement:
+#   text      What the ruler says.
+#   gold      What it costs the city (optional).
+#   chance    For a judgement whose end is not known at once (an investigation): how likely "result" is; else "otherwise".
+#   result    What comes of it. otherwise: the other end, when chance is set.
+#   glad      Which petitioners (1, 2...) it pleases: they leave joyful, the rest downcast or angry.
+#             otherwise_glad: the same, for the other end.
+#   pleases   Zeitgeists it pleases: invention, land, commonweal, fortune, reason, custom. Each group shares one or three.
+#   angers    Zeitgeists it angers.
+#   favours   Groups it pleases above all, by key (optional). slights: groups it angers above all.
+#
+# Group keys: peasantry, merchant_guilds, great_houses, artificers, learned, hedgefolk, banks, chartered_company,
+# schools_of_progress, gun_barons, shield_oath, faith_chapter, culture_roots, trapping_guilds, winding_rose, thornwood.
+# {city}, {ruler} and {petitioner1}, {petitioner2}... (their names) are filled in by the game.
+
+title = "The Butchered Pig"
+weight = 1
+needs = []
+
+[[petitioner]]
+role = "A farmer"
+look = "peasant"
+says = ["My lord, my sow went missing at the new moon. Three days later {petitioner2} was selling pork at the market cross.",
+        "He has no pigs of his own. Everyone in the lane knows it."]
+
+[[petitioner]]
+role = "His neighbour"
+look = "peasant"
+says = ["A lie, my lord. I bought that pig fair, from a drover on the east road.",
+        "{petitioner1} has hated me since I bested him at the harvest games. Ask anyone."]
+
+[[option]]
+text = "The neighbour will pay the farmer the price of a sow, and a shilling for his trouble."
+result = "Coin changes hands. Neither man is happy, which the guilds say is the mark of a fair bargain."
+glad = [1]
+pleases = ["fortune"]
+favours = ["merchant_guilds"]
+angers = ["commonweal"]
+
+[[option]]
+text = "Let them settle it as their fathers did: a duel, at dawn, before witnesses."
+result = "They fight in the square with cudgels. The farmer wins, and claims his price in blood and silver."
+glad = [1]
+pleases = ["custom"]
+favours = ["great_houses", "shield_oath"]
+angers = ["reason"]
+
+[[option]]
+text = "A man who cannot keep his own pig has no business at my court. Leave it to God."
+result = "The farmer leaves red in the face. The chapter preaches that Sunday on patience and providence."
+glad = [2]
+pleases = ["custom"]
+favours = ["faith_chapter"]
+angers = ["commonweal"]
+slights = ["peasantry"]
+
+[[option]]
+text = "A thief loses the hand that stole. Take the neighbour's."
+result = "It is done in the market square. Nobody in the lane will so much as borrow a hen for a year."
+glad = [1]
+pleases = ["custom"]
+favours = ["great_houses", "gun_barons"]
+angers = ["commonweal", "reason"]
+slights = ["peasantry"]
+
+[[option]]
+text = "Send a clerk to find this drover on the east road. I will know the truth before I judge."
+gold = 5
+chance = 0.6
+result = "No drover on the east road ever sold a sow that week. The neighbour confesses, and pays twice over."
+glad = [1]
+otherwise = "The drover is found, and remembers the sale. The farmer is fined for a false accusation."
+otherwise_glad = [2]
+pleases = ["reason", "commonweal"]
+favours = ["learned", "peasantry"]
+angers = ["custom"]

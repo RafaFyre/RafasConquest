@@ -23,7 +23,7 @@ public final class Wind {
      * The wind over a battle, blocks/s² before a fabric's share: wool banners take half, and only 40% of that pushes
      * evenly, so this flies them well out from the pole whatever the weather.
      */
-    private static final double BATTLE = 80;
+    public static final double BATTLE = 80;
     /** How far (flat, blocks) from any formation of a battle its wind blows. */
     private static final double BATTLE_REACH = 400;
 

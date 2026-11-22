@@ -1,0 +1,50 @@
+# See butchered_pig.toml for what each field means.
+title = "The Short Loaves"
+weight = 1
+needs = ["merchant_guilds"]
+
+[[petitioner]]
+role = "A washerwoman"
+look = "peasant"
+says = ["My lord, the bakers on Mill Street sell a penny loaf that would not feed a sparrow.",
+        "I weighed one against the town's own weights. It is a full quarter short."]
+
+[[petitioner]]
+role = "Warden of the bakers' guild"
+look = "merchant"
+says = ["The guild has its own court for such things, my lord, and has for a hundred years.",
+        "One baker, a fool, cut his dough. We will fine him ourselves. There is no call to drag the guild's name through the square."]
+
+[[option]]
+text = "The guild keeps its own house. Fine him as you see fit, Warden."
+result = "The baker pays a quiet fine to the guild chest. The loaves on Mill Street grow, a little, for a while."
+glad = [2]
+pleases = ["fortune", "custom"]
+favours = ["merchant_guilds"]
+angers = ["commonweal"]
+
+[[option]]
+text = "Put him in the pillory with his loaves hung round his neck. Let the street see him."
+result = "The crowd pelts him with his own bread. Every baker in {city} buys new weights that week."
+glad = [1]
+pleases = ["commonweal"]
+favours = ["peasantry"]
+slights = ["merchant_guilds"]
+
+[[option]]
+text = "From now on my own clerks will weigh the city's bread every market day, guild or no guild."
+gold = 8
+result = "The city's weighers start their rounds. The guild grumbles about its ancient rights; the poor eat better."
+glad = [1]
+pleases = ["reason", "commonweal"]
+favours = ["learned"]
+angers = ["custom", "fortune"]
+
+[[option]]
+text = "Fix the price of bread by law. No penny loaf under a pound."
+result = "Bread is dear again within the month, as the bakers bake less of it. But a pound is a pound."
+glad = [1]
+pleases = ["commonweal"]
+favours = ["faith_chapter"]
+angers = ["fortune"]
+slights = ["banks"]

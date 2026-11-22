@@ -1,5 +1,6 @@
 package rafasconquest.client;
 
+import rafasconquest.people.CityFactions;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.talhanation.recruits.entities.AbstractRecruitEntity;
 import com.talhanation.recruits.init.ModEntityTypes;
@@ -108,6 +109,49 @@ final class FactionPoster {
     void show(int faction, boolean court) {
         this.faction = faction;
         this.court = court;
+        windSide = java.util.concurrent.ThreadLocalRandom.current().nextBoolean() ? 1 : -1;
+    }
+
+    /** Which way the Info scene's wind blows across the screen: 1 left to right, -1 right to left (picked each time it opens). */
+    private float windSide = 1;
+    private static final int FLECKS = 70;
+
+    /**
+     * Battle wind on the figures' cloth, across the screen: as strong as the wind over a battle on a cloak's wool, rising
+     * and falling a little. Their frame is turned as the camera is, so gravity is righted too, to fall down the poster.
+     */
+    private void blow(List<AbstractRecruitEntity> them, Minecraft mc, float t) {
+        org.joml.Quaternionf turn = mc.gameRenderer.getMainCamera().rotation();
+        Vector3f right = turn.transform(new Vector3f(1, 0, 0));
+        Vector3f down = turn.transform(new Vector3f(0, -1, 0));
+        double push = rafasconquest.client.cloth.Wind.BATTLE * rafasconquest.client.cloth.BannerArt.CAPE_WOOL.wind()
+                * (0.75 + 0.25 * (0.5 + 0.5 * Mth.sin(1.3F * t) * Mth.sin(0.37F * t + 1))) * windSide;
+        double[] wind = {right.x * push, right.y * push, right.z * push};
+        double g = 9.81;
+        double[] fix = {down.x * g, down.y * g + g, down.z * g}; // the poster's down, less the world's the cloth already falls by
+        for (AbstractRecruitEntity e : them) {
+            rafasconquest.client.cloth.ClothRenderer.far(e.getId(), new rafasconquest.client.cloth.ClothRenderer.Far(1, wind, fix));
+        }
+    }
+
+    /** Flecks blown across the panel with the wind: thin streaks, fast near, slower far. */
+    private void flecks(GuiGraphics g, int px, int py, int pw, int ph, float t) {
+        Random r = new Random(17);
+        g.enableScissor(px, py, px + pw, py + ph);
+        for (int i = 0; i < FLECKS; i++) {
+            float depth = 0.35F + 0.65F * r.nextFloat();
+            float speed = pw * (0.9F + 0.8F * r.nextFloat()) * depth; // a panel's width in about a second, near
+            float x = (r.nextFloat() * pw * 1.2F + t * speed) % (pw * 1.2F) - pw * 0.1F;
+            if (windSide < 0) {
+                x = pw - x;
+            }
+            float y = r.nextFloat() * ph + 6 * Mth.sin(t * 2 + i);
+            int len = Math.max(2, Math.round(10 * depth));
+            int alpha = Math.round(30 + 70 * depth);
+            int x0 = px + Math.round(x);
+            g.fill(x0, py + Math.round(y), x0 + len, py + Math.round(y) + 1, alpha << 24 | 0xE8ECEF);
+        }
+        g.disableScissor();
     }
 
     void hide() {
@@ -136,6 +180,11 @@ final class FactionPoster {
             }
         }
         figure = middle = crowd = null;
+        for (List<AbstractRecruitEntity> them : people) {
+            for (AbstractRecruitEntity e : them) {
+                rafasconquest.client.cloth.ClothRenderer.far(e.getId(), null);
+            }
+        }
         Minecraft.getInstance().getTextureManager().release(EMBLEM);
         emblemKey = "";
     }
@@ -178,10 +227,11 @@ final class FactionPoster {
             Vector3f key = new Vector3f(-0.55F, 0.45F, 0.7F);
             Vector3f fill = PosterFigure.fill(lineup.dyes()[f]);
             float t = Util.getMillis() / 1000F;
-            // The lens: 4.4 blocks off, so the front figure shows from halfway up the leg to a little over the head (the
+            // The lens: 5.6 blocks off, so the front figure shows from the knees to well over the head (the
             // lens tilts up 8°, lifting what it sees by distance × tan 8°, so it aims that much lower).
-            float distance = 4.4F;
+            float distance = 5.6F;
             float lookY = 1.47F - distance * 0.1405F;
+            blow(them, mc, t);
 
             Random spots = new Random(f * 31L + 7);
             List<PosterFigure.Placed> far = new ArrayList<>();
@@ -205,6 +255,7 @@ final class FactionPoster {
             face(them.get(0), 0, t, 0);
             PosterFigure.show(g, figure.draw(g, them.get(0), w, h, lookY, distance, key, fill), px, py, pw, ph);
         }
+        flecks(g, px, py, pw, ph, Util.getMillis() / 1000F);
 
         // The header: how they feel, their name, their share of the city; arrows to the others either side.
         int muted = 0xFF000000 | CityHud.MUTED_RGB;
@@ -225,11 +276,11 @@ final class FactionPoster {
         arrow(g, font, "<", back, mouseX, mouseY);
         arrow(g, font, ">", next, mouseX, mouseY);
 
-        // Their emblem over the front figure's chest.
-        int es = (int) (pw * 0.36);
+        // Their emblem, just above their story.
+        int es = (int) (pw * 0.18);
         emblem(mc, f);
         RenderSystem.enableBlend();
-        g.blit(EMBLEM, px + (pw - es) / 2, py + (int) (ph * 0.54) - es / 2, es, es, 0, 0, 256, 256, 256, 256);
+        g.blit(EMBLEM, px + (pw - es) / 2, py + (int) (ph * 0.69) - 8 - es, es, es, 0, 0, 256, 256, 256, 256);
         RenderSystem.disableBlend();
 
         // Their story, over a darkening at the bottom.

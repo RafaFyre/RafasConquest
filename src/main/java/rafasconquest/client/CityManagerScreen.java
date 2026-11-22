@@ -1,5 +1,6 @@
 package rafasconquest.client;
 
+import rafasconquest.people.CityFactions;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.talhanation.recruits.entities.AbstractRecruitEntity;
@@ -544,6 +545,25 @@ public class CityManagerScreen extends Screen {
         RenderSystem.disableBlend();
         g.pose().popPose();
         drawCouncil(g, h);
+        float k = s() / (float) guiScale(); // GUI units per reference unit
+        String name = font.plainSubstrByWidth(title.getString().toUpperCase(), 170); // 340 reference units of the panel, in the font's own units at this size
+        centred(g, name, 6 * k, 18 * k / 9, 0xFFC4CCD2);
+        centred(g, date(), 31 * k, 14 * k / 9, 0xFF8A949C);
+        // The map's five speed buttons, its colours, the speed now in gold.
+        int speed = rafasconquest.client.map.GrandStrategyScreen.speed();
+        for (int i = 0; i < 5; i++) {
+            float x0 = (CityHud.SPEED_X + i * CityHud.SPEED_W) * k;
+            float y0 = CityHud.SPEED_Y * k;
+            int x = Math.round(x0), y = Math.round(y0), x2 = Math.round(x0 + CityHud.SPEED_W * k), y2 = Math.round(y0 + CityHud.SPEED_H * k);
+            boolean over = mouseX >= x && mouseX < x2 && mouseY >= y && mouseY < y2;
+            g.fill(x, y, x2, y2, i == speed ? 0xFFE0C060 : 0xFF1A1A1A);
+            g.fill(x + 1, y + 1, x2 - 1, y2 - 1, over ? 0xFF6A6A6A : i == speed ? 0xFF2E2E2E : 0xFF4A4A4A);
+            g.pose().pushPose();
+            g.pose().translate((x + x2) / 2F, (y + y2) / 2F - 7 * (14 * k / 9) / 2, 0); // half a digit's 7-pixel height at this size
+            g.pose().scale(14 * k / 9, 14 * k / 9, 1);
+            g.drawCenteredString(font, String.valueOf(i + 1), 0, 0, i == speed ? 0xFFE0C060 : 0xFFF4EEDC);
+            g.pose().popPose();
+        }
         if (mode != NONE && mine() && confirm != null) {
             hover = mode == ROAD || mode == SPECIAL ? null : plateAt(mouseX, mouseY);
             Vec3 at = mode == SPECIAL ? ground(mouseX, mouseY) : null;
@@ -594,17 +614,30 @@ public class CityManagerScreen extends Screen {
         }
     }
 
+    /** Text in Minecraft's font, centred on the screen, its top at {@code top}, scaled by {@code size}. */
+    private void centred(GuiGraphics g, String text, float top, float size, int colour) {
+        g.pose().pushPose();
+        g.pose().translate(width / 2F, top, 0);
+        g.pose().scale(size, size, 1);
+        g.drawCenteredString(font, text, 0, 0, colour);
+        g.pose().popPose();
+    }
+
     /** Paints the HUD texture again if the window or the day has changed. */
     private void repaint(int w, int h) {
         long day = day();
-        String key = w + "x" + h + ":" + day + ":" + (mine() ? java.util.Arrays.toString(state.res()) + state.busy() : "");
+        String key = w + "x" + h + ":" + day + ":" + rafasconquest.client.map.GrandStrategyScreen.speed() + ":" + (mine() ? java.util.Arrays.toString(state.res()) + state.busy() : "");
         if (key.equals(hudKey) || w <= 0 || h <= 0) {
             return;
         }
         hudKey = key;
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        spots = CityHud.paint(img, title.getString(), date(), day, this::back, mine() ? state.res() : null, mine() ? state.busy() : 0, () -> toggle(FLATTEN), () -> toggle(DISTRICT), () -> toggle(ROAD),
-                () -> toggle(SPECIAL), this::back, () -> over(new CityCourtScreen(this, title.getString(), city.province(), lineup, council)), () -> over(new TechTreeScreen(this)),
+        int[] res = mine() ? state.res().clone() : null;
+        if (res != null) {
+            res[CityStock.Resource.POPULATION.ordinal()] = rafasconquest.people.RealmPlanner.population(city); // the stock's own is a placeholder
+        }
+        spots = CityHud.paint(img, title.getString(), date(), day, this::back, res, mine() ? state.busy() : 0, () -> toggle(FLATTEN), () -> toggle(DISTRICT), () -> toggle(ROAD),
+                () -> toggle(SPECIAL), this::back, this::callCourt, () -> over(new TechTreeScreen(this)),
                 lineup, f -> poster.show(f, false));
         minecraft.getTextureManager().register(HUD, upload(img));
     }
@@ -760,6 +793,14 @@ public class CityManagerScreen extends Screen {
     }
 
     /** Back to the fief menu: the server puts the player back and sends the menu, which replaces this screen. */
+    /** The Court button: calls the city's court into session; the server takes the player to the throne and shuts this. */
+    private void callCourt() {
+        if (!left) {
+            left = true;
+            ConquestNetwork.courtCall(city.province());
+        }
+    }
+
     private void back() {
         if (!left) {
             left = true;

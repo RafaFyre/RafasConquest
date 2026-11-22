@@ -20,6 +20,14 @@ public final class ConquestEntities {
                     .clientTrackingRange(4)
                     .build(RafasConquest.MOD_ID + ":recruiter"));
 
+    /** The unseen seat a player rides on a throne. */
+    public static final DeferredHolder<EntityType<?>, EntityType<rafasconquest.content.ThroneSeat>> THRONE_SEAT = ENTITY_TYPES.register("throne_seat",
+            () -> EntityType.Builder.<rafasconquest.content.ThroneSeat>of(rafasconquest.content.ThroneSeat::new, MobCategory.MISC)
+                    .sized(0.001F, 0.001F)
+                    .noSave()
+                    .clientTrackingRange(8)
+                    .build(RafasConquest.MOD_ID + ":throne_seat"));
+
 
     private ConquestEntities() {
     }

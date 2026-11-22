@@ -1,0 +1,51 @@
+# See butchered_pig.toml for what each field means.
+title = "Two Heirs to One Manor"
+weight = 1
+needs = []
+
+[[petitioner]]
+role = "Elder son of a minor house"
+look = "noble"
+says = ["My lord, my father is three weeks buried and my brother has already moved into his hall.",
+        "I am the eldest. The manor is mine by every law of this land."]
+
+[[petitioner]]
+role = "His younger brother"
+look = "noble"
+says = ["He is the eldest, my lord, but he was born before our father wed his mother. Half the town knows it.",
+        "And I have father's will, sealed, giving the manor to me. Read it."]
+
+[[option]]
+text = "The firstborn inherits. That is the law, and the law does not care who his mother was."
+result = "The elder takes the hall. The younger takes their father's sword, and leaves for the wars."
+glad = [1]
+pleases = ["custom"]
+favours = ["great_houses"]
+angers = ["reason"]
+
+[[option]]
+text = "A dead man's will is his last word. The younger brother keeps the manor."
+result = "The will stands. Every house in the city starts writing its own, very carefully."
+glad = [2]
+pleases = ["reason", "fortune"]
+favours = ["learned", "banks"]
+angers = ["custom"]
+
+[[option]]
+text = "Split the manor down the brook. Half each, and may they learn to be neighbours."
+result = "Two small manors where there was one good one. The brothers build a wall along the brook."
+glad = []
+pleases = ["commonweal"]
+angers = ["custom", "fortune"]
+
+[[option]]
+text = "Have the Learned examine the will's seal and the chapter's book of marriages."
+gold = 6
+chance = 0.5
+result = "The seal is real, and the marriage came after the birth. The younger brother has the manor, and the law with him."
+glad = [2]
+otherwise = "The seal is forged, well but not well enough. The elder has the manor; the younger, a cell."
+otherwise_glad = [1]
+pleases = ["reason"]
+favours = ["learned"]
+angers = ["custom"]

@@ -47,6 +47,9 @@ public final class Barks {
         }
         players:
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player.level().dimension() == rafasconquest.peerage.Court.DIMENSION) {
+                continue; // in court nobody speaks unbidden
+            }
             Ear ear = EARS.computeIfAbsent(player.getUUID(), u -> new Ear());
             List<Mob> near = player.level().getEntitiesOfClass(Mob.class, player.getBoundingBox().inflate(EARSHOT),
                     e -> kind(e) != null && e.distanceTo(player) <= EARSHOT);

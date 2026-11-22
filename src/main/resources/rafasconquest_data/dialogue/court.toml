@@ -1,0 +1,30 @@
+# What is said at court: the Herald, and the envoys who speak up while a petitioner pleads.
+# {ruler} is the player's name, {name} the petitioner's, {city} the city's, {suggestion} a judgement an envoy wants,
+# {result} what came of a judgement.
+
+herald_name = "The Herald"
+herald_title = "Herald of {city}"
+state = "State your business before lord {ruler}!"
+silence = "Silence! Remember yourselves before his majesty!"
+resume = ["{name}, continue.", "Go on, {name}. The court is listening.", "Continue, {name}."]
+# Silenced on their last line: the petitioner had finished, and the Herald moves on.
+finished = "Apologies, but that was it, sire."
+understood = "Ah, I see."
+judge = ["How does lord {ruler} judge?", "The court awaits your judgement, my lord."]
+poor = "My lord, the treasury cannot bear it."
+announce = ["Hear the judgement of lord {ruler}! {result}", "So it is judged. {result}"]
+done = "The court's business is done for the day, my lord."
+# The player leaves an issue part way (Esc), and takes it up again from the throne.
+pause = "Give me a moment."
+again = "Shall they put their case again, my lord?"
+again_yes = "Let them begin again."
+again_no = "I have heard enough. I will judge."
+
+interject = [
+    "If I may, my lord: {suggestion}",
+    "Hear me, my lord! {suggestion}",
+    "My lord, there is a simple answer. {suggestion}",
+    "Forgive me, my lord, but it is plain enough. {suggestion}",
+]
+approve = ["Wisely judged, my lord.", "A fair judgement. We will remember it.", "Well done, my lord."]
+grumble = ["Hmph. We will remember this, my lord.", "A poor judgement, my lord.", "So that is how it is to be."]

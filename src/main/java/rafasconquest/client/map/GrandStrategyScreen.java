@@ -518,14 +518,30 @@ public class GrandStrategyScreen extends FactionMapScreen {
         int left = width - font.width(date(today())) - 13 - 5 * SPEED_W;
         for (int i = 0; i < 5; i++) {
             int s = i;
-            boolean slow = s == speed - 1 && System.currentTimeMillis() >= slowAt;
-            String how = !speedVoting ? (s == speed ? "The speed now" : "Click: change speed. Change it as often as you need")
-                    : s == speed ? "The speed now" : slow ? "Click: bring it down from speed 5"
-                    : speedPropose ? "Click: propose it to the Dukes, Kings and Emperors" : "Only Dukes, Kings and Emperors may propose a speed";
-            spots.add(new Spot(left + i * SPEED_W, height - 18, SPEED_W, 18,
-                    tip("Speed " + (s + 1) + ": " + rafasconquest.sim.GameSpeed.perDay(s), how), () -> speedClicked(s)));
+            spots.add(new Spot(left + i * SPEED_W, height - 18, SPEED_W, 18, speedTip(s, "Click: propose it to the Dukes, Kings and Emperors"), () -> speedClicked(s)));
         }
         return spots;
+    }
+
+    /** The game speed now (0-4). */
+    public static int speed() {
+        return speed;
+    }
+
+    /** Speed button {@code s}'s hover lines; {@code propose} is what a click does when it would be a proposal. */
+    public static List<Component> speedTip(int s, String propose) {
+        boolean slow = s == speed - 1 && System.currentTimeMillis() >= slowAt;
+        String how = !speedVoting ? (s == speed ? "The speed now" : "Click: change speed. Change it as often as you need")
+                : s == speed ? "The speed now" : slow ? "Click: bring it down from speed 5"
+                : speedPropose ? propose : "Only Dukes, Kings and Emperors may propose a speed";
+        return tip("Speed " + (s + 1) + ": " + rafasconquest.sim.GameSpeed.perDay(s), how);
+    }
+
+    /** A speed button clicked away from the map: changes the speed where no vote is needed (proposals are made on the map). */
+    public static void speedClickedAway(int s) {
+        if (s != speed && (!speedVoting || s == speed - 1 && System.currentTimeMillis() >= slowAt)) {
+            ConquestNetwork.requestGameSpeed(s, 0);
+        }
     }
 
     /** Today, from the clock as it runs (the view's day is only the day the map opened). */

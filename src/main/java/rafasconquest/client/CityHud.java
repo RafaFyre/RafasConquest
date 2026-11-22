@@ -1,7 +1,9 @@
 package rafasconquest.client;
 
+import rafasconquest.people.CityFactions;
 import net.minecraft.network.chat.Component;
 import org.jetbrains.annotations.Nullable;
+import rafasconquest.client.map.GrandStrategyScreen;
 import rafasconquest.peerage.CityStock;
 import rafasconquest.peerage.CityStock.Resource;
 
@@ -60,8 +62,9 @@ final class CityHud {
         }
     }
 
+    /** The speed buttons' row under the bar, in reference units. */
+    static final float SPEED_X = 12, SPEED_Y = 48, SPEED_W = 34, SPEED_H = 22;
     private static final Color TEXT = new Color(0xE8ECEF);
-    private static final Color SOFT = new Color(0xC4CCD2);
     private static final Color MUTED = new Color(0x8A949C);
     private static final Color ICON = new Color(0xD0D7DD);
     private static final Color LINE = new Color(210, 218, 224, 160);
@@ -73,8 +76,14 @@ final class CityHud {
     private static final String FAMILY = family();
 
     final List<Spot> spots = new ArrayList<>();
-    private final Graphics2D g;
+    /** Where shapes go: the low pixel layer, or a button's own 32×32 while it is drawn ({@link #pixelated}). */
+    private Graphics2D g;
+    /** Where text and the finished buttons go: full resolution, over the shapes. */
+    private final Graphics2D sharp;
     private final float refH;
+    /** Reference units to one pixel of the shapes (about the size of a button's pixel), and a button's pixels across. */
+    private static final int UNITS_PER_PIXEL = 2;
+    private static final int BUTTON_PIXELS = 32;
     /** The city's stockpile by {@link rafasconquest.peerage.CityStock.Resource} ordinal, null until the server sends it. */
     @Nullable
     private int[] res;
@@ -89,9 +98,32 @@ final class CityHud {
     private IntConsumer faction;
     private CityFactions.Lineup lineup;
 
-    private CityHud(Graphics2D g, float refH) {
+    private CityHud(Graphics2D g, Graphics2D sharp, float refH) {
         this.g = g;
+        this.sharp = sharp;
         this.refH = refH;
+    }
+
+    /**
+     * A button drawn by {@code paint} (with {@link #g}) on its own {@link #BUTTON_PIXELS}-square grid, {@code size}
+     * reference units across about ({@code cx}, {@code cy}), unsmoothed; then shown there at full size, pixels square.
+     */
+    private void pixelated(float cx, float cy, float size, Runnable paint) {
+        BufferedImage px = new BufferedImage(BUTTON_PIXELS, BUTTON_PIXELS, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D small = px.createGraphics();
+        small.scale(BUTTON_PIXELS / size, BUTTON_PIXELS / size);
+        small.translate(size / 2 - cx, size / 2 - cy);
+        Graphics2D shapes = g;
+        g = small;
+        try {
+            paint.run();
+        } finally {
+            g = shapes;
+            small.dispose();
+        }
+        AffineTransform at = AffineTransform.getTranslateInstance(cx - size / 2, cy - size / 2);
+        at.scale(size / BUTTON_PIXELS, size / BUTTON_PIXELS);
+        sharp.drawImage(px, at, null);
     }
 
     /** Bahnschrift (Windows' DIN), else a narrow sans, else Java's own. */
@@ -120,8 +152,16 @@ final class CityHud {
     static List<Spot> paint(BufferedImage img, String name, String date, long day, Runnable back, @Nullable int[] res, int busy, Runnable flatten, Runnable districts, Runnable roads,
                             Runnable specials, Runnable map, Runnable court, Runnable ideas, CityFactions.Lineup lineup, IntConsumer faction) {
         float s = img.getWidth() / REF_W;
-        Graphics2D g = smooth(img, s);
-        CityHud hud = new CityHud(g, img.getHeight() / s);
+        float refH = img.getHeight() / s;
+        // Shapes on a coarse layer, unsmoothed, so they show pixelated; text (and the buttons, each its own 32×32) sharp over them.
+        BufferedImage shapes = new BufferedImage((int) Math.ceil(REF_W / UNITS_PER_PIXEL), (int) Math.ceil(refH / UNITS_PER_PIXEL),
+                BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = shapes.createGraphics();
+        g.scale(1.0 / UNITS_PER_PIXEL, 1.0 / UNITS_PER_PIXEL);
+        BufferedImage top = new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        Graphics2D sharp = smooth(top, s);
+        sharp.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        CityHud hud = new CityHud(g, sharp, refH);
         hud.res = res;
         hud.busy = busy;
         hud.flatten = flatten;
@@ -135,6 +175,12 @@ final class CityHud {
         hud.lineup = lineup;
         hud.draw(name, date, day, back);
         g.dispose();
+        sharp.dispose();
+        Graphics2D out = img.createGraphics();
+        out.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        out.drawImage(shapes, AffineTransform.getScaleInstance(s * UNITS_PER_PIXEL, s * UNITS_PER_PIXEL), null);
+        out.drawImage(top, 0, 0, null);
+        out.dispose();
         return hud.spots;
     }
 
@@ -153,7 +199,6 @@ final class CityHud {
 
         topBar(name, date, day, back);
         underBar();
-        goals();
         bottomFrame();
         council();
         buttons();
@@ -162,7 +207,7 @@ final class CityHud {
     // --- The top bar ---
 
     private void topBar(String name, String date, long day, Runnable back) {
-        g.setPaint(new GradientPaint(0, 0, new Color(84, 94, 104, 200), 0, 46, new Color(44, 50, 58, 160)));
+        g.setPaint(new GradientPaint(0, 0, new Color(0xF8, 0xE0, 0x92, 200), 0, 46, new Color(0xC4, 0x8C, 0x32, 160))); // the medallions' gold
         g.fill(new Rectangle2D.Float(0, 0, REF_W, 46));
         g.setColor(new Color(14, 18, 22, 170));
         g.fill(new Rectangle2D.Float(0, 46, REF_W, 26));
@@ -188,34 +233,17 @@ final class CityHud {
         g.setColor(LINE);
         g.draw(p);
 
-        // City and date, top left; a click goes back to the fief menu.
-        g.setFont(font(17, false));
-        String shown = fit(name.toUpperCase(), 236);
-        text(shown, 12, 20, 17, false, SOFT);
-        text(date, 12, 41, 15, false, MUTED);
-        spots.add(new Spot(0, 0, 250, 46, List.of(Component.literal(name), mutedLine("The city and today's date"),
+        // City and date, in the centre panel: drawn in Minecraft's font by CityManagerScreen. A click goes back to the fief menu.
+        spots.add(new Spot(815, 0, 370, 52, List.of(Component.literal(name), mutedLine("The city and today's date"),
                 Component.literal("Click: back to the fief menu").withColor(0xE0B040)), back));
 
         // People, then currencies.
-        stat(262, 23, "people", amount(Resource.POPULATION), 17, TEXT, "Population", "Everyone living in the city", null);
-        dots(266, 31, 70, 6);
-        stat(344, 23, "workers", res == null ? "-" : (res[Resource.WORKERS.ordinal()] - busy) + "/" + res[Resource.WORKERS.ordinal()], 17, TEXT,
+        stat(12, 23, "people", amount(Resource.POPULATION), 17, TEXT, "Population", "Everyone living in the city", null);
+        dots(16, 31, 70, 6);
+        stat(94, 23, "workers", res == null ? "-" : (res[Resource.WORKERS.ordinal()] - busy) + "/" + res[Resource.WORKERS.ordinal()], 17, TEXT,
                 "Workers", "Free of all the city's workers; flattening holds " + CityStock.FLATTEN_WORKERS + " a plate until it is flat", null);
         stat(554, 23, "stamps", amount(Resource.GOLD), 17, TEXT, "Gold", "The city's money: pays for flattening, districts and research", null);
         stat(628, 23, "prefabs", amount(Resource.RAW), 17, TEXT, "Raw materials", "Needed to build districts", null);
-        stat(712, 23, "cores", amount(Resource.HIGH_GRADE), 17, TEXT, "High grade materials", "For advanced buildings", null);
-
-        // The centre panel: heat, then the fuels.
-        stat(840, 30, "heat", "-935", 21, TEXT, "Heat", "Heat supply minus demand. Negative: the city is short of heat and districts go cold.",
-                "Hover in Frostpunk 2: where the demand comes from");
-        bar(843, 41, 64, -0.92F);
-        g.setColor(MUTED);
-        g.fill(poly(926, 25, 919, 29, 926, 33));
-        stat(940, 30, "coal", "+35", 19, TEXT, "Coal", "Weekly change in the coal stockpile that feeds the generator", null);
-        dots(942, 41, 58, 0);
-        stat(1016, 30, "oil", "-79", 19, TEXT, "Oil", "Weekly change in the oil stockpile", null);
-        dots(1018, 41, 58, 0);
-        stat(1100, 30, "steam", "0", 19, new Color(0x5C656C), "Steam", "Steam fuel: not unlocked", null);
 
         // Needs (output minus demand, with a bar), then guards and teams.
         stat(1250, 23, "house", amount(Resource.HOUSING), 17, TEXT, "Housing", "Homes for the city's people", null);
@@ -224,17 +252,16 @@ final class CityHud {
         stat(1736, 23, "guard", "52", 17, TEXT, "Guard squads", "Cut crime and put down protests; raised at watchtowers", null);
         stat(1802, 23, "teams", "15", 17, TEXT, "Frostland teams", "Scouts for expeditions and outposts; logistics districts train them", null);
 
-        // The time row: speeds, week and day.
-        String[] speeds = {"pause", "play", "fast", "fastest"};
-        String[] speedTips = {"Pause (Space)", "Normal speed (1)", "Fast (2)", "Fastest (3)"};
-        for (int i = 0; i < 4; i++) {
-            float x = 25 + i * 50;
-            icon(speeds[i], x, 59, 15, i == 1 ? Color.WHITE : MUTED);
-            spots.add(new Spot(x - 20, 47, 40, 25, List.of(Component.literal(speedTips[i]), mutedLine("The game runs on the world's own clock")), null));
+        // The time row: the map's five speed buttons (drawn by CityManagerScreen in Minecraft's font), then week and day.
+        for (int i = 0; i < 5; i++) {
+            int sp = i;
+            spots.add(new Spot(SPEED_X + i * SPEED_W, SPEED_Y, SPEED_W, SPEED_H,
+                    GrandStrategyScreen.speedTip(i, "Propose it from the world map"), () -> GrandStrategyScreen.speedClickedAway(sp)));
         }
-        float wx = text("WEEK: " + (day / 7 + 1), 203, 66, 17, false, PALE_GOLD);
+        float week = SPEED_X + 5 * SPEED_W + 18;
+        float wx = text("WEEK: " + (day / 7 + 1), week, 66, 17, false, PALE_GOLD);
         text("DAY: " + (day % 7 + 1), wx + 22, 66, 17, false, PALE_GOLD);
-        spots.add(new Spot(200, 47, 160, 25, List.of(Component.literal("Week and day"), mutedLine("From the world's day count")), null));
+        spots.add(new Spot(week - 3, 47, 160, 25, List.of(Component.literal("Week and day"), mutedLine("From the world's day count")), null));
 
         // The weather forecast, right of the time row: the weeks ahead.
         g.setColor(new Color(0x6CA8E0));
@@ -253,39 +280,13 @@ final class CityHud {
                 mutedLine("The weeks ahead and their temperature; a storm icon marks a coming whiteout"), mutedLine(SAMPLE)), null));
     }
 
-    // --- Under the bar: the temperature, the overlays, the warnings, the Frostland ---
+    // --- Under the bar: the overlays, the warnings, the Frostland ---
 
     private void underBar() {
         smallCircle(800, 95, "bowl", "Overlay: food", "Shows where food is short (number keys pick overlays)", false);
         smallCircle(905, 95, "brush", "Overlay: squalor", "Shows which districts spoil their neighbours", false);
         smallCircle(1093, 95, "gear", "Generator", "Click in Frostpunk 2: the generator and its overdrive slider (about +35% heat, damages it)", true);
         smallCircle(1198, 95, "thermo", "Overlay: heat", "Shows how warm each district is", false);
-
-        // The temperature: a dark disc trailing a plume of smoke.
-        Random r = new Random(7);
-        for (int i = 0; i < 90; i++) {
-            float t = r.nextFloat();
-            float y = 118 + t * 95;
-            float x = 1000 + (float) Math.sin(t * 7) * (4 + t * 14) + (r.nextFloat() - 0.5F) * 14;
-            float rad = 16 - t * 9 + r.nextFloat() * 5;
-            g.setColor(new Color(10, 11, 13, (int) (55 * (1 - t) + 8)));
-            g.fill(new Ellipse2D.Float(x - rad, y - rad * 0.7F, rad * 2, rad * 1.4F));
-        }
-        g.setPaint(new RadialGradientPaint(990, 84, 44, new float[]{0, 0.55F, 1}, new Color[]{new Color(0x464C52), new Color(0x181B1E), new Color(0x08090A)}));
-        g.fill(circle(1000, 95, 34));
-        for (int i = 0; i < 160; i++) {
-            double a = r.nextDouble() * Math.PI * 2;
-            double d = Math.sqrt(r.nextDouble()) * 32;
-            g.setColor(new Color(255, 255, 255, 10 + r.nextInt(25)));
-            g.fill(circle((float) (1000 + Math.cos(a) * d), (float) (95 + Math.sin(a) * d), 0.8F));
-        }
-        g.setStroke(new BasicStroke(1.6F));
-        g.setColor(new Color(170, 180, 188, 200));
-        g.draw(circle(1000, 95, 34));
-        g.setFont(font(21, true));
-        String t = "-40°C";
-        text(t, 1000 - width(t) / 2, 103, 21, true, Color.WHITE);
-        spots.add(new Spot(966, 61, 68, 68, List.of(Component.literal("Temperature"), mutedLine("Outside now; heat demand rises as it falls"), mutedLine(SAMPLE)), null));
 
         // Warnings and the Frostland, top right.
         for (int i = 0; i < 2; i++) {
@@ -300,47 +301,6 @@ final class CityHud {
                     mutedLine(i == 0 ? "Some housing is colder than Liveable" : "Food output is below demand"), mutedLine("Not built yet")), null));
         }
         ringButton(1948, 140, 40, "mountain", "World map", "The grand strategy map", map);
-    }
-
-    // --- The goals, left ---
-
-    private void goals() {
-        float y = goal(153, "GROW THE CITY", List.of("Have 35,000 people living in the city (20,387/35,000)", "Solve every problem in the city (4/5)"), false);
-        goal(y + 8, "STOP THE COLD", List.of("Heat all housing districts to Liveable or warmer (12/20)"), true);
-    }
-
-    /** A goal: its heading (lit and ringed if it is the one in hand), then its tasks, each a hollow bullet. Returns the y after it. */
-    private float goal(float base, String heading, List<String> tasks, boolean active) {
-        float top = base - 20;
-        float x = 28;
-        if (active) {
-            g.setColor(new Color(255, 255, 255, 34));
-            g.fill(new Rectangle2D.Float(15, base - 18, 250, 26));
-            g.setStroke(new BasicStroke(2));
-            g.setColor(new Color(255, 255, 255, 90));
-            g.draw(circle(33, base - 5, 8));
-            g.setColor(Color.WHITE);
-            g.draw(new Arc2D.Float(25, base - 13, 16, 16, 90, -220, Arc2D.OPEN));
-            x = 50;
-        }
-        text(heading, x, base, 18, false, TEXT);
-        g.setStroke(new BasicStroke(1));
-        g.setColor(LINE_DIM);
-        g.draw(new Line2D.Float(15, base + 9, 265, base + 9));
-        float y = base + 33;
-        g.setFont(font(15, false));
-        for (String task : tasks) {
-            g.setStroke(new BasicStroke(1.2F));
-            g.setColor(SOFT);
-            g.draw(circle(33, y - 5, 4));
-            for (String line : wrap(task, 330)) {
-                text(line, 45, y, 15, false, TEXT);
-                y += 20;
-            }
-            y += 10;
-        }
-        spots.add(new Spot(15, top, 370, y - top, List.of(Component.literal("Goals"), mutedLine("What the city is working towards, with its progress"), mutedLine(SAMPLE)), null));
-        return y;
     }
 
     // --- The council along the bottom ---
@@ -485,7 +445,7 @@ final class CityHud {
         medallion(215, b(1090), "pick", "Flatten ground", "Level 32-block plates round the city before building districts on them: "
                 + CityStock.FLATTEN_GOLD + " gold and " + CityStock.FLATTEN_WORKERS + " workers a plate", flatten);
         medallion(283, b(1090), "hub", "Special buildings", "Put down a monument of the city's style on flat ground touching the city, a road, a district or another building; free for now", specials);
-        ringButton(383, b(1080), 31, "spiral", "Court", "The city's factions bring their requests; your word is final", court);
+        ringButton(383, b(1080), 31, "spiral", "Court", "Call the court to session: you take the throne, the factions' envoys come before you", court);
         ringButton(1617, b(1080), 31, "tree", "Idea Tree (R)", "The ages and what each one brings", ideas);
     }
 
@@ -499,42 +459,48 @@ final class CityHud {
 
     private void medallion(float x, float y, String glyph, String name, String detail, @Nullable Runnable click) {
         float r = 24;
-        g.setPaint(new RadialGradientPaint(x - 8, y - 9, r * 1.5F, new float[]{0, 0.5F, 1},
-                new Color[]{new Color(0xF8E092), new Color(0xC48C32), new Color(0x6A4810)}));
-        g.fill(circle(x, y, r));
-        g.setStroke(new BasicStroke(1.6F));
-        g.setColor(new Color(0x3A2808));
-        g.draw(circle(x, y, r));
-        g.setStroke(new BasicStroke(1));
-        g.setColor(new Color(248, 228, 160, 140));
-        g.draw(circle(x, y, r - 4));
-        g.setColor(new Color(228, 233, 238, 150));
-        g.draw(circle(x, y, r + 5)); // the trace ring round each medallion
-        icon(glyph, x, y, 25, new Color(0x3E2A0C));
+        pixelated(x, y, 2 * r + 12, () -> {
+            g.setPaint(new RadialGradientPaint(x - 8, y - 9, r * 1.5F, new float[]{0, 0.5F, 1},
+                    new Color[]{new Color(0xF8E092), new Color(0xC48C32), new Color(0x6A4810)}));
+            g.fill(circle(x, y, r));
+            g.setStroke(new BasicStroke(1.6F));
+            g.setColor(new Color(0x3A2808));
+            g.draw(circle(x, y, r));
+            g.setStroke(new BasicStroke(1));
+            g.setColor(new Color(248, 228, 160, 140));
+            g.draw(circle(x, y, r - 4));
+            g.setColor(new Color(228, 233, 238, 150));
+            g.draw(circle(x, y, r + 5)); // the trace ring round each medallion
+            icon(glyph, x, y, 25, new Color(0x3E2A0C));
+        });
         spots.add(new Spot(x - r, y - r, 2 * r, 2 * r, List.of(Component.literal(name), mutedLine(detail),
                 click == null ? mutedLine("Not built yet") : Component.literal("Click: start or stop").withColor(0xE0B040)), click));
     }
 
     private void ringButton(float x, float y, float r, String glyph, String name, String detail, Runnable click) {
-        g.setColor(new Color(16, 20, 24, 190));
-        g.fill(circle(x, y, r));
-        g.setStroke(new BasicStroke(2));
-        g.setColor(new Color(220, 226, 230, 230));
-        g.draw(circle(x, y, r));
-        g.setStroke(new BasicStroke(1));
-        g.setColor(LINE);
-        g.draw(circle(x, y, r - 6));
-        icon(glyph, x, y, r * 1.0F, Color.WHITE);
+        pixelated(x, y, 2 * r + 4, () -> {
+            g.setColor(new Color(16, 20, 24, 190));
+            g.fill(circle(x, y, r));
+            g.setStroke(new BasicStroke(2));
+            g.setColor(new Color(220, 226, 230, 230));
+            g.draw(circle(x, y, r));
+            g.setStroke(new BasicStroke(1));
+            g.setColor(LINE);
+            g.draw(circle(x, y, r - 6));
+            icon(glyph, x, y, r * 1.0F, Color.WHITE);
+        });
         spots.add(new Spot(x - r, y - r, 2 * r, 2 * r, List.of(Component.literal(name), mutedLine(detail), Component.literal("Click: open").withColor(0xE0B040)), click));
     }
 
     private void smallCircle(float x, float y, String glyph, String name, String detail, boolean dark) {
-        g.setColor(dark ? new Color(6, 7, 8, 235) : new Color(26, 30, 34, 215));
-        g.fill(circle(x, y, 20));
-        g.setStroke(new BasicStroke(1));
-        g.setColor(new Color(90, 98, 106, 200));
-        g.draw(circle(x, y, 20));
-        icon(glyph, x, y, 20, dark ? Color.WHITE : new Color(0xA8B0B8));
+        pixelated(x, y, 44, () -> {
+            g.setColor(dark ? new Color(6, 7, 8, 235) : new Color(26, 30, 34, 215));
+            g.fill(circle(x, y, 20));
+            g.setStroke(new BasicStroke(1));
+            g.setColor(new Color(90, 98, 106, 200));
+            g.draw(circle(x, y, 20));
+            icon(glyph, x, y, 20, dark ? Color.WHITE : new Color(0xA8B0B8));
+        });
         spots.add(new Spot(x - 20, y - 20, 40, 40, List.of(Component.literal(name), mutedLine(detail), mutedLine("Not built yet")), null));
     }
 
@@ -551,15 +517,6 @@ final class CityHud {
         tip.add(mutedLine(SAMPLE));
         spots.add(new Spot(x - 2, base - size - 2, end - x + 6, size + 12, tip, null));
         return end;
-    }
-
-    /** A thin bar: red from the left for a shortage of that share, gold from the right for a surplus. */
-    private void bar(float x, float y, float w, float share) {
-        g.setColor(TRACK);
-        g.fill(new Rectangle2D.Float(x, y, w, 3));
-        float part = Math.abs(share) * w;
-        g.setColor(share < 0 ? RED : GOLD);
-        g.fill(new Rectangle2D.Float(share < 0 ? x : x + w - part, y, part, 3));
     }
 
     /** A dotted bar; the last {@code dim} dots darker. */
@@ -592,39 +549,16 @@ final class CityHud {
 
     /** Text at a baseline, with a soft shadow; returns the x after it. */
     private float text(String s, float x, float base, float size, boolean bold, Color c) {
-        g.setFont(font(size, bold));
-        g.setColor(new Color(0, 0, 0, 120));
-        g.drawString(s, x + 1, base + 1);
-        g.setColor(c);
-        g.drawString(s, x, base);
+        sharp.setFont(font(size, bold));
+        sharp.setColor(new Color(0, 0, 0, 120));
+        sharp.drawString(s, x + 1, base + 1);
+        sharp.setColor(c);
+        sharp.drawString(s, x, base);
         return x + width(s);
     }
 
     private float width(String s) {
-        return (float) g.getFont().getStringBounds(s, g.getFontRenderContext()).getWidth();
-    }
-
-    private String fit(String s, float w) {
-        while (s.length() > 1 && width(s) > w) {
-            s = s.substring(0, s.length() - 1);
-        }
-        return s;
-    }
-
-    private List<String> wrap(String s, float w) {
-        List<String> lines = new ArrayList<>();
-        StringBuilder line = new StringBuilder();
-        for (String word : s.split(" ")) {
-            String next = line.isEmpty() ? word : line + " " + word;
-            if (width(next) > w && !line.isEmpty()) {
-                lines.add(line.toString());
-                line = new StringBuilder(word);
-            } else {
-                line = new StringBuilder(next);
-            }
-        }
-        lines.add(line.toString());
-        return lines;
+        return (float) sharp.getFont().getStringBounds(s, sharp.getFontRenderContext()).getWidth();
     }
 
     private static Component mutedLine(String s) {
@@ -671,29 +605,6 @@ final class CityHud {
                 q.fill(poly(-8, 3, 0, -1, 8, 3, 0, 7));
                 q.setComposite(AlphaComposite.SrcOver.derive(0.7F));
                 q.fill(poly(-8, -3, 0, -7, 8, -3, 0, 1));
-            }
-            case "cores" -> {
-                q.draw(new RoundRectangle2D.Float(-5, -6, 10, 15, 3, 3));
-                q.fill(new Rectangle2D.Float(-2, -9, 4, 2.5F));
-                q.fill(new Rectangle2D.Float(-2.5F, 1, 5, 5));
-            }
-            case "heat" -> {
-                Path2D f = new Path2D.Float();
-                f.moveTo(0, -9.5);
-                f.curveTo(7, -3, 8, 3, 6, 6);
-                f.curveTo(4, 9.5, -4, 9.5, -6, 6);
-                f.curveTo(-8, 2, -5, -1, -3, -3);
-                f.curveTo(-3, 0, -1, 1, 0, 1);
-                f.curveTo(2, -2, 2, -6, 0, -9.5);
-                f.closePath();
-                q.fill(f);
-            }
-            case "coal" -> q.fill(poly(-8, 7, -7, 0, -2, -5, 4, -4, 8, 1, 7, 7));
-            case "oil", "drop" -> q.fill(drop());
-            case "steam" -> {
-                q.fill(circle(-4, 2, 4.5F));
-                q.fill(circle(2, -1, 5.5F));
-                q.fill(circle(5, 4, 3.5F));
             }
             case "house" -> q.fill(poly(-9, 0, 0, -9, 9, 0, 6.5F, 0, 6.5F, 8, -6.5F, 8, -6.5F, 0));
             case "food" -> {
@@ -862,16 +773,5 @@ final class CityHud {
         }
         a.subtract(new Area(circle(0, 0, 2.6F)));
         return a;
-    }
-
-    private static Path2D drop() {
-        Path2D d = new Path2D.Float();
-        d.moveTo(0, -9);
-        d.curveTo(3, -4, 7, 0, 7, 3);
-        d.curveTo(7, 7, 3.5, 9, 0, 9);
-        d.curveTo(-3.5, 9, -7, 7, -7, 3);
-        d.curveTo(-7, 0, -3, -4, 0, -9);
-        d.closePath();
-        return d;
     }
 }

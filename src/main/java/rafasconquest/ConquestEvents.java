@@ -88,6 +88,7 @@ public final class ConquestEvents {
             rafasconquest.peerage.PeerageSync.to(player);
             rafasconquest.politics.PoliticsSync.to(player);
             rafasconquest.peerage.CityManager.close(player); // left mid city view (a crash): put them back
+            rafasconquest.peerage.Court.end(player); // likewise mid court: back, inventory and all
         }
     }
 
@@ -96,6 +97,7 @@ public final class ConquestEvents {
     public static void onPlayerLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             rafasconquest.peerage.CityManager.close(player);
+            rafasconquest.peerage.Court.end(player);
             rafasconquest.npc.Barks.forget(player.getUUID());
             rafasconquest.bridge.CameraView.forget(player);
         }

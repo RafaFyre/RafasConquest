@@ -834,6 +834,25 @@ public final class Armoury {
         }
     }
 
+    /** Whether this is a weapon (blade, axe, bow, crossbow, trident, mace, Epic Knights arms, a musket), not a tool or keepsake. */
+    public static boolean isWeapon(@Nullable ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        net.minecraft.world.item.Item i = stack.getItem();
+        if (i instanceof net.minecraft.world.item.SwordItem || i instanceof net.minecraft.world.item.AxeItem
+                || i instanceof net.minecraft.world.item.ProjectileWeaponItem || i instanceof net.minecraft.world.item.TridentItem
+                || i instanceof net.minecraft.world.item.MaceItem
+                || "musketmod".equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).getNamespace())) {
+            return true;
+        }
+        try {
+            return available() && Class.forName("com.magistuarmory.item.MedievalWeaponItem").isInstance(i);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
     /**
      * A player holding a two-handed weapon has their off-hand item put back in their pack (dropped when it is full),
      * unless their Strength is high enough to hold it in one hand.

@@ -450,6 +450,22 @@ public final class ConquestNetwork {
                     }
                 })
                 .add();
+        CHANNEL.messageBuilder(CourtCall.class, 57, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> b.writeVarInt(m.province()))
+                .decoder(b -> new CourtCall(b.readVarInt()))
+                .consumerMainThread((m, c) -> {
+                    ServerPlayer player = SimpleChannel.sender(c);
+                    if (player != null) {
+                        rafasconquest.peerage.Court.call(player, m.province());
+                    }
+                })
+                .add();
+        CHANNEL.messageBuilder(CourtFade.class, 58, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {
+                })
+                .decoder(b -> new CourtFade())
+                .consumerMainThread((m, c) -> rafasconquest.client.CourtFade.start())
+                .add();
         CHANNEL.messageBuilder(CitySpecial.class, 56, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> {
                     b.writeVarInt(m.province());
@@ -1057,6 +1073,22 @@ public final class ConquestNetwork {
 
     /** Server → client: shut the city manager (a battle muster called the player away). */
     public record CityClose() {
+    }
+
+    /** Client → server: call the court of the city seating {@code province} into session ({@link rafasconquest.peerage.Court}). */
+    public record CourtCall(int province) {
+    }
+
+    public static void courtCall(int province) {
+        CHANNEL.sendToServer(new CourtCall(province));
+    }
+
+    /** Server → client: fade to black and back, over a teleport into or out of court. */
+    public record CourtFade() {
+    }
+
+    public static void courtFade(ServerPlayer player) {
+        CHANNEL.send(player, new CourtFade());
     }
 
     public static void closeCityView(ServerPlayer player) {

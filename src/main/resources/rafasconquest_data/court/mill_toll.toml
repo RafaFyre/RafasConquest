@@ -1,0 +1,52 @@
+# See butchered_pig.toml for what each field means.
+title = "The Mill Toll"
+weight = 1
+needs = []
+
+[[petitioner]]
+role = "Reeve of the outer fields"
+look = "peasant"
+says = ["My lord, the new mill on the river takes one sack in eight for the grinding. The old one took one in sixteen.",
+        "And the old one has been pulled down, so there is nowhere else to go."]
+
+[[petitioner]]
+role = "The millwright who built it"
+look = "craftsman"
+says = ["The new wheel grinds in a morning what the old did in a week, my lord. Iron gears, a stone race. None of it was cheap.",
+        "If the toll falls, I cannot pay back what I borrowed to build it, and there will be no mill at all."]
+
+[[option]]
+text = "The mill stands, and so does the toll. A better mill is worth a dearer price."
+result = "The fields grumble and pay. The millwright begins talking about a second wheel."
+glad = [2]
+pleases = ["invention", "fortune"]
+favours = ["artificers"]
+angers = ["commonweal", "land"]
+slights = ["peasantry"]
+
+[[option]]
+text = "One sack in sixteen, as it always was. Custom is custom."
+result = "The millwright's creditors come calling. The mill grinds on, but nobody mends it when it breaks."
+glad = [1]
+pleases = ["custom", "commonweal"]
+favours = ["peasantry"]
+angers = ["invention"]
+slights = ["artificers"]
+
+[[option]]
+text = "The city will pay down his debt, and the toll falls to one in twelve."
+gold = 12
+result = "Both men bow. The treasury is lighter, and the mill is the city's in part now."
+glad = [1,2]
+pleases = ["commonweal", "invention"]
+favours = ["schools_of_progress"]
+angers = ["fortune"]
+
+[[option]]
+text = "Rebuild the old mill beside it. Let the fields choose."
+gold = 6
+result = "Two wheels turn on the river. The old one is slower, and cheaper, and always has a queue."
+glad = [1]
+pleases = ["land", "custom"]
+favours = ["hedgefolk"]
+angers = ["invention"]

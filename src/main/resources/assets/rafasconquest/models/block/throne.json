@@ -1,0 +1,37 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/stone_bricks",
+    "stone": "minecraft:block/stone_bricks",
+    "cushion": "minecraft:block/red_wool",
+    "gold": "minecraft:block/gold_block"
+  },
+  "elements": [
+    { "from": [1, 0, 1], "to": [15, 6, 15], "faces": {
+      "north": {"texture": "#stone"}, "south": {"texture": "#stone"}, "east": {"texture": "#stone"},
+      "west": {"texture": "#stone"}, "up": {"texture": "#stone"}, "down": {"texture": "#stone", "cullface": "down"} } },
+    { "from": [3, 6, 4], "to": [13, 8, 15], "faces": {
+      "north": {"texture": "#cushion"}, "south": {"texture": "#cushion"}, "east": {"texture": "#cushion"},
+      "west": {"texture": "#cushion"}, "up": {"texture": "#cushion"} } },
+    { "from": [1, 6, 1], "to": [15, 28, 4], "faces": {
+      "north": {"uv": [1, 0, 15, 16], "texture": "#stone"}, "south": {"uv": [1, 0, 15, 16], "texture": "#stone"},
+      "east": {"uv": [1, 0, 4, 16], "texture": "#stone"}, "west": {"uv": [1, 0, 4, 16], "texture": "#stone"},
+      "up": {"uv": [1, 1, 15, 4], "texture": "#stone"} } },
+    { "from": [3, 9, 4], "to": [13, 25, 5], "faces": {
+      "south": {"uv": [3, 0, 13, 16], "texture": "#cushion"}, "east": {"uv": [0, 0, 1, 16], "texture": "#cushion"},
+      "west": {"uv": [0, 0, 1, 16], "texture": "#cushion"}, "up": {"uv": [3, 0, 13, 1], "texture": "#cushion"},
+      "down": {"uv": [3, 0, 13, 1], "texture": "#cushion"} } },
+    { "from": [5, 28, 1], "to": [11, 31, 4], "faces": {
+      "north": {"uv": [5, 0, 11, 3], "texture": "#gold"}, "south": {"uv": [5, 0, 11, 3], "texture": "#gold"},
+      "east": {"uv": [0, 0, 3, 3], "texture": "#gold"}, "west": {"uv": [0, 0, 3, 3], "texture": "#gold"},
+      "up": {"uv": [5, 0, 11, 3], "texture": "#gold"} } },
+    { "from": [1, 6, 4], "to": [3, 12, 15], "faces": {
+      "north": {"texture": "#stone"}, "south": {"texture": "#stone"}, "east": {"texture": "#stone"}, "west": {"texture": "#stone"} } },
+    { "from": [13, 6, 4], "to": [15, 12, 15], "faces": {
+      "north": {"texture": "#stone"}, "south": {"texture": "#stone"}, "east": {"texture": "#stone"}, "west": {"texture": "#stone"} } },
+    { "from": [1, 12, 4], "to": [3, 13, 15], "faces": {
+      "south": {"texture": "#gold"}, "east": {"texture": "#gold"}, "west": {"texture": "#gold"}, "up": {"texture": "#gold"}, "down": {"texture": "#gold"} } },
+    { "from": [13, 12, 4], "to": [15, 13, 15], "faces": {
+      "south": {"texture": "#gold"}, "east": {"texture": "#gold"}, "west": {"texture": "#gold"}, "up": {"texture": "#gold"}, "down": {"texture": "#gold"} } }
+  ]
+}

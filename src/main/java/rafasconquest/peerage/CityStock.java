@@ -142,6 +142,18 @@ public final class CityStock extends SavedData {
         });
     }
 
+    /** Spends {@code gold} from the treasury of the city seating {@code province}; false, spending nothing, if it has less. */
+    static boolean spend(MinecraftServer server, int province, int gold) {
+        CityStock data = get(server);
+        Stock s = data.stock(province);
+        if (s.res[Resource.GOLD.ordinal()] < gold) {
+            return false;
+        }
+        s.res[Resource.GOLD.ordinal()] -= gold;
+        data.setDirty();
+        return true;
+    }
+
     /** A player orders the plates {@code wanted} round the city seating {@code province} flattened: only their own city. */
     public static void flatten(ServerPlayer player, int province, Collection<Long> wanted) {
         SeatCities.City c = city(province);

@@ -1,0 +1,53 @@
+# See butchered_pig.toml for what each field means.
+title = "The Tannery Stench"
+weight = 1
+needs = []
+
+[[petitioner]]
+role = "Brewer of the lower town"
+look = "craftsman"
+says = ["My lord, the tanners upstream soak their hides in lime and dung, and pour it in the river.",
+        "My ale tastes of it. My neighbours' children are sick from it. The fish are floating belly up past my door."]
+
+[[petitioner]]
+role = "Master of the tanners"
+look = "craftsman"
+says = ["Every boot and saddle in {city} comes from our pits, my lord. A tannery needs a river; it always has.",
+        "Move us and we must move out of the walls. Then let the brewer see what leather costs."]
+
+[[option]]
+text = "The tanneries move downstream, below the town, by midsummer."
+result = "The tanners curse and move. The river runs clear past the lower town; leather costs more."
+glad = [1]
+pleases = ["land", "commonweal"]
+favours = ["hedgefolk", "peasantry"]
+angers = ["fortune"]
+
+[[option]]
+text = "The tanners stay. The brewer can draw his water from a well."
+result = "The tanneries grow. The lower town learns to like its ale strong enough to cover the taste."
+glad = [2]
+pleases = ["fortune"]
+favours = ["merchant_guilds"]
+angers = ["land", "commonweal"]
+slights = ["hedgefolk"]
+
+[[option]]
+text = "Dig settling pits beside the tanneries, so the filth sinks before it reaches the river."
+gold = 8
+result = "Workmen dig a row of stepped pits. The river is merely bad, and the tanners pay a pit tax."
+glad = [1]
+pleases = ["invention", "reason"]
+favours = ["artificers", "schools_of_progress"]
+angers = ["custom"]
+
+[[option]]
+text = "Have the apothecaries test the water before anything is decided."
+gold = 3
+chance = 0.7
+result = "The apothecaries find the sickness is the tannery's. The tanners move, and cannot argue."
+glad = [1]
+otherwise = "The apothecaries find it is the brewer's own cesspit. The tanners stay, and laugh."
+otherwise_glad = [2]
+pleases = ["reason", "land"]
+favours = ["thornwood"]

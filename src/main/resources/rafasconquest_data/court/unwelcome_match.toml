@@ -1,0 +1,53 @@
+# See butchered_pig.toml for what each field means.
+title = "The Unwelcome Match"
+weight = 1
+needs = []
+
+[[petitioner]]
+role = "Head of a minor house"
+look = "noble"
+says = ["My lord, my daughter means to marry a journeyman dyer. A dyer! With blue hands!",
+        "Our name is older than the city wall. I ask you to forbid it, as is your right."]
+
+[[petitioner]]
+role = "His daughter"
+look = "noble"
+says = ["He is a good man, my lord, and he will be a master by spring.",
+        "My father would sell me to a toothless baron for a strip of marsh. I would rather have blue hands."]
+
+[[option]]
+text = "A father's word is law in his house. The match is forbidden."
+result = "She is sent to an aunt in the country. The dyer drinks for a week and then goes back to work."
+glad = [1]
+pleases = ["custom"]
+favours = ["great_houses"]
+angers = ["reason", "commonweal"]
+slights = ["winding_rose"]
+
+[[option]]
+text = "Let them marry. A master dyer's purse is as good as a baron's marsh."
+result = "The wedding is small and very blue. Her father does not come, but sends a gift, eventually."
+glad = [2]
+pleases = ["fortune", "reason"]
+favours = ["merchant_guilds", "winding_rose"]
+angers = ["custom"]
+slights = ["great_houses"]
+
+[[option]]
+text = "If he will be a master, let him buy his way into the house: a dowry in reverse, paid to her father."
+result = "The dyer borrows from the Banks. The house is richer, the couple poorer, and everyone is married."
+glad = [1,2]
+pleases = ["fortune", "custom"]
+favours = ["banks"]
+angers = ["commonweal"]
+
+[[option]]
+text = "Let the chapter judge whether the match is lawful before God."
+chance = 0.5
+result = "The chapter finds nothing against it, and marries them itself. The father cannot argue with the altar."
+glad = [2]
+otherwise = "The chapter finds them too near in blood, four generations back. The match is off."
+otherwise_glad = [1]
+pleases = ["custom"]
+favours = ["faith_chapter"]
+angers = ["reason"]

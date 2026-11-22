@@ -1,0 +1,49 @@
+# See butchered_pig.toml for what each field means.
+title = "The Deer in the Old Wood"
+weight = 1
+needs = []
+
+[[petitioner]]
+role = "Forester of a minor house"
+look = "noble"
+says = ["My lord, the Old Wood has been my master's hunting since his grandfather's day. Someone is taking his deer.",
+        "We caught this one with a buck over his shoulders and the arrow still in it."]
+
+[[petitioner]]
+role = "A charcoal burner"
+look = "hunter"
+says = ["My children were eating bark, my lord. The wood was common ground when my grandfather was a boy.",
+        "One deer. His master has four hundred, and never comes to hunt them."]
+
+[[option]]
+text = "The law of the forest is old and plain: a poacher loses his right hand."
+result = "It is done. The wood is quiet, and the forester walks it armed."
+glad = [1]
+pleases = ["custom"]
+favours = ["great_houses", "gun_barons"]
+angers = ["commonweal", "land"]
+slights = ["hedgefolk", "trapping_guilds"]
+
+[[option]]
+text = "He will work a season on the house's lands to pay for the buck."
+result = "He cuts the house's hedges all summer. His children eat, on the house's leavings."
+glad = [1]
+pleases = ["custom", "fortune"]
+angers = ["land"]
+
+[[option]]
+text = "The edge of the Old Wood is common ground again, for firewood and small game. The deer stay the house's."
+result = "The edge of the wood fills with the poor and their traps. The house is furious, but keeps its deer."
+glad = [2]
+pleases = ["land", "commonweal"]
+favours = ["hedgefolk", "culture_roots"]
+slights = ["great_houses"]
+
+[[option]]
+text = "Let him go. A lord who never hunts can spare a deer to a hungry man."
+result = "The burner kisses the floor. The forester says nothing, and writes to his master."
+glad = [2]
+pleases = ["commonweal"]
+favours = ["peasantry", "winding_rose"]
+angers = ["custom"]
+slights = ["great_houses"]

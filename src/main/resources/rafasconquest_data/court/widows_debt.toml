@@ -1,0 +1,50 @@
+# See butchered_pig.toml for what each field means.
+title = "The Widow's Debt"
+weight = 1
+needs = []
+
+[[petitioner]]
+role = "A moneylender"
+look = "merchant"
+says = ["My lord, her husband borrowed forty marks against his workshop. He died; the debt did not.",
+        "I have waited a year. I have the bond, signed and witnessed. I ask only for what the law gives me: the workshop."]
+
+[[petitioner]]
+role = "The cooper's widow"
+look = "craftsman"
+says = ["The workshop is all I have, my lord. My sons are learning the trade in it.",
+        "Give me two years and I will pay every mark. Take it now and we will be begging at the chapter's door."]
+
+[[option]]
+text = "A bond is a bond. The workshop is his."
+result = "The widow and her sons are out by the week's end. Every lender in {city} knows its bonds will hold."
+glad = [1]
+pleases = ["fortune", "reason"]
+favours = ["banks"]
+angers = ["commonweal"]
+slights = ["peasantry", "faith_chapter"]
+
+[[option]]
+text = "She has two years to pay, and he will wait for it, with fair interest."
+result = "The lender sighs and agrees. The coopers' hammers keep ringing on Barrel Lane."
+glad = [2]
+pleases = ["commonweal", "fortune"]
+favours = ["merchant_guilds"]
+
+[[option]]
+text = "The city pays the debt, and she pays the city back, with no interest."
+gold = 10
+result = "The lender is paid in full and is still somehow unhappy. The widow names her next barrel after you."
+glad = [2]
+pleases = ["commonweal"]
+favours = ["peasantry", "faith_chapter"]
+angers = ["fortune"]
+
+[[option]]
+text = "Charging interest is usury, and usury is a sin. The bond is void."
+result = "The chapter rings its bells. Lending dries up across the city overnight."
+glad = [2]
+pleases = ["custom", "commonweal"]
+favours = ["faith_chapter"]
+angers = ["fortune", "reason"]
+slights = ["banks"]
