@@ -49,6 +49,7 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void onRegisterShaders(net.neoforged.neoforge.client.event.RegisterShadersEvent event) throws java.io.IOException {
         DistantOcclusion.registerShaders(event);
+        PosterLight.registerShaders(event);
     }
 
     /** The Medium Cannon's carriage and barrel, drawn apart (OarFigures). */

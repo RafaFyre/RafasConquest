@@ -126,6 +126,7 @@ final class CourtView {
                     (online == mc.player ? online.getInventory().getItem(0) : online.getMainHandItem()).copy());
         }
         copy.setPos(0, -10_000, 0); // far from the camera, so no name tag floats over the podium
+        Portraits.ownAnimation(copy);
         return copy;
     }
 

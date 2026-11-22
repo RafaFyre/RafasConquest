@@ -112,6 +112,8 @@ dependencies {
     implementation "maven.modrinth:sable:${sable_version}"
     def sableJar = configurations.detachedConfiguration(dependencies.create("maven.modrinth:sable:${sable_version}")).singleFile
     compileOnly zipTree(sableJar).matching { include 'META-INF/jarjar/sable-companion-common-*.jar' }
+    // Veil (lights, framebuffers, post pipelines) is nested in Sable too: compiled against that exact copy, for the posters.
+    compileOnly zipTree(sableJar).matching { include 'META-INF/jarjar/veil-neoforge-*.jar' }
     runtimeOnly "maven.modrinth:photon-editor:${photon_version}"
     runtimeOnly "maven.modrinth:kilagraph:${kilagraph_version}"
     // LDLib2 is not on Modrinth. The -all jar bundles its own libraries.

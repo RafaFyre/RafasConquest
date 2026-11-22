@@ -61,6 +61,13 @@ public class CityManagerScreen extends Screen {
     private double radius;
     private double groundY = Double.NaN;
     private final List<AbstractRecruitEntity> council = new ArrayList<>();
+    /** The faction whose poster is open over the city (a {@link CityHud#FACTIONS} index), or -1; its lit figure, kept while the screen lasts. */
+    private int poster = -1;
+    @Nullable
+    private PosterFigure posterFigure;
+    /** The poster's box and its "I see" line, as last drawn: {x, y, w, h}. */
+    private int[] posterBox = new int[4];
+    private int[] posterClose = new int[4];
     private List<CityHud.Spot> spots = List.of();
     private String hudKey = "";
     /** The last city state the server sent; {@link #mine()} says whether it is this city's. */
@@ -118,7 +125,7 @@ public class CityManagerScreen extends Screen {
         addButtons();
         if (council.isEmpty() && minecraft != null && minecraft.level != null) {
             // One figure per faction (peasantry, merchant guilds, great houses): their own skins, coats and hoods dyed apart.
-            int[][] looks = {{6, 4, 0x5A4A3A}, {1, 0, 0x3A4048}, {11, 3, 0x7A1E18}};
+            int[][] looks = {{6, 4, CityHud.FACTION_DYE[0]}, {1, 0, CityHud.FACTION_DYE[1]}, {11, 3, CityHud.FACTION_DYE[2]}};
             for (int[] look : looks) {
                 AbstractRecruitEntity e = ModEntityTypes.RECRUIT.get().create(minecraft.level);
                 if (e != null) {
@@ -585,6 +592,10 @@ public class CityManagerScreen extends Screen {
             turn.render(g, mouseX, mouseY, partialTick);
         }
 
+        if (poster >= 0) {
+            drawPoster(g, mouseX, mouseY);
+            return; // no tooltips from under it
+        }
         double rx = mouseX * guiScale() / s();
         double ry = mouseY * guiScale() / s();
         for (CityHud.Spot sp : spots) {
@@ -609,7 +620,7 @@ public class CityManagerScreen extends Screen {
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         spots = CityHud.paint(img, title.getString(), date(), day, this::back, mine() ? state.res() : null, mine() ? state.busy() : 0, () -> toggle(FLATTEN), () -> toggle(DISTRICT), () -> toggle(ROAD),
                 () -> toggle(SPECIAL), this::back, () -> over(new CityCourtScreen(this, title.getString(), city.province(), -1)), () -> over(new TechTreeScreen(this)),
-                f -> over(new CityCourtScreen(this, title.getString(), city.province(), f)));
+                f -> poster = f);
         minecraft.getTextureManager().register(HUD, upload(img));
     }
 
@@ -655,6 +666,81 @@ public class CityManagerScreen extends Screen {
         }
     }
 
+    /**
+     * A faction's poster over the city, as Frostpunk 2's: the city dimmed, their figure from the waist up on the left, lit
+     * by {@link PosterFigure} (a warm key, a cold rim, a fill in their colour), their name and page on the right, and
+     * "I see" to put it away.
+     */
+    private void drawPoster(GuiGraphics g, int mouseX, int mouseY) {
+        int f = poster;
+        g.pose().pushPose();
+        g.pose().translate(0, 0, 400); // over the council's figures
+        g.fill(0, 0, width, height, 0xB0080A0C);
+        int bw = (int) Math.min(width * 0.82, height * 1.4);
+        int bh = (int) Math.min(height - 30, bw * 0.62);
+        int bx = (width - bw) / 2;
+        int by = (height - bh) / 2;
+        posterBox = new int[]{bx, by, bw, bh};
+        g.fill(bx - 1, by - 1, bx + bw + 1, by + bh + 1, 0xFF3A4048);
+        g.fill(bx, by, bx + bw, by + bh, 0xF0101418);
+
+        int fw = (int) (bw * 0.42);
+        // shortcut: no figure without Veil (it comes inside Sable); draw a flat one here if Sable ever goes optional in play
+        if (f < council.size() && PosterFigure.available()) {
+            AbstractRecruitEntity e = council.get(f);
+            e.yBodyRot = e.yBodyRotO = 14;
+            e.setYRot(14);
+            e.yHeadRot = e.yHeadRotO = 6;
+            e.setXRot(4);
+            e.xRotO = 4;
+            if (posterFigure == null) {
+                posterFigure = new PosterFigure();
+            }
+            int dye = CityHud.FACTION_DYE[f];
+            Vector3f fill = new Vector3f(dye >> 16 & 0xFF, dye >> 8 & 0xFF, dye & 0xFF);
+            fill.mul(0.55F / Math.max(1, Math.max(fill.x, Math.max(fill.y, fill.z)))); // their hue, at a fill's strength
+            int texture = posterFigure.draw(g, e, Math.max(1, (int) Math.round(fw * guiScale())), Math.max(1, (int) Math.round(bh * guiScale())),
+                    1.25F, 2.6F, new Vector3f(-0.55F, 0.45F, 0.7F), fill);
+            PosterFigure.show(g, texture, bx, by, fw, bh);
+        }
+
+        int tx = bx + fw + 16;
+        int tw = bw - fw - 32;
+        int y = by + 18;
+        g.drawString(font, "FACTION", tx, y, 0xFF000000 | CityHud.MUTED_RGB);
+        y += 14;
+        g.pose().pushPose();
+        g.pose().translate(tx, y, 0);
+        g.pose().scale(2, 2, 1);
+        g.drawString(font, CityHud.FACTIONS[f], 0, 0, 0xFFE0B040);
+        g.pose().popPose();
+        y += 24;
+        g.drawString(font, CityHud.RELATION[f].toUpperCase() + "   ·   FERVOUR " + CityHud.FERVOUR[f] + " OF 3", tx, y, 0xFFC4CCD2);
+        y += 14;
+        g.fill(tx, y, tx + tw, y + 1, 0x60D2DAE0);
+        y += 10;
+        g.drawWordWrap(font, Component.literal(CityHud.ABOUT[f]), tx, y, tw, 0xFFE8ECEF);
+        y += font.wordWrapHeight(CityHud.ABOUT[f], tw) + 14;
+        g.drawString(font, "Their manifest:", tx, y, 0xFFE6D7A6);
+        g.drawString(font, "Not written yet", tx + 10, y + 12, 0xFF000000 | CityHud.MUTED_RGB);
+        y += 34;
+        g.drawString(font, "They seek to pass:", tx, y, 0xFFE6D7A6);
+        g.drawString(font, "Nothing yet", tx + 10, y + 12, 0xFF000000 | CityHud.MUTED_RGB);
+        g.drawString(font, CityHud.SAMPLE, tx, by + bh - 40, 0xFF000000 | CityHud.MUTED_RGB);
+
+        String close = "-   I SEE   -";
+        int cw = font.width(close);
+        int cx = tx + tw / 2 - cw / 2;
+        int cy = by + bh - 20;
+        posterClose = new int[]{cx - 10, cy - 6, cw + 20, 20};
+        g.drawString(font, close, cx, cy, inside(posterClose, mouseX, mouseY) ? 0xFFFFFFFF : 0xFFE0B040);
+        g.pose().popPose();
+    }
+
+    private static boolean inside(int[] r, double x, double y) {
+        return x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3];
+    }
+
     private long day() {
         return minecraft.level == null ? 0 : minecraft.level.getDayTime() / 24000L;
     }
@@ -665,6 +751,13 @@ public class CityManagerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (poster >= 0) {
+            // "I see", or a click beside the poster, puts it away; nothing under it is clicked
+            if (button == 0 && (inside(posterClose, mouseX, mouseY) || !inside(posterBox, mouseX, mouseY))) {
+                poster = -1;
+            }
+            return true;
+        }
         if (button == 0) {
             double rx = mouseX * guiScale() / s();
             double ry = mouseY * guiScale() / s();
@@ -705,6 +798,9 @@ public class CityManagerScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
+        if (poster >= 0) {
+            return true;
+        }
         if (mode == ROAD && button == 0) {
             Vec3 at = drag == null ? null : ground(mouseX, mouseY);
             if (at != null) {
@@ -749,6 +845,9 @@ public class CityManagerScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double delta) {
+        if (poster >= 0) {
+            return true;
+        }
         radius = Mth.clamp(radius * Math.pow(0.85, delta), 15, 250);
         return true;
     }
@@ -773,6 +872,12 @@ public class CityManagerScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
+        if (poster >= 0) {
+            if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) {
+                poster = -1;
+            }
+            return true;
+        }
         if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_R) {
             if (mode == SPECIAL) {
                 turns++; // putting down a special building: R turns it
@@ -798,6 +903,10 @@ public class CityManagerScreen extends Screen {
             minecraft.options.hideGui = hidGui;
             DistantHorizonsLink.lodOnly(false);
             minecraft.getTextureManager().release(HUD);
+        }
+        if (posterFigure != null) {
+            posterFigure.free();
+            posterFigure = null;
         }
     }
 

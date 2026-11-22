@@ -1,0 +1,9 @@
+{
+  "vertex": "rafasconquest:distant_depth",
+  "fragment": "rafasconquest:poster_light",
+  "samplers": [{"name": "Albedo"}, {"name": "Normal"}],
+  "uniforms": [
+    {"name": "KeyDir", "type": "float", "count": 3, "values": [-0.55, 0.45, 0.7]},
+    {"name": "FillColour", "type": "float", "count": 3, "values": [0.25, 0.4, 0.5]}
+  ]
+}

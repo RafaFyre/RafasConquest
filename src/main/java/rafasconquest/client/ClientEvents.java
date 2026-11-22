@@ -144,6 +144,17 @@ public final class ClientEvents {
             }));
         }
         event.getDispatcher().register(figures);
+
+        // /pveposter: does Veil fill its normal layer when a figure is drawn into a picture of our own (for the posters)?
+        event.getDispatcher().register(net.minecraft.commands.Commands.literal("pveposter").executes(c -> {
+            if (!net.neoforged.fml.ModList.get().isLoaded("veil")) {
+                c.getSource().sendFailure(Component.literal("Veil is not installed (it comes inside Sable)."));
+                return 0;
+            }
+            Minecraft mc = Minecraft.getInstance();
+            mc.tell(() -> mc.setScreen(new PosterTestScreen())); // after the chat closes
+            return 1;
+        }));
     }
 
     /** The sound of the battle as a whole: hoofbeats and the din of the front. */

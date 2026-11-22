@@ -76,6 +76,20 @@ public final class Portraits {
         return (ms % 50) / 50F;
     }
 
+    /**
+     * Readies a copy of a player, once placed, for FA+Player (Fresh Animations on EMF), so it stands still. On the ground,
+     * else it plays its fall. Last position = this one: FA+Player reads the height between them by the partial tick, so
+     * a copy set far away seemed to drop every frame and replayed its landing squash, the torso sinking into the legs. And a
+     * UUID of its own, as EMF keeps animation state per UUID (the skin is looked up by UUID once and kept, so read first).
+     */
+    static void ownAnimation(net.minecraft.client.player.AbstractClientPlayer copy) {
+        copy.setOnGround(true);
+        copy.setOldPosAndRot();
+        copy.getSkin();
+        java.util.UUID id = copy.getUUID();
+        copy.setUUID(new java.util.UUID(id.getMostSignificantBits(), ~id.getLeastSignificantBits()));
+    }
+
     /** A character's model, dressed as they would be (crown, ceremonial dress or sword-titled harness, with Epic Knights). */
     @Nullable
     static AbstractRecruitEntity model(Minecraft mc, rafasconquest.map.BaseMap base, int person) {

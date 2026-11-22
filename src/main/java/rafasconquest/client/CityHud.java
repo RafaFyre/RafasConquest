@@ -51,6 +51,8 @@ final class CityHud {
     static final String[] ABOUT = {"The common folk of the city: labourers, craftsmen, the poor",
             "The guilds of traders and makers who run the city's markets", "The families of standing in the city, old blood and new money"};
     static final int[] FERVOUR = {0, 1, 0};
+    /** Each faction's colour: their figure's coat and hood, and the fill light on their poster. */
+    static final int[] FACTION_DYE = {0x5A4A3A, 0x3A4048, 0x7A1E18};
     static final String[] RELATION = {"Content", "Restless", "Loyal"};
     static final float RAIL = 1058;
 
@@ -382,7 +384,7 @@ final class CityHud {
             spots.add(new Spot(cx - 40, b(985), 80, 120, List.of(Component.literal(FACTIONS[i]),
                     mutedLine(ABOUT[i]), mutedLine("Relations: " + RELATION[i]),
                     mutedLine("Fervour: " + FERVOUR[i] + " of 3 diamonds; radicals protest, then riot"), mutedLine(SAMPLE),
-                    Component.literal("Click: their faction at court").withColor(0xE0B040)), () -> faction.accept(f)));
+                    Component.literal("Click: their faction's poster").withColor(0xE0B040)), () -> faction.accept(f)));
         }
 
         // Tension: a glass sphere in a silver ring, filling with black from the bottom.
