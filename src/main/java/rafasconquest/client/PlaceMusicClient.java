@@ -31,10 +31,13 @@ public final class PlaceMusicClient {
     private static final SoundEvent WAR = event("music.dancing_steps_of_war");
     /** A city's ambient sound, on the ambient slider, heard only where no place music plays. */
     private static final SoundEvent CITY_AMBIENT = event("ambient.city_market");
+    /** The murmur of the court hall, on the ambient slider, while the player is at court. */
+    private static final SoundEvent COURT_AMBIENT = event("ambient.court");
     private static int place = PlaceMusic.NONE;
     private static boolean city;
     private static Track playing;
     private static Track ambient;
+    private static Track court;
 
     private PlaceMusicClient() {
     }
@@ -101,6 +104,8 @@ public final class PlaceMusicClient {
             // shortcut: indoors is only quieter, no low-pass; that needs OpenAL EFX filters on the sound's channel.
             ambient.target = ambientVolume(mc.level.getBrightness(LightLayer.SKY, BlockPos.containing(mc.player.getEyePosition())));
         }
+        boolean atCourt = mc.player != null && mc.level != null && mc.level.dimension() == rafasconquest.peerage.Court.DIMENSION;
+        court = keep(mc, court, atCourt ? 1 : PlaceMusic.NONE, COURT_AMBIENT, SoundSource.AMBIENT, 0); // fades in from silence
         if (playing != null) {
             event.setMusic(null);
         }

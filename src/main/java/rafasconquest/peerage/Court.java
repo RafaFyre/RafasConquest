@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -35,7 +34,7 @@ import java.util.UUID;
 
 /**
  * Court: called into session from the city manager, it takes the player to their city's throne room in the court
- * dimension, sat on the throne, their inventory set aside. Walking out through the great doors ends it: they come back
+ * dimension, sat on the throne, carrying their inventory. Walking out through the great doors ends it: they come back
  * where they were before the city manager, their inventory with them, through a fade (client {@code CourtFade}).
  * Where they were and what they carried are kept on the player, so a logout or a crash mid-court still gives both back.
  */
@@ -108,19 +107,65 @@ public final class Court {
         if (!court.getBlockState(throne).is(ConquestContent.THRONE.get())) {
             build(court, origin(province), scale);
         }
-        rafasconquest.bridge.CourtEnvoys.seat(court, origin(province), size, scale, 1, pillars(size), province);
-        rafasconquest.bridge.CourtEnvoys.retinue(player, court, origin(province), size);
-        CourtSession.start(player, province, origin(province), size);
-        in.put("inventory", player.getInventory().save(new ListTag()));
-        player.getPersistentData().put(IN, in); // kept before the inventory goes, so nothing is lost if anything below fails
-        player.getInventory().clearContent();
+        BlockPos o = origin(province);
+        rafasconquest.bridge.CourtEnvoys.seat(court, o, size, scale, 1, pillars(size), province);
+        rafasconquest.bridge.CourtEnvoys.loosen(court, o, size); // out of session, the envoys mill about with their own
+        rafasconquest.bridge.CourtEnvoys.retinue(player, court, o, size);
+        player.getPersistentData().put(IN, in); // the player carries their inventory into court and back out
         player.stopRiding();
-        player.setGameMode(GameType.ADVENTURE); // the room stays as built
-        player.teleportTo(court, throne.getX() + 0.5, throne.getY() + 0.5, throne.getZ() + 0.5, Direction.SOUTH.toYRot(), 0);
-        PENDING.put(player.getUUID(), new Pending(now + 2, () -> { // a moment in the new level before sitting down
-            if (player.level() == court) {
-                ThroneSeat.sit(player, throne, Direction.SOUTH);
-            }
+        // The Court View: unseen, high over the doors' end, looking down the hall to the throne.
+        player.setGameMode(GameType.SPECTATOR);
+        double x = o.getX() + size / 2 + 0.5;
+        double y = o.getY() + 1 + (HIGH + (scale - 3) * RISE) * 0.6;
+        double z = o.getZ() + size - 3;
+        float pitch = (float) Math.toDegrees(Math.atan2(y - throne.getY(), z - throne.getZ()));
+        player.teleportTo(court, x, y, z, Direction.NORTH.toYRot(), pitch);
+        // Once the new level has loaded, or its loading screen would close the view.
+        PENDING.put(player.getUUID(), new Pending(now + 20, () -> rafasconquest.net.ConquestNetwork.courtView(player, false)));
+    }
+
+    /** The Court View's Hold Court: the envoys take their places, the player the throne, and the day's court begins. */
+    public static void hold(ServerPlayer player) {
+        ServerLevel court = player.server.getLevel(DIMENSION);
+        CompoundTag in = player.getPersistentData().getCompound(IN);
+        if (court == null || player.level() != court || !player.getPersistentData().contains(IN) || in.getBoolean("held")
+                || PENDING.containsKey(player.getUUID())) {
+            return;
+        }
+        rafasconquest.net.ConquestNetwork.courtFade(player);
+        PENDING.put(player.getUUID(), new Pending(now + FADE, () -> {
+            int province = in.getInt("province");
+            BlockPos o = origin(province);
+            int scale = scale(province);
+            int size = size(scale);
+            BlockPos throne = throne(province);
+            rafasconquest.bridge.CourtEnvoys.clear(court, o, size);
+            rafasconquest.bridge.CourtEnvoys.seat(court, o, size, scale, 1, pillars(size), province);
+            CourtSession.start(player, province, o, size);
+            in.putBoolean("held", true);
+            player.getPersistentData().put(IN, in);
+            player.setGameMode(GameType.ADVENTURE); // the room stays as built
+            player.teleportTo(court, throne.getX() + 0.5, throne.getY() + 0.5, throne.getZ() + 0.5, Direction.SOUTH.toYRot(), 0);
+            PENDING.put(player.getUUID(), new Pending(now + 2, () -> { // a moment in place before sitting down
+                if (player.level() == court) {
+                    ThroneSeat.sit(player, throne, Direction.SOUTH);
+                }
+            }));
+        }));
+    }
+
+    /** Esc in the Court View: out of the hall, back to the city manager of the city whose court it was. */
+    public static void leaveView(ServerPlayer player) {
+        CompoundTag in = player.getPersistentData().getCompound(IN);
+        if (!player.getPersistentData().contains(IN) || in.getBoolean("held")) {
+            return;
+        }
+        int province = in.getInt("province");
+        rafasconquest.net.ConquestNetwork.courtFade(player);
+        PENDING.put(player.getUUID(), new Pending(now + FADE, () -> {
+            end(player);
+            CityManager.open(player, province);
+            PENDING.put(player.getUUID(), new Pending(now + 20, () -> rafasconquest.net.ConquestNetwork.courtView(player, true)));
         }));
     }
 
@@ -138,8 +183,9 @@ public final class Court {
             rafasconquest.bridge.CourtEnvoys.clear(court, origin(in.getInt("province")), size(scale(in.getInt("province"))));
         }
         player.stopRiding();
-        player.getInventory().clearContent();
-        player.getInventory().load(in.getList("inventory", Tag.TAG_COMPOUND));
+        if (in.contains("inventory")) { // set aside by an older build, which cleared it: give it back
+            player.getInventory().load(in.getList("inventory", Tag.TAG_COMPOUND));
+        }
         ResourceLocation dim = ResourceLocation.tryParse(in.getString("dim"));
         ServerLevel level = dim == null ? null : player.server.getLevel(ResourceKey.create(Registries.DIMENSION, dim));
         player.teleportTo(level == null ? player.server.overworld() : level, in.getDouble("x"), in.getDouble("y"), in.getDouble("z"),

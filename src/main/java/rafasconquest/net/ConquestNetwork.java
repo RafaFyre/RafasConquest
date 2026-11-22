@@ -466,6 +466,23 @@ public final class ConquestNetwork {
                 .decoder(b -> new CourtFade())
                 .consumerMainThread((m, c) -> rafasconquest.client.CourtFade.start())
                 .add();
+        CHANNEL.messageBuilder(CourtView.class, 59, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> b.writeBoolean(m.back()))
+                .decoder(b -> new CourtView(b.readBoolean()))
+                .consumerMainThread((m, c) -> rafasconquest.client.ClientScreens.openCourtView(m.back()))
+                .add();
+        CHANNEL.messageBuilder(CourtAct.class, 60, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> b.writeBoolean(m.hold()))
+                .decoder(b -> new CourtAct(b.readBoolean()))
+                .consumerMainThread((m, c) -> {
+                    ServerPlayer player = SimpleChannel.sender(c);
+                    if (player != null && m.hold()) {
+                        rafasconquest.peerage.Court.hold(player);
+                    } else if (player != null) {
+                        rafasconquest.peerage.Court.leaveView(player);
+                    }
+                })
+                .add();
         CHANNEL.messageBuilder(CitySpecial.class, 56, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> {
                     b.writeVarInt(m.province());
@@ -1089,6 +1106,25 @@ public final class ConquestNetwork {
 
     public static void courtFade(ServerPlayer player) {
         CHANNEL.send(player, new CourtFade());
+    }
+
+    /**
+     * Server → client: the player is in the hall, out of session: open the Court View; or ({@code back}) they have left it
+     * for the city manager again: open that.
+     */
+    public record CourtView(boolean back) {
+    }
+
+    public static void courtView(ServerPlayer player, boolean back) {
+        CHANNEL.send(player, new CourtView(back));
+    }
+
+    /** Client → server, from the Court View: Hold Court ({@code hold}), or leave back to the city manager. */
+    public record CourtAct(boolean hold) {
+    }
+
+    public static void courtAct(boolean hold) {
+        CHANNEL.sendToServer(new CourtAct(hold));
     }
 
     public static void closeCityView(ServerPlayer player) {

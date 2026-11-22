@@ -445,7 +445,7 @@ final class CityHud {
         medallion(215, b(1090), "pick", "Flatten ground", "Level 32-block plates round the city before building districts on them: "
                 + CityStock.FLATTEN_GOLD + " gold and " + CityStock.FLATTEN_WORKERS + " workers a plate", flatten);
         medallion(283, b(1090), "hub", "Special buildings", "Put down a monument of the city's style on flat ground touching the city, a road, a district or another building; free for now", specials);
-        ringButton(383, b(1080), 31, "spiral", "Court", "Call the court to session: you take the throne, the factions' envoys come before you", court);
+        ringButton(383, b(1080), 31, "spiral", "Court", "Go to the court hall, where the factions' envoys gather: open the Book of Decrees, or hold court", court);
         ringButton(1617, b(1080), 31, "tree", "Idea Tree (R)", "The ideas this city researches, each done one of two ways its factions argue over", ideas);
     }
 

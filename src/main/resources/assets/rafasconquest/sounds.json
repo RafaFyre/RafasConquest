@@ -55,6 +55,9 @@
   "ambient.city_market": {
     "sounds": [{"name": "rafasconquest:ambient/city_market", "stream": true}]
   },
+  "ambient.court": {
+    "sounds": [{"name": "rafasconquest:ambient/court", "stream": true}]
+  },
   "horn.kraven.moving": {
     "sounds": ["rafasconquest:horns/kraven/moving/1", "rafasconquest:horns/kraven/moving/2", "rafasconquest:horns/kraven/moving/3",
       "rafasconquest:horns/kraven/moving/4", "rafasconquest:horns/kraven/moving/5", "rafasconquest:horns/kraven/moving/6"]

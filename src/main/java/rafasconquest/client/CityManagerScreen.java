@@ -793,10 +793,12 @@ public class CityManagerScreen extends Screen {
     }
 
     /** Back to the fief menu: the server puts the player back and sends the menu, which replaces this screen. */
-    /** The Court button: calls the city's court into session; the server takes the player to the throne and shuts this. */
+    /** The Court button: the server takes the player into the city's court hall, to the Court View, and shuts this. */
     private void callCourt() {
         if (!left) {
             left = true;
+            CourtViewScreen.city = city; // for Esc in the Court View, back to here
+            CourtViewScreen.cityName = title.getString();
             ConquestNetwork.courtCall(city.province());
         }
     }

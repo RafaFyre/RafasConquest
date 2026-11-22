@@ -373,6 +373,30 @@ public final class CourtEnvoys {
         e.setFollowState(HOLD_POSITION);
     }
 
+    /**
+     * Out of session (the Court View): each envoy leaves the row for their own faction's huddle and mills about in it
+     * like their followers. Hold Court seats the hall again, row and all.
+     */
+    public static void loosen(ServerLevel level, BlockPos o, int size) {
+        AABB hall = new AABB(o.getX(), o.getY(), o.getZ(), o.getX() + size, o.getY() + 6, o.getZ() + size);
+        List<AbstractRecruitEntity> all = level.getEntitiesOfClass(AbstractRecruitEntity.class, hall, e -> e.getTags().contains(TAG));
+        for (AbstractRecruitEntity envoy : all) {
+            int slot = isEnvoy(envoy) ? factionOf(envoy) : -1;
+            AbstractRecruitEntity huddle = slot < 0 ? null : all.stream()
+                    .filter(e -> e.getTags().contains(FOLLOWER) && factionOf(e) == slot).findFirst().orElse(null);
+            if (huddle == null) {
+                continue;
+            }
+            for (String key : new String[]{"courtHuddleX", "courtHuddleZ", "courtHuddleR"}) {
+                envoy.getPersistentData().putDouble(key, huddle.getPersistentData().getDouble(key));
+            }
+            envoy.addTag(FOLLOWER);
+            envoy.setNoAi(false);
+            walking(envoy);
+            envoy.setHoldPos(huddle.position());
+        }
+    }
+
     /** The followers mingle: now and then some of them shuffle to another place in their own huddle, a step or two at most. */
     public static void mingle(ServerLevel level, BlockPos o, int size, int rugHalf, Random r) {
         AABB hall = new AABB(o.getX(), o.getY(), o.getZ(), o.getX() + size, o.getY() + 6, o.getZ() + size);

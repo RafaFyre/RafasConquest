@@ -85,6 +85,15 @@ public final class ClientScreens {
         }
     }
 
+    /** The server has the player in a court hall, out of session; or ({@code back}) over their city again. */
+    public static void openCourtView(boolean back) {
+        if (!back) {
+            Minecraft.getInstance().setScreen(new CourtViewScreen());
+        } else if (CourtViewScreen.city != null) {
+            Minecraft.getInstance().setScreen(new CityManagerScreen(CourtViewScreen.city, CourtViewScreen.cityName));
+        }
+    }
+
     public static void receiveFactionInfo(List<FactionInfo> factions) {
         if (Minecraft.getInstance().screen instanceof FactionInfoScreen screen) {
             screen.setFactions(factions);
