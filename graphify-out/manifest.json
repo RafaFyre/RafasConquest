@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientEvents.java": {
-    "mtime": 1795388588.3266058,
-    "seen": 1795388660.1968577,
-    "ast_hash": "c9c4d6d2bfd078bd697b4d3a82b4bedb",
+    "mtime": 1795457817.2380805,
+    "seen": 1795457857.4257395,
+    "ast_hash": "d96dbc3fd0f150371602ece931ef54e6",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientModEvents.java": {
@@ -2064,9 +2064,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/CityManagerScreen.java": {
-    "mtime": 1795393028.9592068,
-    "seen": 1795393120.4696207,
-    "ast_hash": "0a1b30f069140d384497231f4ce6df09",
+    "mtime": 1795394143.27904,
+    "seen": 1795457857.4257355,
+    "ast_hash": "33bd835e2c741fef1293d7365e52fa88",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/peerage/CityManager.java": {
@@ -3576,9 +3576,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/OarFigures.java": {
-    "mtime": 1795284998.640941,
-    "seen": 1795291683.6527512,
-    "ast_hash": "db1b26ecb1c2c2174c236940ce6729a3",
+    "mtime": 1795457822.6428344,
+    "seen": 1795457857.425803,
+    "ast_hash": "7e0b41077460541e7791a30ded1cb320",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/Sail.java": {
@@ -4977,6 +4977,12 @@
     "mtime": 1795392965.8454921,
     "seen": 1795393120.4699297,
     "ast_hash": "88a49eb0aa0b55b546bc82a8ca3bb13c",
+    "semantic_hash": ""
+  },
+  "character-creator-brief.md": {
+    "mtime": 1795394234.2055647,
+    "seen": 1795457857.4267023,
+    "ast_hash": "6810d4c3b2bd68f2f2422bb111c0c74c",
     "semantic_hash": ""
   }
 }
