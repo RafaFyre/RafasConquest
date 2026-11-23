@@ -99,6 +99,9 @@ final class CityHud {
     private Runnable ideas;
     private IntConsumer faction;
     private CityFactions.Lineup lineup;
+    /** The server's word on the player's own city, or null (another's city: demo values). */
+    @Nullable
+    private rafasconquest.net.ConquestNetwork.CityState st;
 
     private CityHud(Graphics2D g, Graphics2D sharp, float refH) {
         this.g = g;
@@ -152,7 +155,7 @@ final class CityHud {
 
     /** The whole HUD on a window-sized image; returns its hover spots in reference units. */
     static List<Spot> paint(BufferedImage img, String name, String date, long day, Runnable back, @Nullable int[] res, int capacity, int busy, Runnable flatten, Runnable districts, Runnable roads,
-                            Runnable specials, Runnable map, Runnable court, Runnable ideas, CityFactions.Lineup lineup, IntConsumer faction) {
+                            Runnable specials, Runnable map, Runnable court, Runnable ideas, CityFactions.Lineup lineup, IntConsumer faction, @Nullable rafasconquest.net.ConquestNetwork.CityState st) {
         float s = img.getWidth() / REF_W;
         float refH = img.getHeight() / s;
         // Shapes on a coarse layer, unsmoothed, so they show pixelated; text (and the buttons, each its own 32×32) sharp over them.
@@ -176,6 +179,7 @@ final class CityHud {
         hud.ideas = ideas;
         hud.faction = faction;
         hud.lineup = lineup;
+        hud.st = st;
         hud.draw(name, date, day, back);
         g.dispose();
         sharp.dispose();
@@ -308,12 +312,17 @@ final class CityHud {
 
     // --- The council along the bottom ---
 
+    /** A group's fervour, 0 to 3: the server's, else the demo value. */
+    private int fervour(int slot) {
+        return st == null ? lineup.group(slot).fervour() : st.fervour()[lineup.groups()[slot]];
+    }
+
     private void council() {
         float rail = b(RAIL);
         int n = lineup.size();
         g.setStroke(new BasicStroke(1));
         for (int i = 0; i < n; i++) {
-            if (lineup.group(i).fervour() > 0) {
+            if (fervour(i) > 0) {
                 g.setColor(new Color(210, 218, 224, 45));
                 g.draw(circle(slotX(n, i), rail, 72));
             }
@@ -339,7 +348,7 @@ final class CityHud {
         for (int i = 0; i < n; i++) {
             float cx = slotX(n, i);
             int f = i;
-            int fervour = lineup.group(i).fervour();
+            int fervour = fervour(i);
             if (fervour > 0) {
                 for (int d = 0; d < 3; d++) {
                     float dx = cx - 32 + d * 32;
@@ -353,8 +362,9 @@ final class CityHud {
                 }
             }
             spots.add(new Spot(cx - 40, b(985), 80, 120, List.of(Component.literal(lineup.names()[i]),
-                    mutedLine(lineup.group(i).about()), mutedLine("Relations: " + lineup.group(i).relation()),
-                    mutedLine("Fervour: " + fervour + " of 3 diamonds; radicals protest, then riot"), mutedLine(SAMPLE),
+                    mutedLine(lineup.group(i).about()), mutedLine("Relations: " + (st == null ? lineup.group(i).relation() : rafasconquest.peerage.CityApproval.relation(st.approval()[lineup.groups()[i]])
+                            + " (approval " + st.approval()[lineup.groups()[i]] + " of 100)")),
+                    mutedLine("Fervour: " + fervour + " of 3 diamonds; far from content either way, they grow fervent"), mutedLine(st == null ? SAMPLE : lineup.shares()[i] + "% of the city"),
                     Component.literal("Click: their faction's poster").withColor(0xE0B040)), () -> faction.accept(f)));
         }
 
@@ -370,25 +380,32 @@ final class CityHud {
         g.fill(glass);
         Shape clip = g.getClip();
         g.clip(glass);
-        float level = 0.35F;
+        float level = st == null ? 0.35F : st.tension() / 100F;
         g.setColor(new Color(10, 12, 14, 225));
         g.fill(new Rectangle2D.Float(1000 - r, cy + r - 2 * r * level, 2 * r, 2 * r * level));
         g.setClip(clip);
         g.setColor(new Color(255, 255, 255, 110));
         g.fill(new Ellipse2D.Float(972, cy - 30, 26, 11));
         spots.add(new Spot(1000 - r, cy - r, 2 * r, 2 * r, List.of(Component.literal("Tension"),
-                mutedLine("How angry the city is: problems, unpopular laws and fervour fill it."),
-                mutedLine("Full: an ultimatum, calm the city in time or be overthrown."), mutedLine(SAMPLE)), null));
+                mutedLine("How angry the city is: low trust and the fervour of displeased groups fill it."),
+                mutedLine(st == null ? SAMPLE : st.tension() + "% full")), null));
 
         // Trust: a long thin bar along the bottom.
         float ty = b(1110);
         g.setColor(TRACK);
         g.fill(new Rectangle2D.Float(650, ty, 700, 3));
         g.setColor(GOLD);
-        g.fill(new Rectangle2D.Float(972, ty, 58, 3));
-        spots.add(new Spot(650, ty - 5, 700, 13, List.of(Component.literal("Trust: Accepted"),
+        int trust = st == null ? 50 : st.trust();
+        g.fill(new Rectangle2D.Float(650 + 7 * trust - 29, ty, 58, 3));
+        String ultimatum = st == null ? "" : st.riots() ? "The city riots: no ideas, no building, until it Accepts you again."
+                : st.ultimatum() >= 0 ? "Ultimatum: " + (st.ultimatum() + 1199) / 1200 + " min to win back trust, or it riots." : "";
+        if (!ultimatum.isEmpty()) {
+            sharp.setFont(font(15, true));
+            text(ultimatum, 1000 - width(ultimatum) / 2, ty - 8, 15, true, RED);
+        }
+        spots.add(new Spot(650, ty - 5, 700, 13, List.of(Component.literal("Trust: " + rafasconquest.peerage.CityApproval.trustWord(trust) + (st == null ? "" : " (" + trust + ")")),
                 mutedLine("Your people's faith in you: each group's approval, weighted by its size."),
-                mutedLine("Revered, Respected, Accepted, Tolerated; at nothing, you are overthrown.")), null));
+                mutedLine("Revered, Respected, Accepted, Tolerated; at nothing, an ultimatum, then riots.")), null));
     }
 
     // --- The frame along the bottom: a frosted strip on the edge, rising into a bracket round each corner's buttons ---

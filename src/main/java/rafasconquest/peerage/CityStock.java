@@ -158,6 +158,25 @@ public final class CityStock extends SavedData {
         /** Workers staffing each built district plate and special building (by index). */
         final Map<Long, Integer> staff = new HashMap<>();
         final Map<Integer, Integer> specialStaff = new HashMap<>();
+        /** {@link CityIdeas}: ideas developed (ids), ways researched and decreed (keys), and the idea or way in hand, if any. */
+        final Set<String> developed = new LinkedHashSet<>();
+        final Set<String> researched = new LinkedHashSet<>();
+        final Set<String> decreed = new LinkedHashSet<>();
+        @Nullable
+        String task;
+        int taskLeft;
+        int taskTotal;
+        /** {@link CityApproval}: each group's approval and fervour (by {@link rafasconquest.people.CityFactions#ALL} index), the ultimatum's ticks left (-1: none), riots. */
+        final int[] approval = filled(CityApproval.START);
+        final int[] fervour = filled(0);
+        int ultimatum = -1;
+        boolean riots;
+
+        private static int[] filled(int v) {
+            int[] a = new int[rafasconquest.people.CityFactions.ALL.size()];
+            java.util.Arrays.fill(a, v);
+            return a;
+        }
 
         /** Workers taken: levelling plates, builders, and those staffing districts and buildings. */
         int busyWorkers() {
@@ -186,7 +205,7 @@ public final class CityStock extends SavedData {
         return rafasconquest.people.RealmPlanner.population(c) / 2;
     }
 
-    private final Map<Integer, Stock> cities = new HashMap<>();
+    final Map<Integer, Stock> cities = new HashMap<>();
     private static final Map<Integer, CityPlates> PLATES = new HashMap<>();
     /** The ground the terrain plan laid over each map city's box, by world (x, z); a founded city's is its plate. */
     private static final Map<Integer, CityTerrain.Heights> GROUND = new HashMap<>();
@@ -195,7 +214,7 @@ public final class CityStock extends SavedData {
         return SaveGuard.get(server, NAME, CityStock::new, CityStock::load);
     }
 
-    private Stock stock(int province) {
+    Stock stock(int province) {
         return cities.computeIfAbsent(province, p -> {
             setDirty();
             return new Stock();
@@ -446,6 +465,45 @@ public final class CityStock extends SavedData {
     public static final int BASE_STORE = 500;
     public static final int STORE_HOUSE_HOLDS = 1000;
 
+    /**
+     * Special buildings every city may put down, built in code as halls like the Store House (without its chests), by
+     * side in blocks. shortcut: one plain hall each until they have their own looks or style files.
+     */
+    public static final Map<String, Integer> HALLS = new java.util.LinkedHashMap<>();
+
+    static {
+        HALLS.put("Schoolhouse", 21);
+        HALLS.put("Library", 25);
+        HALLS.put("Grand Library", 33);
+        HALLS.put("University", 41);
+        HALLS.put("College of Engineering", 33);
+        HALLS.put("College of Navigation", 33);
+        HALLS.put("College of Masonry", 33);
+        HALLS.put("College of Blackpowder", 33);
+        HALLS.put("College of Steam", 33);
+        HALLS.put("Research Institute", 25);
+        HALLS.put("Chariot Colosseum", 49);
+        HALLS.put("Barracks", 33);
+        HALLS.put("District Mayor Office", 21);
+    }
+
+    /** A building built in code (the Store House, a hall, or a decreed idea's building): its side, else 0 for a style file. */
+    static int codedSize(String file) {
+        if (file.equals(STORE_HOUSE)) {
+            return STORE_HOUSE_SIZE;
+        }
+        Integer hall = HALLS.get(file);
+        if (hall != null) {
+            return hall;
+        }
+        for (rafasconquest.tech.IdeaTree.Idea i : rafasconquest.tech.IdeaTree.all()) {
+            if (i.builds() && i.ways().contains(file)) {
+                return i.size();
+            }
+        }
+        return 0;
+    }
+
     /** How much of each stored resource ({@link Resource#stored}) the city can hold. */
     static int capacity(Stock s) {
         int built = 0;
@@ -461,8 +519,8 @@ public final class CityStock extends SavedData {
     private static void raise(ServerLevel level, CityPlates p, Stock s, Special sp) {
         int[] box = sp.box();
         int y = s.heightAt(p, (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0);
-        if (sp.file().equals(STORE_HOUSE)) {
-            storeHouse(level, box, y, sp.turns());
+        if (codedSize(sp.file()) > 0) {
+            storeHouse(level, box, y, sp.turns(), sp.file().equals(STORE_HOUSE));
         } else {
             put(level, sp.file(), box[0], y, box[1], sp.turns());
         }
@@ -505,16 +563,25 @@ public final class CityStock extends SavedData {
         send(player, province);
     }
 
-    private static List<CityStyles.Building> specialKinds(CityLayout.Site site) {
+    /** What the city may put down: the Store House, the halls, the buildings of its decreed ideas, then its style's monuments. */
+    private static List<CityStyles.Building> specialKinds(SeatCities.City c, Stock s) {
         List<CityStyles.Building> kinds = new ArrayList<>();
         kinds.add(new CityStyles.Building(STORE_HOUSE, STORE_HOUSE_SIZE, 6, STORE_HOUSE_SIZE));
-        kinds.addAll(CityStyles.buildings(site, SPECIALS));
+        HALLS.forEach((name, size) -> kinds.add(new CityStyles.Building(name, size, 6, size)));
+        for (String way : s.decreed) {
+            rafasconquest.tech.IdeaTree.Idea i = rafasconquest.tech.IdeaTree.ofWay(way);
+            if (i != null && i.builds()) {
+                kinds.add(new CityStyles.Building(rafasconquest.tech.IdeaTree.wayName(way), i.size(), 6, i.size()));
+            }
+        }
+        kinds.addAll(CityStyles.buildings(site(c), SPECIALS));
         return kinds;
     }
 
     /**
      * A player puts down special buildings round the city seating {@code province}, each centred on its spot and
-     * checked beside those before it. Free for now, but for the Store House.
+     * checked beside those before it. Those built in code cost {@link #STORE_HOUSE_GOLD} gold and
+     * {@link #STORE_HOUSE_RAW} raw materials; style files are free for now.
      */
     public static void placeSpecials(ServerPlayer player, int province, List<ConquestNetwork.SpecialOrder> wanted) {
         SeatCities.City c = city(province);
@@ -525,15 +592,15 @@ public final class CityStock extends SavedData {
         Stock s = data.stock(province);
         ServerLevel level = player.server.overworld();
         CityPlates p = plates(level, c);
-        List<CityStyles.Building> kinds = specialKinds(site(c));
+        List<CityStyles.Building> kinds = specialKinds(c, s);
         for (ConquestNetwork.SpecialOrder o : wanted) {
             CityStyles.Building b = kinds.stream().filter(k -> k.file().equals(o.file())).findFirst().orElse(null);
             int turns = Math.floorMod(o.turns(), 4);
             int[] box = b == null ? null : CityPlates.footprint(o.x(), o.z(), b.x(), b.z(), turns);
             String problem = box == null ? "That building is not in this city's style" : p.specialProblem(box, s.flat, s.districts.keySet(), s.roads, s.boxes());
-            boolean store = b != null && b.file().equals(STORE_HOUSE);
+            boolean store = b != null && codedSize(b.file()) > 0;
             if (problem == null && store && (s.res[Resource.GOLD.ordinal()] < STORE_HOUSE_GOLD || s.res[Resource.RAW.ordinal()] < STORE_HOUSE_RAW)) {
-                problem = "A Store House needs " + STORE_HOUSE_GOLD + " gold and " + STORE_HOUSE_RAW + " raw materials";
+                problem = "A " + b.file() + " needs " + STORE_HOUSE_GOLD + " gold and " + STORE_HOUSE_RAW + " raw materials";
             }
             if (problem == null && s.freeWorkers(c) < BUILD_WORKERS) {
                 problem = "Building it needs " + BUILD_WORKERS + " free workers";
@@ -557,7 +624,7 @@ public final class CityStock extends SavedData {
      * Builds a Store House on {@code box}: an oak-framed spruce shed, 4 high under a slab roof, its door (3 wide) in the
      * wall it is turned to (0 north, 1 east, 2 south, 3 west), filled with rows of chests about a cross of aisles.
      */
-    private static void storeHouse(ServerLevel level, int[] box, int y, int turns) {
+    private static void storeHouse(ServerLevel level, int[] box, int y, int turns, boolean chests) {
         int midX = (box[0] + box[2]) / 2;
         int midZ = (box[1] + box[3]) / 2;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -585,7 +652,7 @@ public final class CityStock extends SavedData {
                 // Chest rows along x, one row in three left as an aisle, with aisles across the middle both ways.
                 boolean inside = !edgeX && !edgeZ && x > box[0] + 1 && x < box[2] - 1 && z > box[1] + 1 && z < box[3] - 1;
                 boolean aisle = Math.abs(x - midX) <= 1 || Math.abs(z - midZ) <= 1 || (z - box[1]) % 3 == 0;
-                if (inside && !aisle) {
+                if (chests && inside && !aisle) {
                     Direction face = (z - box[1]) % 3 == 1 ? Direction.NORTH : Direction.SOUTH;
                     level.setBlock(pos.setY(y + 1), Blocks.CHEST.defaultBlockState().setValue(net.minecraft.world.level.block.ChestBlock.FACING, face), 2);
                 }
@@ -682,6 +749,8 @@ public final class CityStock extends SavedData {
     public static void tick(MinecraftServer server) {
         CityStock data = get(server);
         buildTick(server, data);
+        CityIdeas.tick(server, data);
+        CityApproval.tick(server, data);
         if (data.cities.values().stream().allMatch(s -> s.pending.isEmpty())) {
             return;
         }
@@ -689,7 +758,7 @@ public final class CityStock extends SavedData {
         int budget = COLUMNS_PER_TICK;
         for (Map.Entry<Integer, Stock> e : data.cities.entrySet()) {
             Stock s = e.getValue();
-            SeatCities.City c = s.pending.isEmpty() ? null : city(e.getKey());
+            SeatCities.City c = s.pending.isEmpty() || s.riots ? null : city(e.getKey()); // rioters level nothing either
             if (c == null) {
                 continue;
             }
@@ -723,7 +792,7 @@ public final class CityStock extends SavedData {
     private static void buildTick(MinecraftServer server, CityStock data) {
         for (Map.Entry<Integer, Stock> e : data.cities.entrySet()) {
             Stock s = e.getValue();
-            if (s.building.isEmpty() && s.specialBuilding.isEmpty()) {
+            if (s.building.isEmpty() && s.specialBuilding.isEmpty() || s.riots) { // rioters build nothing
                 continue;
             }
             s.building.replaceAll((k, t) -> t - 1);
@@ -790,9 +859,12 @@ public final class CityStock extends SavedData {
         }
         ConquestNetwork.cityState(player, new ConquestNetwork.CityState(province, res, capacity(s), s.busyWorkers(),
                 plates(player.server.overworld(), c), new ArrayList<>(s.flat), new ArrayList<>(s.pending), new HashMap<>(s.districts), new HashMap<>(s.heights), new ArrayList<>(s.roads),
-                specialKinds(site(c)).stream().map(CityStyles.Building::file).toList(),
-                specialKinds(site(c)).stream().map(b -> new int[]{b.x(), b.z()}).toList(), new ArrayList<>(s.boxes()),
-                s.specials.stream().map(Special::file).toList(), new HashMap<>(s.building), new HashMap<>(s.staff), specialBuilding, specialStaff));
+                specialKinds(c, s).stream().map(CityStyles.Building::file).toList(),
+                specialKinds(c, s).stream().map(b -> new int[]{b.x(), b.z()}).toList(), new ArrayList<>(s.boxes()),
+                s.specials.stream().map(Special::file).toList(), new HashMap<>(s.building), new HashMap<>(s.staff), specialBuilding, specialStaff,
+                new ArrayList<>(s.developed), new ArrayList<>(s.researched), new ArrayList<>(s.decreed),
+                s.task == null ? "" : s.task, s.taskLeft, s.taskTotal, CityIdeas.speed(s),
+                s.approval.clone(), s.fervour.clone(), CityApproval.trust(c, s), CityApproval.tension(c, s), s.ultimatum, s.riots));
     }
 
     private static void putLongMap(CompoundTag tag, String name, Map<Long, Integer> map) {
@@ -839,6 +911,17 @@ public final class CityStock extends SavedData {
                 specials.add(t);
             }
             one.put("specials", specials);
+            one.putString("developed", String.join("\n", s.developed));
+            one.putString("researched", String.join("\n", s.researched));
+            one.putString("decreed", String.join("\n", s.decreed));
+            one.putIntArray("approval", s.approval);
+            one.putIntArray("fervour", s.fervour);
+            one.putInt("ultimatum", s.ultimatum);
+            one.putBoolean("riots", s.riots);
+            if (s.task != null) {
+                one.putString("task", s.task);
+                one.putIntArray("taskTicks", new int[]{s.taskLeft, s.taskTotal});
+            }
             all.put(Integer.toString(province), one);
         });
         tag.put("cities", all);
@@ -898,9 +981,34 @@ public final class CityStock extends SavedData {
                     s.specials.add(new Special(sp.getString("file"), box, sp.getInt("turns")));
                 }
             }
+            lines(one.getString("developed"), s.developed);
+            lines(one.getString("researched"), s.researched);
+            lines(one.getString("decreed"), s.decreed);
+            if (one.contains("approval")) {
+                int[] ap = one.getIntArray("approval");
+                int[] fe = one.getIntArray("fervour");
+                System.arraycopy(ap, 0, s.approval, 0, Math.min(ap.length, s.approval.length));
+                System.arraycopy(fe, 0, s.fervour, 0, Math.min(fe.length, s.fervour.length));
+                s.ultimatum = one.getInt("ultimatum");
+                s.riots = one.getBoolean("riots");
+            }
+            int[] tt = one.getIntArray("taskTicks");
+            if (one.contains("task") && tt.length == 2) {
+                s.task = one.getString("task");
+                s.taskLeft = tt[0];
+                s.taskTotal = tt[1];
+            }
             data.cities.put(Integer.parseInt(key), s);
         }
         return data;
+    }
+
+    private static void lines(String saved, Set<String> into) {
+        for (String line : saved.split("\n")) {
+            if (!line.isEmpty()) {
+                into.add(line);
+            }
+        }
     }
 
     /** Cached grids are for this world only. */

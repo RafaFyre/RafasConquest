@@ -1,0 +1,11 @@
+# The Idea Tree's Hubs tab, after Frostpunk 2's. Fields as in heating.toml.
+idea = [
+  { id = "heating_hub", name = "Heating Hub", builds = true, ways = ["Heating Hub"] },
+  { id = "maintenance_hub", name = "Maintenance Hub", builds = true, ways = ["Maintenance Hub"] },
+  { id = "rail_hub", name = "Rail Hub", builds = true, needs = ["maintenance_hub"], ways = ["Rail Hub"] },
+  { id = "air_hub", name = "Air Transport Hub", builds = true, needs = ["rail_hub"], ways = ["Air Transport Hub"] },
+  { id = "medical_hub", name = "Emergency Medical Hub", builds = true, ways = ["Emergency Medical Hub"] },
+  { id = "surveillance_hub", name = "Surveillance Hub", builds = true, ways = ["Surveillance Hub"], lean = ["+reason -custom"] },
+  { id = "communication_hub", name = "Communication Hub", builds = true, needs = ["surveillance_hub"], ways = ["Communication Hub"] },
+  { id = "fighting_hub", name = "Fighting Hub", builds = true, ways = ["Fighting Hub"], lean = ["+custom"] },
+]

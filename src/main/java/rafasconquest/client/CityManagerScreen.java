@@ -240,6 +240,18 @@ public class CityManagerScreen extends Screen {
         return state != null && state.province() == city.province();
     }
 
+    /** The server's last word on the player's own city (also read from the court's Book of Decrees), or null. */
+    @Nullable
+    public static ConquestNetwork.CityState ownState() {
+        return state;
+    }
+
+    /** This view's city's state, if it is the player's own, else null. */
+    @Nullable
+    public ConquestNetwork.CityState own() {
+        return mine() ? state : null;
+    }
+
     /** The server's word on a city: its stockpile and plates. */
     public static void state(ConquestNetwork.CityState s) {
         state = s;
@@ -794,8 +806,8 @@ public class CityManagerScreen extends Screen {
             String problem = mode == ROAD && drag != null ? dragProblem() : mode == SPECIAL ? hoverProblem() : null;
             String line = mode == SPECIAL
                     ? problem != null ? problem
-                    : n > 0 ? "Put down " + n + " building" + (n == 1 ? "" : "s") + " (Store House: " + CityStock.STORE_HOUSE_GOLD + " gold, "
-                            + CityStock.STORE_HOUSE_RAW + " raw materials; the rest free for now)"
+                    : n > 0 ? "Put down " + n + " building" + (n == 1 ? "" : "s") + " (" + CityStock.STORE_HOUSE_GOLD + " gold, "
+                            + CityStock.STORE_HOUSE_RAW + " raw materials each; style monuments free for now)"
                     : specialFiles().size() > 0 && specialFiles().get(Math.floorMod(special, specialFiles().size())).equals(CityStock.STORE_HOUSE)
                     ? "Store House: holds " + CityStock.STORE_HOUSE_HOLDS + " more of each good. R turns it"
                     : "Click to put it down: R turns it, right-drag turns the view"
@@ -858,7 +870,7 @@ public class CityManagerScreen extends Screen {
     /** Paints the HUD texture again if the window or the day has changed. */
     private void repaint(int w, int h) {
         long day = day();
-        String key = w + "x" + h + ":" + day + ":" + rafasconquest.client.map.GrandStrategyScreen.speed() + ":" + (mine() ? java.util.Arrays.toString(state.res()) + state.busy() + "/" + state.capacity() : "");
+        String key = w + "x" + h + ":" + day + ":" + rafasconquest.client.map.GrandStrategyScreen.speed() + ":" + (mine() ? java.util.Arrays.toString(state.res()) + state.busy() + "/" + state.capacity() + java.util.Arrays.toString(state.approval()) + java.util.Arrays.toString(state.fervour()) + state.tension() + "/" + state.ultimatum() / 1200 + state.riots() : "");
         if (key.equals(hudKey) || w <= 0 || h <= 0) {
             return;
         }
@@ -870,7 +882,7 @@ public class CityManagerScreen extends Screen {
         }
         spots = CityHud.paint(img, title.getString(), date(), day, this::back, res, mine() ? state.capacity() : 0, mine() ? state.busy() : 0,() -> toggle(FLATTEN), () -> toggle(DISTRICT), () -> toggle(ROAD),
                 () -> toggle(SPECIAL), this::back, this::callCourt, () -> over(new IdeaTreeScreen(this)),
-                lineup, f -> poster.show(f, false));
+                lineup, f -> poster.show(f, false), mine() ? state : null);
         minecraft.getTextureManager().register(HUD, upload(img));
     }
 
@@ -1028,7 +1040,7 @@ public class CityManagerScreen extends Screen {
             return true;
         }
         // Out to a city and a half across, so the start (0.9 of its width) is never past the limit.
-        radius = Mth.clamp(radius * Math.pow(0.85, delta), 15, Math.max(250, city.size() * 1.5));
+        radius = Mth.clamp(radius * Math.pow(0.85, delta), 15, Math.max(500, city.size() * 3.0));
         return true;
     }
 

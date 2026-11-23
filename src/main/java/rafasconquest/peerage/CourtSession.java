@@ -391,6 +391,7 @@ final class CourtSession {
             s.say(player, court, List.of(s.herald(court, Dialogue.say("court.poor")), s.judge(court, player)));
             return;
         }
+        CityApproval.judged(player.server, s.province, j);
         boolean first = s.random.nextDouble() < j.chance();
         String result = s.fill(first || j.otherwise().isEmpty() ? j.result() : j.otherwise());
         s.glad = new HashSet<>(first || j.otherwise().isEmpty() ? j.glad() : j.otherwiseGlad());

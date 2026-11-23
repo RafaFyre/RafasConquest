@@ -48,6 +48,7 @@ public final class DataFiles {
         int lines = Dialogue.load();
         int quests = Quests.load();
         int issues = rafasconquest.peerage.CourtIssues.load();
+        rafasconquest.tech.IdeaTree.reset();
         return lines + " dialogue line(s), " + quests + " kind(s) of quest and " + issues + " court issue(s) read from " + root();
     }
 

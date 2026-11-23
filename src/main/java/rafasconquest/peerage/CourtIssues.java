@@ -34,13 +34,19 @@ public final class CourtIssues {
                             List<Integer> otherwiseGlad, List<String> pleases, List<String> angers, List<String> favours, List<String> slights) {
         /** How group {@code group} (an index into {@link #KEYS}) feels about it: above 0 pleased, below angered. */
         public int feeling(int group) {
-            int f = 0;
-            for (String z : ZEITGEISTS.get(group)) {
-                f += (pleases.contains(z) ? 1 : 0) - (angers.contains(z) ? 1 : 0);
-            }
+            int f = leaning(group, pleases, angers);
             String key = KEYS.get(group);
             return f + (favours.contains(key) ? 2 : 0) - (slights.contains(key) ? 2 : 0);
         }
+    }
+
+    /** How group {@code group} leans to something that pleases and angers these zeitgeists: one a zeitgeist it holds. */
+    public static int leaning(int group, java.util.Collection<String> pleases, java.util.Collection<String> angers) {
+        int f = 0;
+        for (String z : ZEITGEISTS.get(group)) {
+            f += (pleases.contains(z) ? 1 : 0) - (angers.contains(z) ? 1 : 0);
+        }
+        return f;
     }
 
     public record Issue(String id, String title, int weight, List<String> needs, List<Petitioner> petitioners, List<Judgement> judgements) {

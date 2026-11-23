@@ -584,6 +584,20 @@ public final class ConquestNetwork {
                 .decoder(b -> new CityOpen(b.readInt(), b.readInt(), b.readVarInt(), b.readUtf()))
                 .consumerMainThread((m, c) -> rafasconquest.client.ClientScreens.openFoundedCity(m))
                 .add();
+        CHANNEL.messageBuilder(CityIdea.class, 67, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> {
+                    b.writeVarInt(m.province());
+                    b.writeChar(m.action());
+                    b.writeUtf(m.key());
+                })
+                .decoder(b -> new CityIdea(b.readVarInt(), b.readChar(), b.readUtf(256)))
+                .consumerMainThread((m, c) -> {
+                    ServerPlayer player = SimpleChannel.sender(c);
+                    if (player != null) {
+                        rafasconquest.peerage.CityIdeas.act(player, m.province(), m.action(), m.key());
+                    }
+                })
+                .add();
         CHANNEL.messageBuilder(CityStaff.class, 64, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> {
                     b.writeVarInt(m.province());
@@ -641,7 +655,9 @@ public final class ConquestNetwork {
                             Map<Long, Integer> districts, Map<Long, Integer> heights, List<int[]> roads,
                             List<String> specialFiles, List<int[]> specialSizes, List<int[]> specials,
                             List<String> specialNames, Map<Long, Integer> building, Map<Long, Integer> staff,
-                            List<Integer> specialBuilding, List<Integer> specialStaff) {
+                            List<Integer> specialBuilding, List<Integer> specialStaff,
+                            List<String> developed, List<String> researched, List<String> decreed, String task, int taskLeft, int taskTotal, int ideaSpeed,
+                            int[] approval, int[] fervour, int trust, int tension, int ultimatum, boolean riots) {
         void write(FriendlyByteBuf b) {
             b.writeVarInt(province);
             b.writeVarIntArray(res);
@@ -667,6 +683,14 @@ public final class ConquestNetwork {
             b.writeMap(staff, FriendlyByteBuf::writeLong, FriendlyByteBuf::writeVarInt);
             b.writeCollection(specialBuilding, FriendlyByteBuf::writeVarInt);
             b.writeCollection(specialStaff, FriendlyByteBuf::writeVarInt);
+            b.writeCollection(developed, FriendlyByteBuf::writeUtf);
+            b.writeCollection(researched, FriendlyByteBuf::writeUtf);
+            b.writeCollection(decreed, FriendlyByteBuf::writeUtf);
+            b.writeUtf(task);
+            b.writeVarInt(taskLeft).writeVarInt(taskTotal).writeVarInt(ideaSpeed);
+            b.writeVarIntArray(approval);
+            b.writeVarIntArray(fervour);
+            b.writeVarInt(trust).writeVarInt(tension).writeInt(ultimatum).writeBoolean(riots);
         }
 
         static CityState read(FriendlyByteBuf b) {
@@ -687,7 +711,10 @@ public final class ConquestNetwork {
                     b.readList(FriendlyByteBuf::readVarIntArray), b.readList(FriendlyByteBuf::readUtf), b.readList(FriendlyByteBuf::readVarIntArray),
                     b.readList(FriendlyByteBuf::readVarIntArray), b.readList(FriendlyByteBuf::readUtf),
                     b.readMap(FriendlyByteBuf::readLong, FriendlyByteBuf::readVarInt), b.readMap(FriendlyByteBuf::readLong, FriendlyByteBuf::readVarInt),
-                    b.readList(FriendlyByteBuf::readVarInt), b.readList(FriendlyByteBuf::readVarInt));
+                    b.readList(FriendlyByteBuf::readVarInt), b.readList(FriendlyByteBuf::readVarInt),
+                    b.readList(FriendlyByteBuf::readUtf), b.readList(FriendlyByteBuf::readUtf), b.readList(FriendlyByteBuf::readUtf),
+                    b.readUtf(), b.readVarInt(), b.readVarInt(), b.readVarInt(),
+                    b.readVarIntArray(), b.readVarIntArray(), b.readVarInt(), b.readVarInt(), b.readInt(), b.readBoolean());
         }
     }
 
@@ -1171,13 +1198,16 @@ public final class ConquestNetwork {
                 b.writeLong(a.start());
                 b.writeInt(a.target());
                 b.writeBoolean(a.fleet());
+                b.writeVarIntArray(a.locked());
+                b.writeInt(a.gold());
             });
         }
 
         static GrandStrategyView read(FriendlyByteBuf buf) {
             return new GrandStrategyView(new rafasconquest.peerage.GrandStrategy.View(buf.readInt(), buf.readInt(), buf.readLong(),
                     buf.readList(b -> new rafasconquest.peerage.GrandStrategy.Army(b.readInt(), b.readInt(), b.readUtf(), b.readVarInt(),
-                            b.readVarIntArray(), b.readVarIntArray(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readLong(), b.readInt(), b.readBoolean()))));
+                            b.readVarIntArray(), b.readVarIntArray(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readLong(), b.readInt(), b.readBoolean(),
+                            b.readVarIntArray(), b.readInt()))));
         }
     }
 
@@ -1258,6 +1288,14 @@ public final class ConquestNetwork {
      * Client → server: staff the district joined to {@code plate} (when {@code special} is -1) or the special building
      * {@code special} with {@code delta} more workers ({@link Integer#MAX_VALUE}: fill, {@link Integer#MIN_VALUE}: empty).
      */
+    /** Client → server: develop an idea, or research or decree a way ({@link rafasconquest.peerage.CityIdeas}), in the city seating {@code province}. */
+    public record CityIdea(int province, char action, String key) {
+    }
+
+    public static void cityIdea(int province, char action, String key) {
+        CHANNEL.sendToServer(new CityIdea(province, action, key));
+    }
+
     public record CityStaff(int province, long plate, int special, int delta) {
     }
 

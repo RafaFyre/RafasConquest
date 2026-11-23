@@ -1,0 +1,20 @@
+# The Idea Tree's Resources tab, after Frostpunk 2's. Fields as in heating.toml.
+idea = [
+  { id = "shifts", name = "Worker Shifts", law = true, ways = ["Weather-Adjusted Shifts", "Machine-Centric Shifts"], lean = ["+land -invention", "+invention -land"] },
+  { id = "food_additives", name = "Food Additives", law = true, ways = ["Chemical Food Additives", "Foraged Food Additives"], lean = ["+invention -land", "+land -invention"] },
+  { id = "hothouse", name = "Hothouse", builds = true, ways = ["Drum Hothouse", "Biowaste Hothouse", "Chemical Hothouse"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "hothouse_2", name = "Advanced Hothouse", builds = true, needs = ["hothouse"], ways = ["Advanced Drum Hothouse", "Advanced Biowaste Hothouse", "Advanced Chemical Hothouse"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "filtration", name = "Filtration Tower", builds = true, needs = ["hothouse"], ways = ["Filtration Tower", "Moss-Filtration Tower", "Ventilation Tower"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "sawmill", name = "Sawmill", builds = true, ways = ["Sawmill", "Untreated Sawmill", "Mechanised Sawmill"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "sawmill_2", name = "Advanced Sawmill", builds = true, needs = ["sawmill"], ways = ["Advanced Sawmill", "Advanced Untreated Sawmill", "Advanced Mechanised Sawmill"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "charcoal", name = "Charcoal Plant", builds = true, needs = ["sawmill"], ways = ["Charcoal Plant", "Charcoal Regeneration Plant", "Pyrolytic Charcoal Plant"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "factory", name = "Factory", builds = true, ways = ["Line Factory", "Salvaging Factory", "Mechanical Factory"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "goods_factory", name = "Goods Factory", builds = true, needs = ["factory"], ways = ["Goods Factory", "Refurbishing Goods Factory", "Calibrated Goods Factory"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "prefabs", name = "Prefabs Factory", builds = true, needs = ["factory"], ways = ["Prefabs Factory", "Remoulded Prefabs Factory", "Standardised Prefabs Factory"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "foundry", name = "Foundry", builds = true, needs = ["factory"], ways = ["Foundry", "Silica Foundry", "Blast Foundry"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "foundry_2", name = "Advanced Foundry", builds = true, needs = ["foundry"], ways = ["Advanced Foundry", "Advanced Blast Foundry"], lean = ["", "+invention -land"] },
+  { id = "composites", name = "Composites Factory", builds = true, needs = ["foundry"], ways = ["Composites Factory", "Recast Composites Factory", "Synthetic Composites Factory"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "waste", name = "Waste Facility", builds = true, needs = ["factory"], ways = ["Waste Collection Facility", "Waste Repurposing Facility", "Waste Incineration Facility"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "heat_use", name = "Industrial Heat", law = true, needs = ["factory"], ways = ["Heat Recycling", "Heat Overclocking"], lean = ["+land -invention", "+invention -land"] },
+  { id = "automatons", name = "Automated Workforce", builds = true, size = 33, needs = ["goods_factory", "prefabs"], ways = ["Automated Workforce Factory", "Machine Attendants", "Apex Workers"], lean = ["+invention -land", "+invention +commonweal", "+invention +fortune -commonweal"] },
+]

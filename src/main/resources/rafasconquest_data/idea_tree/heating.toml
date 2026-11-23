@@ -1,0 +1,34 @@
+# The Idea Tree's Heating tab, after Frostpunk 2's: coal, steam and the Generator.
+# One idea per line. An idea is first developed; a technology (law = false) is then researched one way at a time, and a
+# researched way is put in force by decree in the Book of Decrees. A law (law = true) skips research: its ways are decreed
+# straight away, and only one way of a law is in force at once.
+#   id      unique across every tab
+#   name    shown on the box
+#   law     true: a law, nothing to research
+#   builds  true: each decreed way is a special building the city may put down
+#   size    those buildings' side in blocks (25 if left out)
+#   needs   ids of ideas developed first; each draws a line. Boxes lay themselves out by these, unless x and y (0 to 100) are given
+#   ways    its ways (Frostpunk 2's variants)
+#   lean    per way, the zeitgeists it pleases (+) and angers (-), as "+land -invention" ("" for none); keys: invention,
+#           land, commonweal, fortune, reason, custom. Researching a way moves each city group's approval a little by
+#           how it leans to the group's zeitgeists, decreeing it a lot
+# A file of your own with this name in mods/RafasConquest/idea_tree replaces this tab.
+idea = [
+  { id = "coal", name = "Coal", builds = true, ways = ["Coal Pile", "Coal Thumper"], lean = ["", "+invention"] },
+  { id = "steam", name = "Steam", builds = true, ways = ["Steam Engine House", "Steam Pipes"], lean = ["+invention -land", ""] },
+  { id = "generator", name = "The Generator", builds = true, size = 33, needs = ["coal", "steam"], ways = ["Generator"], lean = [""] },
+  { id = "coal_mine", name = "Coal Mine", builds = true, needs = ["coal"], ways = ["Shaft Coal Mine", "Dust Coal Mine", "Blasting Coal Mine"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "coal_mine_2", name = "Advanced Coal Mine", builds = true, needs = ["coal_mine"], ways = ["Advanced Shaft Coal Mine", "Advanced Blasting Coal Mine"], lean = ["", "+invention -land"] },
+  { id = "liquefactor", name = "Coal Liquefactor", builds = true, needs = ["coal_mine", "generator"], ways = ["Coal Liquefactor", "Carrion Coal Liquefactor", "Pressurised Coal Liquefactor"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "pumpjack", name = "Oil Pumpjack", builds = true, needs = ["generator"], ways = ["Pumpjack", "Hydraulic Pumpjack", "Fracturing Pumpjack"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "gen_pumps", name = "Generator: Oil Pumps", needs = ["pumpjack"], ways = ["Generator: Oil Pumps"], lean = ["+invention"] },
+  { id = "gen_injectors", name = "Generator Injectors", needs = ["generator"], ways = ["Generator: Surplus Injectors", "Generator: Adaptive Injectors"], lean = ["+invention -land", "+land -invention"] },
+  { id = "gen_regulator", name = "Generator Regulator", needs = ["gen_injectors"], ways = ["Generator: Hyperdrive Regulator", "Generator: Symbiotic Regulators"], lean = ["+invention -land", "+land -invention"] },
+  { id = "dispatcher", name = "Heat Dispatcher", builds = true, needs = ["generator"], ways = ["Heat Dispatcher", "Actuated Heat Dispatcher"], lean = ["", "+invention -land"] },
+  { id = "insulation", name = "Housing Insulation", needs = ["dispatcher"], ways = ["Asbestos Lining"], lean = ["+invention"] },
+  { id = "settlement_furnace", name = "Settlement Furnace", builds = true, needs = ["dispatcher"], ways = ["Settlement Furnace"], lean = ["+land"] },
+  { id = "geothermal", name = "Geothermal Plant", builds = true, needs = ["steam"], ways = ["Geothermal Plant", "Unfiltered Geothermal Plant", "Pumping Geothermal Plant"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "geothermal_2", name = "Deep Geothermal Plant", builds = true, needs = ["geothermal"], ways = ["Deep Geothermal Plant"], lean = [""] },
+  { id = "melting_drill", name = "Deep Melting Drill", builds = true, needs = ["geothermal_2"], ways = ["Deep Melting Drill"], lean = ["+invention -land"] },
+  { id = "crop_selection", name = "Crop Selection", needs = ["steam"], ways = ["Crop Selection"], lean = ["+land"] },
+]
