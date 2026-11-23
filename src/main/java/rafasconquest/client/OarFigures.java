@@ -102,7 +102,7 @@ final class OarFigures {
         Vec3 eye = camera.getPosition();
         Matrix3f turn = new Matrix3f();
         double phase = phase(mc, partialTick);
-        // count isn't reset: the far ships' oars (far()) were put in just before, and go in this one draw.
+        // The far ships' oars (far()) were drawn already, in the distant pass (drawFar()).
         for (Oar oar : Oar.CLIENT_LOADED) {
             BlockState state = oar.getBlockState();
             if (oar.isRemoved() || !(state.getBlock() instanceof OarBlock block)) {
@@ -455,6 +455,11 @@ final class OarFigures {
         }
         instances.putInt(at + 48, light);
         model.count++;
+    }
+
+    /** Inside the distant pass: the far ships' hulls and oars {@link #far} and {@link #hull} put in this frame. */
+    static void drawFar(PoseStack pose) {
+        draw(pose.last().pose());
     }
 
     private static void draw(Matrix4f pose) {
