@@ -449,6 +449,74 @@ public final class Armoury {
         return addonPieces;
     }
 
+    /**
+     * A new character's weapon of a class ({@link rafasconquest.peerage.PlayerStats#WEAPONS}) in their land's look: the
+     * first of the land's troop and officer weapons of that class (iron, not an officer's steel); a land with none of
+     * that class falls back to a plain Epic Knights one. Null without Epic Knights.
+     */
+    @Nullable
+    public static ItemStack startingWeapon(Homeland land, String caliber) {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (Style s : STYLES.getOrDefault(land, STYLES.get(Homeland.PLAINS))) {
+            names.add(s.infantryWeapon());
+            names.add(s.officerWeapon());
+        }
+        String[] light = {"iron_stiletto", "iron_shortsword", "iron_katzbalger"};
+        names.add(light[land.ordinal() % light.length]);
+        names.addAll(java.util.List.of("iron_shortsword", "iron_bastardsword", "iron_claymore", "iron_zweihander"));
+        for (String name : names) {
+            String iron = name.startsWith("steel_") ? "iron_" + name.substring("steel_".length()) : name;
+            ItemStack stack = stack(iron, -1);
+            if (stack == null) {
+                stack = stack(name, -1);
+            }
+            if (stack != null && caliber.equals(rafasconquest.peerage.WeaponSkills.caliber(stack))) {
+                return stack;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static java.util.List<java.util.List<String>> decorations;
+
+    /** Every Epic Knights decoration (with its Addon's and Antique Legacy's), by id: {head ones, body ones}, sorted. */
+    public static java.util.List<java.util.List<String>> decorations() {
+        if (decorations == null) {
+            java.util.List<String> head = new java.util.ArrayList<>();
+            java.util.List<String> body = new java.util.ArrayList<>();
+            try {
+                Class<?> decoration = Class.forName("com.magistuarmory.item.ArmorDecoration");
+                java.lang.reflect.Method type = decoration.getMethod("getType");
+                for (Item item : BuiltInRegistries.ITEM) {
+                    if (decoration.isInstance(item)) {
+                        (type.invoke(item) == net.minecraft.world.item.ArmorItem.Type.HELMET ? head : body)
+                                .add(BuiltInRegistries.ITEM.getKey(item).toString());
+                    }
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                RafasConquest.LOGGER.warn("Could not read Epic Knights' decorations: {}", e.toString());
+            }
+            java.util.Collections.sort(head);
+            java.util.Collections.sort(body);
+            decorations = java.util.List.of(head, body);
+        }
+        return decorations;
+    }
+
+    /** A plain piece ({@code base}: a vanilla or Epic Knights name) wearing {@code decoration}; null if either is missing. */
+    @Nullable
+    public static ItemStack decorated(String base, String decoration) {
+        Map<EquipmentSlot, ItemStack> slots = new EnumMap<>(EquipmentSlot.class);
+        ItemStack piece = stack(base, -1);
+        if (piece == null || stack(decoration, -1) == null) {
+            return null;
+        }
+        slots.put(EquipmentSlot.HEAD, piece);
+        decorate(slots, EquipmentSlot.HEAD, decoration, -1);
+        return piece;
+    }
+
     /** One of {@code base} or {@code more}, all equally likely. */
     static String pick(java.util.Random r, String[] base, java.util.List<String> more) {
         int n = r.nextInt(base.length + more.size());

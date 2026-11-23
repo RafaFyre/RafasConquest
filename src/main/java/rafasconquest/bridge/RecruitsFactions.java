@@ -266,6 +266,13 @@ public class RecruitsFactions implements RecruitsBridge {
         return player.getTeam() != null && player.getTeam().getName().equals(team.getName());
     }
 
+    @Override
+    public void leave(net.minecraft.server.level.ServerPlayer player) {
+        if (player.getTeam() != null) {
+            FactionEvents.leaveTeam(false, player, player.getTeam().getName(), overworld, false);
+        }
+    }
+
     /**
      * The faction's scoreboard team, registering the faction with Recruits first if needed, with its team rules
      * applied (which also covers teams registered before these rules were set). Null if Recruits isn't ready.

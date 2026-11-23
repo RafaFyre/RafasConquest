@@ -72,6 +72,7 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         ClientMapCache.clear();
+        CharacterSkins.LOOKS.clear();
         BackBanners.clear();
         DistantArmies.clear();
         BattleSounds.clear();

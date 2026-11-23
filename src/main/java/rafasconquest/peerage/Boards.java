@@ -100,7 +100,7 @@ public final class Boards {
         }
         Peerage peerage = Peerage.get(player.server);
         Peerage.Peer peer = peerage.of(player.getUUID());
-        peer.name = player.getName().getString();
+        peer.name = PlayerStats.characterName(player);
         Quest quest = null;
         for (Quest q : quests(player, city(player, board))) {
             if (q.id() == id) {

@@ -97,6 +97,15 @@ public final class ClientScreens {
         }
     }
 
+    /** The server has the player in the character creator (asked again until it is up). */
+    public static void openCreator(boolean titles, int[] schools, net.minecraft.core.BlockPos room) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && !(mc.screen instanceof CharacterCreatorScreen)) {
+            LoadingSpawnScreen.stage(0); // a refused Finalize: back to the creator
+            mc.setScreen(new CharacterCreatorScreen(titles, schools, room));
+        }
+    }
+
     /** The server has the player in a court hall, out of session; or ({@code back}) over their city again. */
     public static void openCourtView(boolean back) {
         if (!back) {
