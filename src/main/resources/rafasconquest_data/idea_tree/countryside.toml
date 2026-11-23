@@ -1,0 +1,10 @@
+# The Idea Tree's Countryside tab (Frostpunk 2's Frostland). Fields as in heating.toml.
+idea = [
+  { id = "logistics_bay", name = "Logistics Bay", builds = true, ways = ["Logistics Bay", "Vanguard Logistics Bay", "Automated Logistics Bay"], lean = ["", "+land -invention", "+invention -land"] },
+  { id = "harvester", name = "Harvester Hangar", builds = true, needs = ["logistics_bay"], ways = ["Harvester Hangar", "Gleaning Harvester Hangar"], lean = ["", "+land -invention"] },
+  { id = "freight_dock", name = "Freight Dock", builds = true, needs = ["logistics_bay"], ways = ["Attended Freight Dock", "Automated Freight Dock"], lean = ["+land -invention", "+invention -land"] },
+  { id = "skyways", name = "Skyways", needs = ["freight_dock"], ways = ["Skyways"], lean = ["+invention -land"] },
+  { id = "scouts_hq", name = "Scouts' Headquarters", builds = true, ways = ["Scouts' Headquarters", "Survivalists' Headquarters"], lean = ["", "+land -invention"] },
+  { id = "scouts", name = "Scout Training", needs = ["scouts_hq"], ways = ["Pathfinder Scouts", "Mechanised Scouts"], lean = ["+land -invention", "+invention -land"] },
+  { id = "outposts", name = "Outposts", law = true, needs = ["scouts_hq"], ways = ["Frontier Footholds", "Extraction Strongholds"], lean = ["+land", "+invention -land"] },
+]

@@ -1,0 +1,46 @@
+# The Idea Tree's Units tab: one technology per unit card (mods/RafasConquest/units), its way named after the card.
+# Fields as in heating.toml, and:
+#   group   the band of the tab the idea sits in: "naval", or under Land "land/infantry" and "land/engines".
+#           Bands are drawn top to bottom in the order the file first names them.
+idea = [
+  # --- Naval ---
+  { id = "unit_small_ship", name = "Small Boarder", group = "naval", ways = ["Small Boarder"] },
+  { id = "unit_medium_ship", name = "Medium Boarder", group = "naval", needs = ["unit_small_ship"], ways = ["Medium Boarder"] },
+  { id = "unit_large_ship", name = "Large Boarder", group = "naval", needs = ["unit_medium_ship"], ways = ["Large Boarder"] },
+  { id = "unit_unit_ship", name = "Unit Ship", group = "naval", needs = ["unit_large_ship"], ways = ["Unit Ship"] },
+  { id = "unit_ballista_galley", name = "Ballista Galley", group = "naval", ways = ["Ballista Galley"] },
+  { id = "unit_tower_galley", name = "Fighting Tower Galley", group = "naval", needs = ["unit_ballista_galley"], ways = ["Fighting Tower Galley"] },
+  { id = "unit_catapult_galley", name = "Catapult Galley", group = "naval", needs = ["unit_ballista_galley"], ways = ["Catapult Galley"] },
+  { id = "unit_onager_galley", name = "Onager Galley", group = "naval", needs = ["unit_catapult_galley"], ways = ["Onager Galley"] },
+  { id = "unit_trebuchet_galley", name = "Trebuchet Galley", group = "naval", needs = ["unit_onager_galley"], ways = ["Trebuchet Galley"] },
+  { id = "unit_gunship", name = "Gunship", group = "naval", ways = ["Gunship"] },
+  { id = "unit_cannon_galley", name = "Cannon Galley", group = "naval", needs = ["unit_gunship"], ways = ["Cannon Galley"] },
+  { id = "unit_third_rate", name = "3rd Rate", group = "naval", needs = ["unit_gunship"], ways = ["3rd Rate"] },
+  { id = "unit_second_rate", name = "2nd Rate", group = "naval", needs = ["unit_third_rate"], ways = ["2nd Rate"] },
+  { id = "unit_first_rate", name = "1st Rate", group = "naval", needs = ["unit_second_rate"], ways = ["1st Rate"] },
+  { id = "unit_manowar", name = "Man O' War", group = "naval", needs = ["unit_first_rate"], ways = ["Man O' War"] },
+  { id = "unit_grand_flagship", name = "Flagship", group = "naval", needs = ["unit_manowar"], ways = ["Flagship"] },
+  # --- Land: infantry ---
+  { id = "unit_levy", name = "Levy", group = "land/infantry", ways = ["Levy"] },
+  { id = "unit_heavy_infantry", name = "Heavy Infantry", group = "land/infantry", needs = ["unit_levy"], ways = ["Heavy Infantry"] },
+  { id = "unit_halberdiers", name = "Halberdiers", group = "land/infantry", needs = ["unit_heavy_infantry"], ways = ["Halberdiers"] },
+  { id = "unit_zweihandlers", name = "Zweihandlers", group = "land/infantry", needs = ["unit_heavy_infantry"], ways = ["Zweihandlers"] },
+  { id = "unit_skirmishers", name = "Skirmishers", group = "land/infantry", needs = ["unit_levy"], ways = ["Skirmishers"] },
+  { id = "unit_archers", name = "Archers", group = "land/infantry", ways = ["Archers"] },
+  { id = "unit_musketeers", name = "Musketeers", group = "land/infantry", needs = ["unit_archers"], ways = ["Musketeers"] },
+  { id = "unit_cavalry", name = "Cavalry", group = "land/infantry", ways = ["Cavalry"] },
+  { id = "unit_heavy_cavalry", name = "Heavy Cavalry", group = "land/infantry", needs = ["unit_cavalry"], ways = ["Heavy Cavalry"] },
+  # --- Land: engines ---
+  { id = "unit_battering_ram", name = "Battering Ram", group = "land/engines", ways = ["Battering Ram"] },
+  { id = "unit_mantlet", name = "Mantlet", group = "land/engines", needs = ["unit_battering_ram"], ways = ["Mantlet"] },
+  { id = "unit_siege_tower", name = "Siege Tower", group = "land/engines", needs = ["unit_battering_ram"], ways = ["Siege Tower"] },
+  { id = "unit_onagers", name = "Onagers", group = "land/engines", ways = ["Onagers"] },
+  { id = "unit_trebuchets", name = "Trebuchets", group = "land/engines", needs = ["unit_onagers"], ways = ["Trebuchets"] },
+  { id = "unit_arcballistas", name = "Arcballistas", group = "land/engines", ways = ["Arcballistas"] },
+  { id = "unit_tower_crossbows", name = "Tower Crossbows", group = "land/engines", needs = ["unit_arcballistas"], ways = ["Tower Crossbows"] },
+  { id = "unit_hwachas", name = "Hwachas", group = "land/engines", needs = ["unit_tower_crossbows"], ways = ["Hwachas"] },
+  { id = "unit_serpentines", name = "Serpentines", group = "land/engines", ways = ["Serpentines"] },
+  { id = "unit_culverins", name = "Culverins", group = "land/engines", needs = ["unit_serpentines"], ways = ["Culverins"] },
+  { id = "unit_medium_cannons", name = "Medium Cannons", group = "land/engines", needs = ["unit_culverins"], ways = ["Medium Cannons"] },
+  { id = "unit_mons_megs", name = "Mons Megs", group = "land/engines", needs = ["unit_medium_cannons"], ways = ["Mons Megs"] },
+]

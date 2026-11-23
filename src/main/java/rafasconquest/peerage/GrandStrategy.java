@@ -24,6 +24,8 @@ import java.util.List;
 /** The grand strategy view: the world map with the player's realm and resources laid over it. */
 public final class GrandStrategy {
     public static final int MUSTER = 0;
+    /** Gold a hold pays for each unit card it musters: about one a soldier. A spawned army musters freely. */
+    public static final int MUSTER_GOLD = 200;
     public static final int DISMISS = 1;
     public static final int MARCH = 2;
     /** March on army {@code arg}, to face it when there. */
@@ -43,10 +45,11 @@ public final class GrandStrategy {
     /**
      * An army on the map: its id ({@link #HOLD}, or a spawned army's), nation (index, -1: none), general ("": the best at
      * war), card cap (0: none), cards ({@link BattlePlan.Arm} ordinals) and each card's soldiers, march, and the army it
-     * marches to attack, and whether it is a fleet (ship cards, on water) or an army (land cards, on land).
+     * marches to attack, and whether it is a fleet (ship cards, on water) or an army (land cards, on land), the cards
+     * its hold may not muster yet (ordinals) and its hold's gold ({@code -1}: a spawned army, mustering freely).
      */
     public record Army(int id, int nation, String general, int cap, int[] units, int[] men, double fromX, double fromZ, double toX, double toZ,
-                       long start, int target, boolean fleet) {
+                       long start, int target, boolean fleet, int[] locked, int gold) {
         public int soldiers() {
             return java.util.Arrays.stream(men).sum();
         }
@@ -82,21 +85,25 @@ public final class GrandStrategy {
         long day = server == null ? 0 : server.data().lastProcessedDay();
         List<Army> armies = new ArrayList<>();
         if (peer.hold >= 0) {
-            armies.add(army(HOLD, peerage.garrison(peer.hold, player.getRandom()), peer.hold));
+            CityStock.Stock s = CityStock.get(player.server).stock(peer.hold);
+            armies.add(army(HOLD, peerage.garrison(peer.hold, player.getRandom()), peer.hold, s));
             Garrison fleet = peerage.fleet(peer.hold, player.getRandom(), harbour(peer.hold));
             if (fleet != null) {
-                armies.add(army(HOLD_FLEET, fleet, peer.hold));
+                armies.add(army(HOLD_FLEET, fleet, peer.hold, s));
             }
         }
         for (int i = 0; i < peerage.spawned.size(); i++) {
-            armies.add(army(i, peerage.spawned.get(i), -1));
+            armies.add(army(i, peerage.spawned.get(i), -1, null));
         }
         return new View(peer.hold, nation, day, armies);
     }
 
-    private static Army army(int id, Garrison g, int hold) {
+    private static Army army(int id, Garrison g, int hold, @Nullable CityStock.Stock s) {
+        int[] locked = s == null ? new int[0] : java.util.Arrays.stream(BattlePlan.Arm.values())
+                .filter(a -> a.roster() && CityIdeas.unitLock(s, a.id) != null).mapToInt(BattlePlan.Arm::ordinal).toArray();
         return new Army(id, nationOf(g, hold), g.general, g.cap, g.units.stream().mapToInt(Integer::intValue).toArray(),
-                g.men.stream().mapToInt(Integer::intValue).toArray(), g.fromX, g.fromZ, g.toX, g.toZ, g.start, g.target, g.fleet);
+                g.men.stream().mapToInt(Integer::intValue).toArray(), g.fromX, g.fromZ, g.toX, g.toZ, g.start, g.target, g.fleet,
+                locked, s == null ? -1 : s.res[CityStock.Resource.GOLD.ordinal()]);
     }
 
     /** Where a hold's fleet lies in harbour (x, z): off its city's port; null for a city with no port. */
@@ -188,7 +195,15 @@ public final class GrandStrategy {
         switch (op) {
             case MUSTER -> {
                 if (arg >= 0 && arg < BattlePlan.Arm.values().length && g.takes(BattlePlan.Arm.values()[arg])) {
-                    g.add(arg);
+                    String problem = home < 0 ? null : CityIdeas.unitLock(CityStock.get(player.server).stock(home), BattlePlan.Arm.values()[arg].id);
+                    if (problem == null && home >= 0 && !CityStock.spend(player.server, home, MUSTER_GOLD)) {
+                        problem = "Mustering a unit costs " + MUSTER_GOLD + " gold from the city's treasury";
+                    }
+                    if (problem != null) {
+                        player.sendSystemMessage(Component.literal(problem).withStyle(ChatFormatting.RED));
+                    } else {
+                        g.add(arg);
+                    }
                 }
             }
             case DISMISS -> {

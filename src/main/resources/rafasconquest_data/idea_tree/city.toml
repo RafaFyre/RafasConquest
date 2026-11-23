@@ -1,0 +1,15 @@
+# The Idea Tree's City tab, after Frostpunk 2's. Fields as in heating.toml.
+idea = [
+  { id = "maintenance", name = "Maintenance Duties", law = true, ways = ["All Do Maintenance", "Unproductive Do Maintenance"], lean = ["+commonweal -fortune", "+fortune -commonweal"] },
+  { id = "food_hoarding", name = "Food Hoarding", law = true, needs = ["maintenance"], ways = ["Food Hoarding Inspectorate"], lean = ["+commonweal -fortune"] },
+  { id = "housing_block", name = "Housing Block", builds = true, ways = ["Housing Block", "Dense Housing Block", "Subsidised Housing Block"], lean = ["", "+fortune", "+commonweal -fortune"] },
+  { id = "housing_rules", name = "Housing Allocation", law = true, needs = ["housing_block"], ways = ["Mandatory Crowding", "Merit-Based Housing"], lean = ["+commonweal -fortune", "+fortune -commonweal"] },
+  { id = "workers_housing", name = "Workers' Housing", builds = true, needs = ["housing_block"], ways = ["Workers' Village", "Workers' Dormitory"], lean = ["+commonweal", "+fortune"] },
+  { id = "wages", name = "Wages", law = true, ways = ["Equal Pay", "Efficiency Bonuses"], lean = ["+commonweal -fortune", "+fortune -commonweal"] },
+  { id = "unions", name = "Labour Organisation", law = true, needs = ["wages"], ways = ["Mandatory Unions", "Labour Oversight"], lean = ["+commonweal -fortune", "+fortune -commonweal"] },
+  { id = "management", name = "Management", law = true, needs = ["unions"], ways = ["Abolished Management", "Empowered Management"], lean = ["+commonweal -fortune", "+fortune -commonweal"] },
+  { id = "labour_camp", name = "Labour Camp", builds = true, needs = ["unions"], ways = ["Labour Camp"], lean = ["+fortune -commonweal"] },
+  { id = "alcohol", name = "Alcohol", law = true, ways = ["City-Run Alcohol Shops", "Privatised Alcohol Production"], lean = ["+commonweal -fortune", "+fortune -commonweal"] },
+  { id = "substances", name = "Substances", builds = true, needs = ["alcohol"], ways = ["Opioids Manufactory", "Stimulants Manufactory"], lean = ["+commonweal", "+fortune"] },
+  { id = "pleasure", name = "Entertainment", builds = true, needs = ["alcohol"], ways = ["Pleasure Commons", "Pleasure Club"], lean = ["+commonweal -fortune", "+fortune -commonweal"] },
+]

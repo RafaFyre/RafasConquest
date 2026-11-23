@@ -35,6 +35,11 @@ final class CityPanel {
                 .mapToInt(BattlePlan.Arm::ordinal).toArray();
     }
 
+    /** Whether the force's hold may not muster {@code arm} yet: its unit not decreed. */
+    private static boolean locked(GrandStrategy.Army army, int arm) {
+        return java.util.Arrays.stream(army.locked()).anyMatch(a -> a == arm);
+    }
+
     /** A card's icon, as its file names it (an item id); a sword if there is none. */
     private static ItemStack icon(int arm) {
         BattlePlan.Arm a = BattlePlan.Arm.get(arm);
@@ -267,16 +272,27 @@ final class CityPanel {
                 g.renderOutline(left, shopTop, right - left, SHOP_H, EDGE);
                 g.drawString(font, army.fleet() ? "Muster: click a card to build that ship" : "Muster: click a card to raise its soldiers",
                         left + 6, shopTop + 4, GOLD, false);
+                if (army.gold() >= 0) {
+                    String price = GrandStrategy.MUSTER_GOLD + " gold each  ·  treasury " + army.gold();
+                    g.drawString(font, price, right - 6 - font.width(price), shopTop + 4, army.gold() < GrandStrategy.MUSTER_GOLD ? RED : 0xFFA8A49C, false);
+                }
                 int[] shop = rowXs(shop(army).length, 1);
                 int over = rowAt(shop, shopTop + 16, mouseX, mouseY);
                 g.enableScissor(left + 5, shopTop + 15, right - 5, shopTop + 17 + CARD_H);
                 for (int i = 0; i < shop(army).length; i++) {
-                    card(g, font, shop[i], shopTop + 16, shop(army)[i], Garrison.full(shop(army)[i]), i == over ? GOLD : 0xFFC8C8C8);
+                    boolean locked = locked(army, shop(army)[i]);
+                    card(g, font, shop[i], shopTop + 16, shop(army)[i], Garrison.full(shop(army)[i]), locked ? 0xFF505050 : i == over ? GOLD : 0xFFC8C8C8);
+                    if (locked) {
+                        g.fill(shop[i], shopTop + 16, shop[i] + CARD_W, shopTop + 16 + CARD_H, 0xA0000000);
+                    }
                 }
                 g.disableScissor();
                 scrollbar(g, 1, shop(army).length, mouseX, mouseY);
                 if (over >= 0) {
-                    tip = tip(shop(army)[over], Garrison.full(shop(army)[over]), "Click: muster");
+                    int arm = shop(army)[over];
+                    tip = tip(arm, Garrison.full(arm), locked(army, arm) ? "Locked: decree it in the Idea Tree's Units tab"
+                            : army.gold() >= 0 && army.gold() < GrandStrategy.MUSTER_GOLD ? "Needs " + GrandStrategy.MUSTER_GOLD + " gold"
+                            : army.gold() >= 0 ? "Click: muster (" + GrandStrategy.MUSTER_GOLD + " gold)" : "Click: muster");
                 }
             } else if (mode == Mode.MARCH) {
                 String hint = "Click the map to march there; right-click to stop";
@@ -348,7 +364,7 @@ final class CityPanel {
         }
         if (mode == Mode.MUSTER) {
             int shop = rowAt(rowXs(shop(army).length, 1), rowY(1), mx, my);
-            if (shop >= 0) {
+            if (shop >= 0 && !locked(army, shop(army)[shop]) && (army.gold() < 0 || army.gold() >= GrandStrategy.MUSTER_GOLD)) {
                 ConquestNetwork.orderGarrison(army.id(), GrandStrategy.MUSTER, shop(army)[shop], 0, 0);
             }
         } else if (mode == Mode.DISMISS) {

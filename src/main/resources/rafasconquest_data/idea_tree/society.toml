@@ -1,0 +1,19 @@
+# The Idea Tree's Society tab, after Frostpunk 2's. Fields as in heating.toml.
+idea = [
+  { id = "watchtower", name = "Watchtower", builds = true, ways = ["Watchtower", "Surveillance Watchtower", "Patrol Watchtower"], lean = ["", "+reason -custom", "+custom -reason"] },
+  { id = "guard_immunity", name = "Guard Immunity", law = true, needs = ["watchtower"], ways = ["Guard Immunity"], lean = ["+custom -reason"] },
+  { id = "prison", name = "Prison", builds = true, needs = ["watchtower"], ways = ["Punitive Prison", "Isolation Prison", "Thought-Correction Prison"], lean = ["+custom -reason", "", "+reason -custom"] },
+  { id = "punishment", name = "Punishment", law = true, needs = ["prison"], ways = ["Public Executions", "Frostland Deportation"], lean = ["+custom -reason", "+reason"] },
+  { id = "youth", name = "Youth", law = true, ways = ["Liberated Youth", "Dutiful Youth"], lean = ["+reason -custom", "+custom -reason"] },
+  { id = "schooling", name = "Child Labour", law = true, needs = ["youth"], ways = ["Family Apprenticeships", "Mandatory School"], lean = ["+custom -reason", "+reason -custom"] },
+  { id = "parenthood", name = "Parenthood", law = true, needs = ["youth"], ways = ["Communal Parenthood", "Dedicated Motherhood"], lean = ["+reason -custom", "+custom -reason"] },
+  { id = "relationships", name = "Relationships", law = true, needs = ["parenthood"], ways = ["Relationship Rotation", "Mandatory Marriage"], lean = ["+reason -custom", "+custom -reason"] },
+  { id = "births", name = "Births", law = true, needs = ["relationships"], ways = ["Birthing Programme", "Mandatory Procreation"], lean = ["+reason", "+custom"] },
+  { id = "incubation", name = "Incubation House", builds = true, needs = ["births"], ways = ["Incubation House"], lean = ["+reason -custom"] },
+  { id = "hospital", name = "Hospital", builds = true, ways = ["Hospital", "Teaching Hospital", "Recovery Hospital"], lean = ["", "+reason -custom", "+custom"] },
+  { id = "treatment", name = "Treatment", law = true, needs = ["hospital"], ways = ["Experimental Treatment", "Conservative Treatment"], lean = ["+reason -custom", "+custom -reason"] },
+  { id = "medical_ethics", name = "Medical Ethics", law = true, needs = ["treatment"], ways = ["Human Experimentation", "Sterilisation"], lean = ["+reason -custom", "+reason -custom"] },
+  { id = "pharmacy", name = "Pharmaceutical Laboratory", builds = true, needs = ["hospital"], ways = ["Pharmaceutical Laboratory", "Pharmaceutical Testing Laboratory"], lean = ["", "+reason -custom"] },
+  { id = "panaceum", name = "Panaceum Factory", builds = true, needs = ["pharmacy"], ways = ["Panaceum Factory"], lean = ["+reason"] },
+  { id = "asylum", name = "Lunatic Asylum", builds = true, needs = ["hospital"], ways = ["Lunatic Asylum"], lean = ["+reason"] },
+]
