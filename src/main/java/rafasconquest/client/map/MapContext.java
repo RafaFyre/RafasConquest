@@ -75,7 +75,7 @@ public final class MapContext implements AutoCloseable {
 
     public boolean insideKnownWorld(double x, double z) {
         int p = base.pixelAt(x, z);
-        return p >= 0 && base.pixels()[p] != 0;
+        return p >= 0 && base.isKnown(p);
     }
 
     private NativeImage image(int[] argb) {

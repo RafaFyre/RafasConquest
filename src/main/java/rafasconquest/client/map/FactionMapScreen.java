@@ -163,7 +163,6 @@ public class FactionMapScreen extends Screen {
             g.enableScissor(view.left, view.top, view.right, view.bottom);
             for (MapLayer layer : layers) {
                 if (layer instanceof TerritoryLayer && !territory()) {
-                    BaseMapLayer.drawStormWall(g, view, map); // the realms' colours off, the storm wall kept
                     continue;
                 }
                 layer.render(g, view, map, mouseX, mouseY);

@@ -25,7 +25,26 @@ class KnownWorldTest {
     void endlessLandIsCutAtTwiceTheCircle() {
         KnownWorld w = KnownWorld.survey(4000, (x, z) -> Math.abs(z) <= 1000);
         assertTrue(w.inside(7000, 0));
-        assertFalse(w.inside(10_000, 0));
+        assertFalse(w.inside(11_000, 0));
+    }
+
+    @Test
+    void theSeaBetweenTheRealmsLandsIsKnown() {
+        // Two islands 5000 apart, both in the circle: the strait between them is one known world with them.
+        KnownWorld w = KnownWorld.survey(4000, (x, z) -> disc(x, z, -3500, 0, 1000) || disc(x, z, 3500, 0, 1000));
+        assertTrue(w.inside(0, 0));
+        assertTrue(w.inside(0, 1500));
+    }
+
+    @Test
+    void theNightSeaRingsTheKnownWorld() {
+        KnownWorld w = KnownWorld.survey(4000, (x, z) -> disc(x, z, 0, 0, 3000));
+        assertTrue(w.inside(4500, 0));
+        assertFalse(w.nightSea(4500, 0));
+        assertTrue(w.nightSea(6500, 0)); // 3500 off the coast: past the 2000 of ordinary sea
+        assertFalse(w.inside(6500, 0));
+        assertFalse(w.nightSea(10_000, 0)); // beyond it: the empty outer world
+        assertTrue(w.extent() >= 7000);
     }
 
     @Test

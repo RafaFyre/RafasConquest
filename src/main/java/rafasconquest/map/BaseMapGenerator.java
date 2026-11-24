@@ -199,7 +199,10 @@ public final class BaseMapGenerator {
                 int x = minX + px * bpp + bpp / 2;
                 int z = minZ + pz * bpp + bpp / 2;
                 if (!known.inside(x, z)) {
-                    water[index] = true; // beyond the known world: transparent, and in no province
+                    water[index] = true; // beyond the known world: in no province; the NightSea, then transparent
+                    if (known.nightSea(x, z)) {
+                        pixels[index] = BaseMap.NIGHT_SEA;
+                    }
                     continue;
                 }
                 float h = height(coarse, hw, heightStep, px, pz);
@@ -247,7 +250,7 @@ public final class BaseMapGenerator {
         // (the sea within the known world; beyond it is no shore).
         boolean[] ocean = new boolean[n];
         for (int i = 0; i < n; i++) {
-            ocean[i] = provinces[i] == ProvinceMap.WATER && pixels[i] != 0;
+            ocean[i] = provinces[i] == ProvinceMap.WATER && (pixels[i] >>> 24) == 0xFF;
         }
         TitleMap titles = TitleMap.build(level.getSeed(), size, size, provinces, centres.size(), ocean);
         List<String> names = centres.stream().map(c -> ProvinceNames.name(level.getSeed(), c.x(), c.z())).toList();

@@ -36,7 +36,20 @@ public record BaseMap(int minX, int minZ, int blocksPerPixel, int width, int hei
                       int[] holders, int[] ground, boolean[] wet, rafasconquest.people.Realm realm,
                       List<rafasconquest.core.Dojos.Dojo> dojos, rafasconquest.core.Roads.Plan roads) {
     /** Raise when the drawing changes, so saved maps are redrawn. */
-    private static final int FORMAT = 28;
+    private static final int FORMAT = 29;
+
+    /** A NightSea pixel: its own alpha marks it (nearly opaque), so the parchment wash and the known world leave it out. */
+    public static final int NIGHT_SEA = 0xFE1F3346;
+
+    /** Whether a pixel is in the NightSea, the deep cold ocean ringing the known world. */
+    public boolean isNightSea(int index) {
+        return pixels[index] == NIGHT_SEA;
+    }
+
+    /** Whether a pixel is in the known world (not the NightSea, not the unexplored beyond). */
+    public boolean isKnown(int index) {
+        return (pixels[index] >>> 24) == 0xFF;
+    }
 
     /** The pixel (index) at world (x, z), or -1 off the map. */
     public int pixelAt(double x, double z) {

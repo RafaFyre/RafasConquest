@@ -13,9 +13,11 @@ import java.util.List;
 public final class KnownWorld {
     /** Finest survey cell, in blocks; a bigger circle gets coarser cells (about the old map's first pass). */
     public static final int MIN_CELL = 512;
-    /** Ordinary sea kept off the realm's outer coast. */
-    public static final int SHORE_SEA = 400;
-    /** The NightSea's width past that (not yet drawn or made). */
+    /** Seas narrower than twice this between the realm's lands are filled in, so the known world is one rounded shape. */
+    public static final int CLOSE = 6000;
+    /** Ordinary sea kept off that shape's outer coast. */
+    public static final int SHORE_SEA = 2000;
+    /** The NightSea's width past that (drawn on the map; not yet made in the world). */
     public static final int NIGHT_SEA = 2000;
 
     /** Whether there is land at a spot. */
@@ -26,7 +28,7 @@ public final class KnownWorld {
     private final int cell;
     private final int half;
     private final int width;
-    /** Blocks from each cell's centre to the nearest cell of the realm's land; 0 in its closed-in seas. */
+    /** Blocks out from the realm's rounded shape at each cell's centre (below 0 inside it). */
     private final float[] distance;
 
     private KnownWorld(int cell, int half, float[] distance) {
@@ -43,8 +45,8 @@ public final class KnownWorld {
             c *= 2;
         }
         final int cell = c;
-        int edge = SHORE_SEA + cell / 2;
-        int half = (2 * radius + edge + NIGHT_SEA) / cell + 2;
+        int edge = SHORE_SEA;
+        int half = (2 * radius + CLOSE + NIGHT_SEA) / cell + 2;
         int w = 2 * half + 1;
         // 0 unread, 1 land, 2 sea.
         byte[] ground = new byte[w * w];
@@ -78,7 +80,19 @@ public final class KnownWorld {
                 }
             }
         }
+        // Closing: grow the land by CLOSE, then shrink back by CLOSE. d is then about the distance from that rounded shape:
+        // CLOSE less the depth inside the grown land, or past it the distance to the land itself (they meet at CLOSE).
         float[] d = chamfer(realm, w, cell);
+        boolean[] beyond = new boolean[w * w];
+        for (int k = 0; k < w * w; k++) {
+            beyond[k] = d[k] >= CLOSE;
+        }
+        float[] depth = chamfer(beyond, w, cell);
+        for (int k = 0; k < w * w; k++) {
+            if (!beyond[k]) {
+                d[k] = CLOSE - depth[k];
+            }
+        }
         // Seas closed in by the realm's land (not reached from the survey's border without crossing the known world) are its own.
         boolean[] outer = new boolean[w * w];
         ArrayDeque<Integer> open = new ArrayDeque<>();
@@ -101,18 +115,18 @@ public final class KnownWorld {
         }
         for (int k = 0; k < w * w; k++) {
             if (d[k] >= edge && !outer[k]) {
-                d[k] = 0;
+                d[k] = -CLOSE;
             }
         }
         return new KnownWorld(cell, half, d);
     }
 
-    /** The known world ends this far from the nearest cell of the realm's land (half a cell for a coast between centres). */
+    /** The known world ends this far out from the realm's rounded shape. */
     public int edge() {
-        return SHORE_SEA + cell / 2;
+        return SHORE_SEA;
     }
 
-    /** Blocks from the realm's land at a spot, smoothed between cells; far beyond the survey is very far. */
+    /** Blocks out from the realm's rounded shape at a spot (below 0 inside it), smoothed between cells; far beyond the survey is very far. */
     public float distance(double x, double z) {
         double gx = x / cell + half;
         double gz = z / cell + half;
@@ -132,11 +146,17 @@ public final class KnownWorld {
         return distance(x, z) < edge();
     }
 
-    /** How far the known world reaches from the centre along x or z: half the side of a square that holds it all. */
+    /** In the NightSea: the band of deep cold ocean just past the known world. */
+    public boolean nightSea(double x, double z) {
+        float d = distance(x, z);
+        return d >= edge() && d < edge() + NIGHT_SEA;
+    }
+
+    /** How far the known world and its NightSea reach from the centre along x or z: half the side of a square that holds them. */
     public int extent() {
         int most = 0;
         for (int k = 0; k < distance.length; k++) {
-            if (distance[k] < edge()) {
+            if (distance[k] < edge() + NIGHT_SEA) {
                 most = Math.max(most, Math.max(Math.abs(k % width - half), Math.abs(k / width - half)));
             }
         }

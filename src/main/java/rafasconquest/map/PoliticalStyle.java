@@ -47,6 +47,10 @@ public final class PoliticalStyle {
             if ((p >>> 24) == 0) {
                 continue;
             }
+            if (map.isNightSea(i)) {
+                out[i] = 0xFF000000 | p; // kept dark: deep cold ocean, not washed to parchment
+                continue;
+            }
             boolean water = map.isWater(i);
             int washed = MapColors.lerp(p & 0xFFFFFF, water ? PARCHMENT_SEA : PARCHMENT_LAND, water ? PARCHMENT_MIX_SEA : PARCHMENT_MIX_LAND);
             out[i] = 0xFF000000 | washed;
