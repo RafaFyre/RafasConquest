@@ -26,7 +26,7 @@ public final class SpawnRoom {
     /** Inside: wide (x), long (z), high; the floor at {@link #FLOOR}; rooms this far apart wall to wall. */
     static final int WIDE = 13, LONG = 15, HIGH = 7, FLOOR = 64, GAP = 12;
     /** How far the camera stands before the player, and how high above the floor. */
-    public static final double CAMERA_BACK = 8, CAMERA_UP = 2.3;
+    public static final double CAMERA_BACK = 5, CAMERA_UP = 2.3;
 
     private SpawnRoom() {
     }
@@ -38,7 +38,7 @@ public final class SpawnRoom {
 
     /** Where the player stands (feet), facing south (+z), toward the camera. */
     public static Vec3 player(BlockPos o) {
-        return new Vec3(o.getX() + WIDE / 2 + 0.5, o.getY() + 1, o.getZ() + 4.5);
+        return new Vec3(o.getX() + WIDE / 2 + 0.5, o.getY() + 1, o.getZ() + 7.5);
     }
 
     public static Vec3 camera(BlockPos o) {

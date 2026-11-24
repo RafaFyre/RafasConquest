@@ -77,5 +77,10 @@ public final class ClientModEvents {
             renderer.addLayer(new BackBannerLayer(renderer, event.getContext().getItemInHandRenderer()));
             renderer.addLayer(new MouthLayer(renderer)); // the war council, as they speak
         }
+        for (net.minecraft.client.resources.PlayerSkin.Model model : event.getSkins()) {
+            if (event.getSkin(model) instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer renderer) {
+                renderer.addLayer(new EyesLayer<>(renderer));
+            }
+        }
     }
 }
