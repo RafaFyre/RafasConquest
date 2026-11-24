@@ -94,7 +94,8 @@ final class SableShips {
         }
         double range = level.getServer().getPlayerList().getViewDistance() * 16.0;
         Map<String, ServerSubLevel> unclaimed = look ? new HashMap<>(live) : Map.of();
-        for (SeaLanes.Ship ship : SeaLanes.at(map.roads().shipping(), time)) {
+        for (SeaLanes.Ship laneShip : SeaLanes.at(map.roads().shipping(), time)) {
+            SeaLanes.Ship ship = atPier(laneShip);
             ServerSubLevel sub = live.get(ship.id());
             if (look) {
                 unclaimed.remove(ship.id());
@@ -112,6 +113,34 @@ final class SableShips {
         }
         // Ships of lanes that are gone (another world map) sail no more.
         unclaimed.forEach((id, sub) -> remove(container, sub, id));
+    }
+
+    /**
+     * Ships moored alongside a pier instead of in the harbour mouth while moored, by lane ship id: {x, z, dirX, dirZ}
+     * ({@link Escorts}). Only the server's ship moves there.
+     * shortcut: the client's far boxes and sprites still show it in the harbour mouth; fine while it is that near a player
+     */
+    static final Map<String, double[]> PIER = new java.util.concurrent.ConcurrentHashMap<>();
+
+    static SeaLanes.Ship atPier(SeaLanes.Ship ship) {
+        double[] p = PIER.get(ship.id());
+        if (p == null || ship.lane() != null || ship.vx() != 0 || ship.vz() != 0) {
+            return ship;
+        }
+        return new SeaLanes.Ship(ship.id(), p[0], p[1], p[2], p[3], 0, 0, ship.warship(), ship.size(), ship.home(), null);
+    }
+
+    /** Where to stand on lane ship {@code id}'s deck, in its middle: {x, y, z}; null if it is not sailing near a player. */
+    @org.jetbrains.annotations.Nullable
+    static double[] deck(String id) {
+        ServerSubLevel sub = live.get(id);
+        if (sub == null || sub.isRemoved()) {
+            return null;
+        }
+        dev.ryanhcode.sable.companion.math.BoundingBox3ic box = sub.getPlot().getBoundingBox();
+        org.joml.Vector3d at = sub.logicalPose().transformPosition(new org.joml.Vector3d((box.minX() + box.maxX() + 1) / 2.0,
+                box.minY() + ShipHulls.DECK + 1, (box.minZ() + box.maxZ() + 1) / 2.0));
+        return new double[]{at.x, at.y, at.z};
     }
 
     private static double nearestPlayer(ServerLevel level, SeaLanes.Ship ship) {

@@ -178,6 +178,18 @@ aim_thornwood = [
     "Lift the chapter's ban on our remedies. People are dying of things we could cure.",
     "Decree that only the Apothecary may sell tinctures in {city}. The quacks give us a bad name.",
 ]
+aim_brotherhood_wheel = [
+    "A stone bridge over the river, my lord. The Lodge has the reckonings ready; only the fee wants settling.",
+    "Grant the Brotherhood the city's roads to keep. Your own men lay them crooked.",
+    "Research the waterwheel, my lord. Every mill we raise is a mill that pays you.",
+    "Let no builder work in {city} without a Lodge mark. Bad walls kill people.",
+]
+aim_breechwardens = [
+    "Fund another ring, my lord. The last diver brought back a stone that sings. Imagine what the next will bring.",
+    "Close the quarry road to the curious. What stands there is not for gawkers.",
+    "Research lenses, my lord. There are things on the other side we cannot yet see.",
+    "Pay no mind to the rumours from the quarry. Everyone who went missing went willingly.",
+]
 
 # The Peasantry never had a seat at court: the king's spymaster stands in their place, and their agents listen to
 # the lanes' whispers. They report, they do not plead.

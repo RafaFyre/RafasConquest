@@ -114,8 +114,35 @@ public final class CharacterCreation {
         ServerLevel overworld = player.server.overworld();
         BlockPos spawn = overworld.getSharedSpawnPos();
         UUID id = player.getUUID();
+        // A city faction's member starts in its HQ's briefing room there.
+        int slot = PlayerStats.settings(player).getInt(FACTION);
+        if (city != null && PlayerStats.settings(player).contains(FACTION) && slot >= 0) {
+            CityFactions.Lineup lineup = CityFactions.lineup(city, "");
+            int[] room = slot < lineup.size() ? rafasconquest.style.FactionHalls.briefing(city, lineup.groups()[slot]) : null;
+            if (room != null) {
+                int group = lineup.groups()[slot];
+                int rank = Math.max(1, PlayerStats.settings(player).getInt(FACTION_RANK));
+                SpawnHold.travel(player, overworld, room[0] + 0.5, room[2] == 1 ? SpawnHold.INDOORS : SpawnHold.GROUND, room[1] + 0.5, () -> {
+                    leaveRoom(player.server, id);
+                    rafasconquest.bridge.Briefings.arrive(player, city, group, rank, room);
+                });
+                return;
+            }
+        }
         SpawnHold.travel(player, overworld, (city == null ? spawn.getX() : city.x()) + 0.5, SpawnHold.GROUND,
                 (city == null ? spawn.getZ() : city.z()) + 0.5, () -> leaveRoom(player.server, id));
+    }
+
+    /** The player's standing in their city faction, earned by its tasks. */
+    private static final String FACTION_STANDING = "cityFactionStanding";
+
+    /**
+     * Adds to the player's standing in their city faction.
+     * shortcut: standing only counts up; rank-ups wait on the user's thresholds
+     */
+    public static void earnStanding(ServerPlayer player, int by) {
+        CompoundTag s = PlayerStats.settings(player);
+        s.putInt(FACTION_STANDING, s.getInt(FACTION_STANDING) + by);
     }
 
     public static boolean creating(ServerPlayer player) {
@@ -299,7 +326,8 @@ public final class CharacterCreation {
         if (city != null && faction >= 0) {
             CityFactions.Lineup lineup = CityFactions.lineup(city, map.names().get(city.province()));
             if (faction < lineup.size()) {
-                rows.add(new String[]{"City faction", lineup.names()[faction] + " (rank " + s.getInt(FACTION_RANK) + ")"});
+                rows.add(new String[]{"City faction", lineup.names()[faction] + " (rank " + s.getInt(FACTION_RANK) + ", standing "
+                        + s.getInt(FACTION_STANDING) + ")"});
             }
         }
         return rows;

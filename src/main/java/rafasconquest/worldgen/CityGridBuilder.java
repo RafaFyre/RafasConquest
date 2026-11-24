@@ -441,6 +441,11 @@ public final class CityGridBuilder {
                 continue;
             }
             // Its ground is pinned flat (the noble district's is one level), so its middle's tile stands for it all.
+            if (rafasconquest.style.FactionHalls.hall(p.file())) {
+                pieces.addPiece(new FactionHallPiece(rafasconquest.style.FactionHalls.parse(p.file()), ox + p.minX(), oz + p.minZ(),
+                        y(ox + p.centreX(), oz + p.centreZ()), p.turns(), rafasconquest.style.FactionHalls.name(site, rafasconquest.style.FactionHalls.parse(p.file()).group())));
+                continue;
+            }
             rafasconquest.style.StylePiece.at(p.file(), ox + p.minX(), y(ox + p.centreX(), oz + p.centreZ()), oz + p.minZ(), p.turns()).forEach(pieces::addPiece);
         }
 

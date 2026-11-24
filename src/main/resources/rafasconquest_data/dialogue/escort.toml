@@ -1,0 +1,22 @@
+# The Chartered Company's first task: escort a lane ship to {destination} and back (bridge/Escorts).
+# Filled in: {player}, {ship}, {destination}, {city} (home port), {partner}, {briefer}.
+
+pass = "Boarding Pass: {ship} to {destination}"
+missed = "{ship} has sailed without you. {briefer} will want to hear about this."
+left = "You've left {ship} behind. {briefer} will want to hear about this."
+reached = "{ship} rounds to at {destination}. Now the long way home."
+home = "{ship} is moored at {city} again. Report to {briefer} at the hq before morning."
+
+[galleyman]
+name = "Galleyman"
+no_business = "Move along, friend. No pass, no passage."
+no_pass = "Pass? Show me the pass, in your hand where I can see it. {ship} doesn't carry stowaways."
+not_here = "She's not alongside yet. Give her a minute."
+aboard = "Company pass for {ship}. Right you are, up you go, and mind the gap."
+
+[report]
+done = "Back in one piece, and before morning too. Well done, {player}. The Company remembers who shows up."
+late = "Morning came and went, {player}. Standard procedure means back by morning. Try to remember that next time."
+failed = "So {ship} made her run without you. The Company doesn't pay for people who aren't there."
+not_yet = "Why are you still here? {ship} isn't going to escort herself."
+next = "There'll be more work soon. Come and see me when the Company has it."

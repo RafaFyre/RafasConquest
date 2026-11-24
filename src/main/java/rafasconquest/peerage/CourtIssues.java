@@ -18,13 +18,14 @@ public final class CourtIssues {
     /** The city groups' keys, in {@link rafasconquest.people.CityFactions#ALL}'s order. */
     public static final List<String> KEYS = List.of("peasantry", "merchant_guilds", "great_houses", "artificers", "learned", "hedgefolk",
             "banks", "chartered_company", "schools_of_progress", "gun_barons", "shield_oath", "faith_chapter", "culture_roots",
-            "trapping_guilds", "winding_rose", "thornwood");
+            "trapping_guilds", "winding_rose", "thornwood", "brotherhood_wheel", "breechwardens");
     /** Each group's zeitgeists, in the same order. */
     private static final List<Set<String>> ZEITGEISTS = List.of(Set.of("commonweal"), Set.of("fortune"), Set.of("custom"),
             Set.of("invention"), Set.of("reason"), Set.of("land"), Set.of("invention", "fortune", "reason"),
             Set.of("invention", "fortune", "reason"), Set.of("invention", "commonweal", "reason"), Set.of("invention", "fortune", "custom"),
             Set.of("invention", "commonweal", "custom"), Set.of("invention", "commonweal", "custom"), Set.of("land", "commonweal", "custom"),
-            Set.of("land", "fortune", "custom"), Set.of("land", "commonweal", "reason"), Set.of("land", "fortune", "reason"));
+            Set.of("land", "fortune", "custom"), Set.of("land", "commonweal", "reason"), Set.of("land", "fortune", "reason"),
+            Set.of("invention", "fortune", "custom"), Set.of("invention", "fortune", "reason"));
     private static final Set<String> LOOKS = Set.of("peasant", "craftsman", "merchant", "noble", "priest", "scholar", "hunter", "soldier", "player");
 
     public record Petitioner(String role, String look, List<String> says) {

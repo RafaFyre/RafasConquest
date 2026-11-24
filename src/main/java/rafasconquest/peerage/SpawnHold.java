@@ -29,6 +29,8 @@ import java.util.UUID;
 public final class SpawnHold {
     /** A place's y on the ground, found once it has loaded. */
     public static final int GROUND = Integer.MIN_VALUE;
+    /** A place's y on the floor under its roof (the first floor below the top), found once it has loaded; the ground if no roof is there. */
+    public static final int INDOORS = Integer.MIN_VALUE + 1;
     private static final TicketType<ChunkPos> TICKET = TicketType.create("rafasconquest_spawn", Comparator.comparingLong(ChunkPos::toLong), 20 * 120);
     /** Ticks a client may take to say its world is in, before the hold lets go anyway. */
     private static final int GIVE_UP = 20 * 30;
@@ -90,6 +92,23 @@ public final class SpawnHold {
         }
     }
 
+    private static int ground(Trip trip) {
+        return trip.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(trip.x), (int) Math.floor(trip.z)) + 1;
+    }
+
+    /** Feet on the floor under the roof: down from just below the top through air to the first solid block. */
+    private static int indoors(Trip trip) {
+        int top = ground(trip);
+        net.minecraft.core.BlockPos.MutableBlockPos at = new net.minecraft.core.BlockPos.MutableBlockPos((int) Math.floor(trip.x), top - 2, (int) Math.floor(trip.z));
+        if (!trip.level.getBlockState(at).isAir()) {
+            return top; // no room under a roof here (built before the hall was): the ground
+        }
+        while (at.getY() > trip.level.getMinBuildHeight() && trip.level.getBlockState(at.below()).isAir()) {
+            at.move(0, -1, 0);
+        }
+        return at.getY();
+    }
+
     @SubscribeEvent
     public static void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
@@ -108,7 +127,7 @@ public final class SpawnHold {
                     }
                 }
             }
-            int y = trip.y != GROUND ? trip.y : trip.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(trip.x), (int) Math.floor(trip.z)) + 1;
+            int y = trip.y == GROUND ? ground(trip) : trip.y == INDOORS ? indoors(trip) : trip.y;
             trip.held = new Vec3(trip.x, y, trip.z);
             player.teleportTo(trip.level, trip.x, y, trip.z, player.getYRot(), player.getXRot());
             if (trip.there != null) {

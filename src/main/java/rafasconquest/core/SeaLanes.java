@@ -294,6 +294,34 @@ public final class SeaLanes {
         return ships;
     }
 
+    /** A ship's voyage now: the lane it sails ({@code from>to}, moored or not) and the ticks until it leaves its mooring (negative once it has). */
+    public record Voyaging(String lane, double leavesIn) {
+    }
+
+    /** Ship {@code id}'s voyage at {@code ticks}, or null if no port has it. */
+    public static Voyaging voyaging(List<Roads.Road> roads, String id, double ticks) {
+        List<Port> ports;
+        synchronized (PLANS) {
+            ports = PLANS.computeIfAbsent(roads, SeaLanes::plan);
+        }
+        int hash = id.lastIndexOf('#');
+        if (hash < 0) {
+            return null;
+        }
+        String name = id.substring(0, hash);
+        int j = Integer.parseInt(id.substring(hash + 1));
+        for (Port port : ports) {
+            if (port.name().equals(name) && j < port.ships()) {
+                synchronized (port) {
+                    ship(port, j, ticks); // brings its voyage up to now
+                    Voyage v = voyage(port, j, port.voyage()[j]);
+                    return new Voyaging(v.leg().lane().key(), port.start()[j] + v.moor() - ticks);
+                }
+            }
+        }
+        return null;
+    }
+
     private static List<Port> plan(List<Roads.Road> roads) {
         Map<String, List<Leg>> legs = new LinkedHashMap<>();
         for (Roads.Road road : roads) {

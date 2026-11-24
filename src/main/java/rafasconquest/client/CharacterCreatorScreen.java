@@ -630,6 +630,20 @@ final class CharacterCreatorScreen extends Screen {
         return false;
     }
 
+    /** The creator left for the pause menu; it comes back as soon as no screen is up ({@link SpawnRoomView}). */
+    @Nullable
+    static CharacterCreatorScreen paused;
+
+    @Override
+    public boolean keyPressed(int key, int scan, int modifiers) {
+        if (key == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE && minecraft != null) {
+            paused = this;
+            minecraft.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true));
+            return true;
+        }
+        return super.keyPressed(key, scan, modifiers);
+    }
+
     @Override
     public boolean isPauseScreen() {
         return false;

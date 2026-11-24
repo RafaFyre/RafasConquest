@@ -44,6 +44,8 @@ public final class ConquestWorldgen {
     public static final DeferredHolder<StructurePieceType, StructurePieceType> CITY_TERRAIN_PIECE =PIECE_TYPES.register("city_terrain", () -> (context, tag) -> new CityTerrainPiece(tag));
     public static final DeferredHolder<StructurePieceType, StructurePieceType> BARRACKS_PIECE = PIECE_TYPES.register("recruitment_post", // the old name, kept so saved worlds load
             () -> (context, tag) -> new BarracksPiece(tag));
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> FACTION_HALL_PIECE = PIECE_TYPES.register("faction_hall",
+            () -> (context, tag) -> new FactionHallPiece(tag));
     public static final DeferredHolder<StructurePieceType, StructurePieceType> NOBLE_PATH_PIECE = PIECE_TYPES.register("noble_path",
             () -> (context, tag) -> new NoblePathPiece(tag));
     public static final DeferredHolder<StructurePieceType, StructurePieceType> GOLD_CHURCH_PIECE = PIECE_TYPES.register("gold_church",
