@@ -30,4 +30,28 @@ public final class WorldFeatures {
         mantraSchools = mantra;
         ages = range;
     }
+
+    private static volatile boolean shapedCities = true;
+    private static volatile boolean polygonWalls = true;
+    private static volatile boolean curvedWalls = true;
+
+    /** Whether cities take their shape from the land (worlds made before that keep square cities). */
+    public static boolean shapedCities() {
+        return shapedCities;
+    }
+
+    /** The city wall types ticked: with both, each city has one or the other. */
+    public static boolean polygonWalls() {
+        return polygonWalls;
+    }
+
+    public static boolean curvedWalls() {
+        return curvedWalls;
+    }
+
+    public static void setCities(boolean shaped, boolean polygon, boolean curved) {
+        shapedCities = shaped;
+        polygonWalls = polygon || !curved; // never neither
+        curvedWalls = curved;
+    }
 }

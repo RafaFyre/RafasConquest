@@ -62,6 +62,19 @@ public final class ConquestEvents {
             rafasconquest.core.CityLayout.publishWallOutsets(rafasconquest.style.CityPlan::wallOutset);
             rafasconquest.core.CityLayout.publishAnnexRegions(rafasconquest.style.CityPlan::annexRegion);
             rafasconquest.core.CityLayout.publishHarbourSides(rafasconquest.worldgen.Harbour::sideOf);
+            // The land as generated, which shapes the cities: read the same way wherever a city's shape is asked for.
+            var random = level.getChunkSource().randomState();
+            rafasconquest.core.CityOutline.publish(new rafasconquest.core.CityOutline.Ground() {
+                @Override
+                public int surface(int x, int z) {
+                    return generator.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, level, random) - 1;
+                }
+
+                @Override
+                public int floor(int x, int z) {
+                    return generator.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, random) - 1;
+                }
+            }, generator.getSeaLevel());
         }
     }
 
@@ -74,6 +87,7 @@ public final class ConquestEvents {
             ConquestRuntime.publishMap(null);
             ConquestRuntime.publishCountryside(null);
             CapitalLayout.setLand(0, null);
+            rafasconquest.core.CityOutline.publish(null, 0);
         }
     }
 

@@ -169,6 +169,9 @@ public final class CityStats {
         CityTerrain.Plan plan = CityGridBuilder.terrainPlan(context(level, new ChunkPos(site.x() >> 4, site.z() >> 4)), site);
         List<String> lines = new ArrayList<>();
         lines.add(String.format("%s at %d, %d: plate y %d", site.capital() ? "Capital city" : "City", site.x(), site.z(), plan.plateY()));
+        rafasconquest.core.CityOutline.Shape shape = rafasconquest.core.CityOutline.of(site);
+        lines.add(String.format("Walls: %s; %d of %d blocks built%s", shape.curved() ? "curved" : "polygon", shape.count(), shape.in().length,
+                shape.full() ? " (the whole square)" : ""));
         for (CityTerrain.Side side : CityTerrain.Side.values()) {
             StringBuilder sb = new StringBuilder();
             StringBuilder carve = new StringBuilder();

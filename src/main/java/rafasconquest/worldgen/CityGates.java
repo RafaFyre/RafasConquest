@@ -23,6 +23,8 @@ import rafasconquest.core.SeatCities;
 public final class CityGates {
     /** How near a player comes before a gate is fitted. */
     private static final int NEAR = 96;
+    /** How far ahead of a player a city's shape is worked out. */
+    private static final int SHAPE_AHEAD = 1500;
     /** How far in from the city's edge, and out past it, the wall is looked for along the avenue. */
     private static final int IN = 14;
     private static final int OUT = 16;
@@ -42,6 +44,10 @@ public final class CityGates {
         for (ServerPlayer player : level.players()) {
             int px = player.getBlockX();
             int pz = player.getBlockZ();
+            // The shapes of cities a player is heading for, worked out in the background before their chunks need them.
+            for (SeatCities.City city : ConquestRuntime.cities().inBox(px - SHAPE_AHEAD, pz - SHAPE_AHEAD, px + SHAPE_AHEAD, pz + SHAPE_AHEAD)) {
+                rafasconquest.core.CityOutline.prefetch(new CityLayout.Site(city.x(), city.z(), false, city.districts()));
+            }
             for (SeatCities.City city : ConquestRuntime.cities().inBox(px - NEAR, pz - NEAR, px + NEAR, pz + NEAR)) {
                 for (Direction out : new Direction[]{Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST}) {
                     BlockPos gate = gate(city, out);

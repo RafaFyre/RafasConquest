@@ -217,7 +217,7 @@ public final class RoadNetwork {
                     chunks.getGenerator(), chunks.getGenerator().getBiomeSource(), chunks.randomState(), level.getStructureManager(),
                     level.getSeed(), new net.minecraft.world.level.ChunkPos(c.x() >> 4, c.z() >> 4), level, b -> true);
             rafasconquest.core.CityTerrain.Plan plan = CityGridBuilder.terrainPlan(ctx, site);
-            rafasconquest.core.CityTerrain.Column col = rafasconquest.core.CityTerrain.column(plan, x - site.originX(), z - site.originZ());
+            rafasconquest.core.CityTerrain.Column col = rafasconquest.core.CityTerrain.column(plan, x - site.originX(), z - site.originZ(), ground - 1);
             // Column heights are top blocks; the generator's are the free block above.
             switch (col.kind()) {
                 case NONE -> {

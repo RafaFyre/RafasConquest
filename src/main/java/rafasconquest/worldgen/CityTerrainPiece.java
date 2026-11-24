@@ -44,8 +44,23 @@ public class CityTerrainPiece extends StructurePiece {
     @org.jetbrains.annotations.Nullable
     private final int[] harbour;
 
+    /**
+     * A shaped city's shape: the blocks it builds, for keeping its wall's blocks; and in {@code wallOnly} mode, the
+     * curved wall this piece lays (on the ground already shaped) instead of shaping any.
+     */
+    @org.jetbrains.annotations.Nullable
+    private final rafasconquest.core.CityOutline.Shape shape;
+    private final boolean wallOnly;
+
     public CityTerrainPiece(CityLayout.Site site, int cellX, int cellZ, CityVariant variant, CityTerrain.Plan plan, int minY, int maxY,
                             CityGridBuilder.@org.jetbrains.annotations.Nullable Platform platform) {
+        this(site, cellX, cellZ, variant, plan, minY, maxY, platform, null);
+    }
+
+    /** With {@code curvedWall}, the piece that lays a cell's share of that city's curved wall, and nothing else. */
+    public CityTerrainPiece(CityLayout.Site site, int cellX, int cellZ, CityVariant variant, CityTerrain.Plan plan, int minY, int maxY,
+                            CityGridBuilder.@org.jetbrains.annotations.Nullable Platform platform,
+                            rafasconquest.core.CityOutline.@org.jetbrains.annotations.Nullable Shape curvedWall) {
         super(ConquestWorldgen.CITY_TERRAIN_PIECE.get(), 0, new BoundingBox(
                 site.originX() + CityTerrain.ownedMin(site.cells(), cellX, plan.outset()), minY, site.originZ() + CityTerrain.ownedMin(site.cells(), cellZ, plan.outset()),
                 site.originX() + CityTerrain.ownedMax(site.cells(), cellX, plan.outset()), maxY,
@@ -59,6 +74,8 @@ public class CityTerrainPiece extends StructurePiece {
         this.platformZ = platform == null ? 0 : platform.z();
         this.annexOnly = false;
         this.harbour = CityLayout.harbourCut(site);
+        this.wallOnly = curvedWall != null;
+        this.shape = curvedWall != null ? curvedWall : rafasconquest.core.CityOutline.of(site);
         setOrientation(null);
     }
 
@@ -76,6 +93,8 @@ public class CityTerrainPiece extends StructurePiece {
         this.platformZ = platform == null ? 0 : platform.z();
         this.annexOnly = annexOnly && platform != null;
         this.harbour = harbour;
+        this.wallOnly = false;
+        this.shape = rafasconquest.core.CityOutline.of(originX, originZ, plan.cells());
         setOrientation(null);
     }
 
@@ -90,6 +109,27 @@ public class CityTerrainPiece extends StructurePiece {
         this.platformZ = tag.getInt("platformZ");
         this.annexOnly = platform != null && tag.getBoolean("annexOnly");
         this.harbour = tag.contains("harbour") ? tag.getIntArray("harbour") : null;
+        this.wallOnly = tag.getBoolean("wallOnly");
+        // Saved before shapes: the square of old, with the mod's straight walls.
+        this.shape = tag.contains("shape") ? new rafasconquest.core.CityOutline.Shape(plan.cells() * CityLayout.BLOCKS_PER_CELL,
+                bits(tag.getByteArray("shape")), tag.getBoolean("curved") ? rafasconquest.core.CityOutline.WallType.CURVED : rafasconquest.core.CityOutline.WallType.POLYGON)
+                : rafasconquest.core.CityOutline.Shape.full(plan.cells() * CityLayout.BLOCKS_PER_CELL, rafasconquest.core.CityOutline.WallType.POLYGON);
+    }
+
+    private static boolean[] bits(byte[] bytes) {
+        boolean[] out = new boolean[bytes.length];
+        for (int i = 0; i < bytes.length; i++) {
+            out[i] = bytes[i] != 0;
+        }
+        return out;
+    }
+
+    private static byte[] bytes(boolean[] bits) {
+        byte[] out = new byte[bits.length];
+        for (int i = 0; i < bits.length; i++) {
+            out[i] = (byte) (bits[i] ? 1 : 0);
+        }
+        return out;
     }
 
     /** A plan saved under {@code prefix}; a city's, with its old defaults, where a size or run is missing. */
@@ -111,7 +151,8 @@ public class CityTerrainPiece extends StructurePiece {
             carveTo[i / segments][i % segments] = i < carve.length ? carve[i] : 0;
         }
         return new CityTerrain.Plan(tag.getInt(prefix + "plateY"), edges, carveTo, cells, outset, size, run,
-                tag.contains(prefix + "levels") ? tag.getIntArray(prefix + "levels") : null);
+                tag.contains(prefix + "levels") ? tag.getIntArray(prefix + "levels") : null,
+                tag.contains(prefix + "outline") ? bits(tag.getByteArray(prefix + "outline")) : null, null);
     }
 
     private static void write(CompoundTag tag, String prefix, CityTerrain.Plan plan) {
@@ -119,6 +160,9 @@ public class CityTerrainPiece extends StructurePiece {
         tag.putInt(prefix + "cells", plan.cells());
         if (plan.levels() != null) {
             tag.putIntArray(prefix + "levels", plan.levels());
+        }
+        if (plan.outline() != null) {
+            tag.putByteArray(prefix + "outline", bytes(plan.outline()));
         }
         tag.putInt(prefix + "outset", plan.outset());
         tag.putInt(prefix + "size", plan.size());
@@ -151,12 +195,25 @@ public class CityTerrainPiece extends StructurePiece {
         if (harbour != null) {
             tag.putIntArray("harbour", harbour);
         }
+        if (shape != null) {
+            tag.putByteArray("shape", bytes(shape.in()));
+            tag.putBoolean("curved", shape.curved());
+        }
+        tag.putBoolean("wallOnly", wallOnly);
     }
 
     @Override
     public void postProcess(WorldGenLevel level, StructureManager structures, ChunkGenerator generator, RandomSource random,
                             BoundingBox chunkBox, ChunkPos chunkPos, BlockPos pivot) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        if (wallOnly) {
+            for (int x = Math.max(boundingBox.minX(), chunkBox.minX()); x <= Math.min(boundingBox.maxX(), chunkBox.maxX()); x++) {
+                for (int z = Math.max(boundingBox.minZ(), chunkBox.minZ()); z <= Math.min(boundingBox.maxZ(), chunkBox.maxZ()); z++) {
+                    curvedWall(level, pos, x, z);
+                }
+            }
+            return;
+        }
         // A styled piece may reach into this cell from the next one, which may be built first: its columns are kept.
         rafasconquest.style.CityPlan.Plan styled = rafasconquest.style.CityPlan.of(originX, originZ, plan.cells());
         for (int x = Math.max(boundingBox.minX(), chunkBox.minX()); x <= Math.min(boundingBox.maxX(), chunkBox.maxX()); x++) {
@@ -164,20 +221,23 @@ public class CityTerrainPiece extends StructurePiece {
                 if (rafasconquest.core.HarbourCut.inBox(harbour, x - originX, z - originZ)) {
                     continue;
                 }
+                // A shaped city eases its ground to the land's own height here.
+                int land = plan.outline() == null ? CityTerrain.LAND_UNKNOWN : solidTop(level, pos, x, z);
                 CityTerrain.Column column;
                 if (platform == null) {
-                    column = CityTerrain.column(plan, x - originX, z - originZ);
+                    column = CityTerrain.column(plan, x - originX, z - originZ, land);
                 } else {
                     // The city's own ground (its box) is its cells' to shape, not the outside district's tiles.
                     if (annexOnly && !platform.inBox(x - platformX, z - platformZ)) {
-                        CityTerrain.Kind own = CityTerrain.column(plan, x - originX, z - originZ).kind();
+                        CityTerrain.Kind own = CityTerrain.column(plan, x - originX, z - originZ, land).kind();
                         if (own != CityTerrain.Kind.SLOPE && own != CityTerrain.Kind.NONE) {
                             continue;
                         }
                     }
-                    column = CityTerrain.column(plan, x - originX, z - originZ, platform, x - platformX, z - platformZ);
+                    column = CityTerrain.column(plan, x - originX, z - originZ, platform, x - platformX, z - platformZ, land);
                 }
-                boolean wall = CityLayout.inWallBand(plan.size(), x - originX, z - originZ);
+                boolean wall = shape == null ? CityLayout.inWallBand(plan.size(), x - originX, z - originZ)
+                        : CityLayout.inWallBand(shape, x - originX, z - originZ);
                 int keep = styled.pieces().isEmpty() && styled.path().isEmpty() ? -1 : styled.top(x - originX, z - originZ);
                 switch (column.kind()) {
                     case PLATE -> flatten(level, pos, x, z, column.low(), wall, keep);
@@ -273,6 +333,42 @@ public class CityTerrainPiece extends StructurePiece {
             level.setBlock(pos.set(x, laid - 1, z), stone, 2);
             level.setBlock(pos.set(x, laid - 2, z), stone, 2);
         }
+    }
+
+    /** The top solid block of a column (below any water or plants). */
+    private static int solidTop(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z) {
+        int solid = level.getHeight(Heightmap.Types.WORLD_SURFACE_WG, x, z) - 1;
+        while (solid > level.getMinBuildHeight() && !isSolidGround(level.getBlockState(pos.set(x, solid, z)))) {
+            solid--;
+        }
+        return solid;
+    }
+
+    /**
+     * A column of the curved wall, on the ground its tile was levelled to: stone brick {@link
+     * rafasconquest.core.CityOutline#CURVE_HEIGHT} high, merlons every other block along its outer edge; where an
+     * avenue passes out through it near the square's edge, a gate arch 5 high under the wall's top 3.
+     */
+    private void curvedWall(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z) {
+        int lx = x - originX;
+        int lz = z - originZ;
+        float d = rafasconquest.core.CityOutline.wallDistance(shape, lx, lz);
+        double half = rafasconquest.core.CityOutline.CURVE_WIDTH / 2.0;
+        if (Float.isNaN(d) || Math.abs(d) > half) {
+            return;
+        }
+        int ground = plan.level(lx, lz);
+        int top = ground + rafasconquest.core.CityOutline.CURVE_HEIGHT;
+        boolean gate = rafasconquest.core.CityOutline.gateArch(shape, lx, lz);
+        BlockState brick = Blocks.STONE_BRICKS.defaultBlockState();
+        for (int y = ground + 1; y <= top; y++) {
+            boolean arch = gate && y <= ground + 5;
+            level.setBlock(pos.set(x, y, z), arch ? Blocks.AIR.defaultBlockState() : brick, 2);
+        }
+        if (d > half - 1 && ((x + z) & 1) == 0) {
+            level.setBlock(pos.set(x, top + 1, z), brick, 2);
+        }
+        level.setBlock(pos.set(x, ground, z), brick, 2); // its footing, the arch's floor too
     }
 
     private static boolean isSolidGround(BlockState state) {

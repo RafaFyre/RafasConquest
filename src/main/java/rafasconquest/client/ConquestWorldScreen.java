@@ -29,7 +29,10 @@ public final class ConquestWorldScreen extends Screen {
     private boolean martialTitles;
     private boolean mantraSchools;
     private Age.Range ages;
+    private boolean polygonWalls;
+    private boolean curvedWalls;
     private final List<Checkbox> ageBoxes = new ArrayList<>();
+    private final List<Checkbox> wallBoxes = new ArrayList<>();
     private AbstractSliderButton slider;
 
     public ConquestWorldScreen(Screen parent) {
@@ -42,6 +45,8 @@ public final class ConquestWorldScreen extends Screen {
         this.martialTitles = choice.martialTitles();
         this.mantraSchools = choice.mantraSchools();
         this.ages = choice.ages();
+        this.polygonWalls = choice.polygonWalls();
+        this.curvedWalls = choice.curvedWalls();
     }
 
     @Override
@@ -126,7 +131,41 @@ public final class ConquestWorldScreen extends Screen {
             addRenderableWidget(box);
         }
         refreshAges();
-        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(x, y + 146, 200, 20).build());
+        // The city wall types: with both ticked, each city has one or the other.
+        wallBoxes.clear();
+        wallBoxes.add(Checkbox.builder(Component.literal("Polygon walls"), font).selected(polygonWalls)
+                .onValueChange((b, ticked) -> {
+                    polygonWalls = ticked;
+                    keep();
+                    refreshWalls();
+                }).build());
+        wallBoxes.add(Checkbox.builder(Component.literal("Curved walls"), font).selected(curvedWalls)
+                .onValueChange((b, ticked) -> {
+                    curvedWalls = ticked;
+                    keep();
+                    refreshWalls();
+                }).build());
+        int wallsWidth = wallBoxes.get(0).getWidth() + gap + wallBoxes.get(1).getWidth();
+        wallBoxes.get(0).setPosition(width / 2 - wallsWidth / 2, y + 146);
+        wallBoxes.get(1).setPosition(width / 2 - wallsWidth / 2 + wallBoxes.get(0).getWidth() + gap, y + 146);
+        wallBoxes.forEach(this::addRenderableWidget);
+        refreshWalls();
+        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose()).bounds(x, y + 170, 200, 20).build());
+    }
+
+    /** The one wall type left ticked can't be unticked: a world always has one. */
+    private void refreshWalls() {
+        boolean[] ticked = {polygonWalls, curvedWalls};
+        String[] tips = {"Straight wall runs from the style's wall files, a tower at every bend",
+                "One smooth wall round the city, built in code"};
+        for (int i = 0; i < 2; i++) {
+            boolean can = !ticked[i] || ticked[1 - i];
+            Checkbox box = wallBoxes.get(i);
+            box.active = can;
+            box.setAlpha(can ? 1f : 0.5f);
+            box.setTooltip(Tooltip.create(Component.literal(tips[i] + (polygonWalls && curvedWalls ? "\nBoth ticked: each city has one or the other"
+                    : can ? "" : "\nA world needs one wall type"))));
+        }
     }
 
     /** Only the ages that can change are clickable (so a box's tick always matches the range); the rest are greyed. */
@@ -151,7 +190,7 @@ public final class ConquestWorldScreen extends Screen {
     }
 
     private void keep() {
-        HorizontalStretch.setPending(new Choice(on, factor, provinceSize, martialTitles, mantraSchools, ages));
+        HorizontalStretch.setPending(new Choice(on, factor, provinceSize, martialTitles, mantraSchools, ages, true, polygonWalls, curvedWalls));
     }
 
     @Override

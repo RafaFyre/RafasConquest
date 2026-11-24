@@ -261,6 +261,9 @@ public class RoadFeature extends Feature<NoneFeatureConfiguration> {
             int half = c.size() / 2 + CityLayout.WALL_OUTSET;
             for (int x = Math.max(x0, c.x() - half); x <= Math.min(x0 + 15, c.x() + half); x++) {
                 for (int z = Math.max(z0, c.z() - half); z <= Math.min(z0 + 15, c.z() + half); z++) {
+                    if (!built(c, x, z)) {
+                        continue;
+                    }
                     int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, x, z);
                     for (int y = top - 1; y >= top - 2; y--) {
                         BlockPos pos = new BlockPos(x, y, z);
@@ -280,8 +283,26 @@ public class RoadFeature extends Feature<NoneFeatureConfiguration> {
         for (SeatCities.City c : ConquestRuntime.cities().inBox(x, z, x, z)) {
             int half = c.size() / 2 + CityLayout.WALL_OUTSET;
             int[] a = c.annex(); // and the ground kept for its outside noble district
-            if (Math.abs(x - c.x()) <= half && Math.abs(z - c.z()) <= half || a != null && x >= a[0] && x <= a[2] && z >= a[1] && z <= a[3]) {
+            if (Math.abs(x - c.x()) <= half && Math.abs(z - c.z()) <= half && built(c, x, z) || a != null && x >= a[0] && x <= a[2] && z >= a[1] && z <= a[3]) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether (x, z) in a city's square lies within 8 blocks of a block it builds: the land it leaves alone keeps its plants. */
+    private static boolean built(SeatCities.City c, int x, int z) {
+        int ox = c.x() - c.size() / 2;
+        int oz = c.z() - c.size() / 2;
+        rafasconquest.core.CityOutline.Shape shape = rafasconquest.core.CityOutline.of(ox, oz, c.districts());
+        if (shape.full()) {
+            return true;
+        }
+        for (int dx = -8; dx <= 8; dx += 16) {
+            for (int dz = -8; dz <= 8; dz += 16) {
+                if (shape.has(Math.floorDiv(x - ox + dx, CityLayout.ROAD_PERIOD), Math.floorDiv(z - oz + dz, CityLayout.ROAD_PERIOD))) {
+                    return true;
+                }
             }
         }
         return false;

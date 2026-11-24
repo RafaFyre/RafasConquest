@@ -63,11 +63,18 @@ public final class HorizontalStretch {
      * titles (Sword Gods, Sword Kings, Sword Saints) and the mantra schools (an offensive magic system of ten schools),
      * and which ages its nations research through.
      */
-    public record Choice(boolean on, int factor, int provinceSize, boolean martialTitles, boolean mantraSchools, Age.Range ages) {
+    public record Choice(boolean on, int factor, int provinceSize, boolean martialTitles, boolean mantraSchools, Age.Range ages,
+                         boolean shapedCities, boolean polygonWalls, boolean curvedWalls) {
         public Choice {
             ages = ages == null ? Age.Range.DEFAULT : ages;
             factor = Math.max(MIN, Math.min(MAX, factor));
             provinceSize = Math.max(MIN_PROVINCE_SIZE, Math.min(MAX_PROVINCE_SIZE, provinceSize));
+            polygonWalls = polygonWalls || !curvedWalls; // never neither
+        }
+
+        /** A new world's: cities shaped by the land, both wall types. */
+        public Choice(boolean on, int factor, int provinceSize, boolean martialTitles, boolean mantraSchools, Age.Range ages) {
+            this(on, factor, provinceSize, martialTitles, mantraSchools, ages, true, true, true);
         }
     }
 
@@ -120,7 +127,7 @@ public final class HorizontalStretch {
         if (choice == null) {
             boolean made = hasChunks(root.resolve("region"));
             Choice wanted = pending;
-            choice = made ? new Choice(false, MIN, MIN_PROVINCE_SIZE, true, true, Age.Range.DEFAULT) : wanted != null ? wanted : defaultChoice();
+            choice = made ? new Choice(false, MIN, MIN_PROVINCE_SIZE, true, true, Age.Range.DEFAULT, false, true, false) : wanted != null ? wanted : defaultChoice();
             write(file, choice);
         }
         pending = null;
@@ -128,6 +135,7 @@ public final class HorizontalStretch {
         // The province size first: the map, drawn when the overworld loads, is laid out with it.
         ProvinceMap.setSize(choice.provinceSize());
         WorldFeatures.set(choice.martialTitles(), choice.mantraSchools(), choice.ages());
+        WorldFeatures.setCities(choice.shapedCities(), choice.polygonWalls(), choice.curvedWalls());
         RafasConquest.LOGGER.info("[world] province size {}: provinces {} blocks apart", choice.provinceSize(), ProvinceMap.spacing());
         if (!choice.on() || choice.factor() == MIN) {
             RafasConquest.LOGGER.info("[world] horizontal stretch off");
@@ -316,7 +324,11 @@ public final class HorizontalStretch {
                     Boolean.parseBoolean(p.getProperty("martialTitles", "true")),
                     Boolean.parseBoolean(p.getProperty("mantraSchools", "true")),
                     new Age.Range(Age.parse(p.getProperty("firstAge"), Age.Range.DEFAULT.first()),
-                            Age.parse(p.getProperty("lastAge"), Age.Range.DEFAULT.last())));
+                            Age.parse(p.getProperty("lastAge"), Age.Range.DEFAULT.last())),
+                    // Worlds made before shaped cities keep their square ones and the mod's straight walls.
+                    Boolean.parseBoolean(p.getProperty("shapedCities", "false")),
+                    Boolean.parseBoolean(p.getProperty("polygonWalls", "true")),
+                    Boolean.parseBoolean(p.getProperty("curvedWalls", "false")));
         } catch (IOException | RuntimeException e) {
             return null;
         }
@@ -331,6 +343,9 @@ public final class HorizontalStretch {
         p.setProperty("mantraSchools", Boolean.toString(choice.mantraSchools()));
         p.setProperty("firstAge", choice.ages().first().name());
         p.setProperty("lastAge", choice.ages().last().name());
+        p.setProperty("shapedCities", Boolean.toString(choice.shapedCities()));
+        p.setProperty("polygonWalls", Boolean.toString(choice.polygonWalls()));
+        p.setProperty("curvedWalls", Boolean.toString(choice.curvedWalls()));
         try {
             Files.createDirectories(file.getParent());
             try (Writer out = Files.newBufferedWriter(file)) {

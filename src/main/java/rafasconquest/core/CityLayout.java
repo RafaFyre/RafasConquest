@@ -50,11 +50,7 @@ public final class CityLayout {
      * leaves open: 2 + 15 × 32 + 5 = 487 closes exactly. {@code quarterTurns} rotates the template (whose outer face
      * is template z = 0) clockwise.
      */
-    public record WallSegment(Side side, int index, int originX, int originZ, int quarterTurns, boolean gate) {
-        public boolean corner() {
-            return index == 0;
-        }
-
+    public record WallSegment(Side side, int index, int originX, int originZ, int quarterTurns, boolean gate, boolean corner, int blockX, int blockZ) {
         /** Template length along the wall. */
         public int length() {
             return ROAD_PERIOD + (corner() ? WALL_OUTSET : 0);
@@ -132,6 +128,11 @@ public final class CityLayout {
 
     public static void publishWallOutsets(java.util.function.ToIntFunction<Site> outsets) {
         wallOutsets = outsets;
+    }
+
+    /** How far a city's wall stands out past its square. */
+    public static int wallOutset(Site site) {
+        return wallOutsets.applyAsInt(site);
     }
 
     /**
@@ -255,12 +256,36 @@ public final class CityLayout {
         return wallSegments(CELLS_PER_SIDE);
     }
 
-    /** All wall segments of a city {@code cells} cells a side. */
+    /** All wall segments of a square city {@code cells} cells a side. */
     public static List<WallSegment> wallSegments(int cells) {
+        return wallSegments(CityOutline.Shape.full(cells * BLOCKS_PER_CELL, CityOutline.WallType.POLYGON));
+    }
+
+    /**
+     * All wall segments along a city's shape, clockwise: one on each block edge of its edge, on that edge's road and
+     * {@link #WALL_OUTSET} past it. The first after an outward bend is a corner, starting {@link #WALL_OUTSET} early to
+     * close it; after an inward bend the segments overlap by as much. The gates stand where the avenues meet the square.
+     */
+    public static List<WallSegment> wallSegments(CityOutline.Shape shape) {
         List<WallSegment> all = new ArrayList<>();
-        for (Side side : Side.values()) {
-            for (int j = 0; j < cells * BLOCKS_PER_CELL; j++) {
-                all.add(wallSegment(cells, side, j));
+        int blocks = shape.blocks();
+        int gate = blocks / 2;
+        int out = WALL_OUTSET;
+        for (CityOutline.Run run : CityOutline.runs(shape)) {
+            boolean edge = CityOutline.onSquareEdge(run, blocks);
+            for (int k = 0; k < run.length(); k++) {
+                int[] b = run.block(k);
+                boolean corner = k == 0 && run.convexStart();
+                int lead = corner ? out : 0;
+                int line = run.line() * ROAD_PERIOD;
+                all.add(switch (run.face()) {
+                    case NORTH -> new WallSegment(run.face(), k, b[0] * ROAD_PERIOD - lead, line - out, 0, edge && b[0] == gate, corner, b[0], b[1]);
+                    case EAST -> new WallSegment(run.face(), k, line + ROAD_WIDTH - 1 + out, b[1] * ROAD_PERIOD - lead, 1, edge && b[1] == gate, corner, b[0], b[1]);
+                    case SOUTH -> new WallSegment(run.face(), k, (b[0] + 1) * ROAD_PERIOD + ROAD_WIDTH - 1 + lead, line + ROAD_WIDTH - 1 + out, 2,
+                            edge && b[0] == gate - 1, corner, b[0], b[1]);
+                    case WEST -> new WallSegment(run.face(), k, line - out, (b[1] + 1) * ROAD_PERIOD + ROAD_WIDTH - 1 + lead, 3,
+                            edge && b[1] == gate - 1, corner, b[0], b[1]);
+                });
             }
         }
         return all;
@@ -272,45 +297,36 @@ public final class CityLayout {
     }
 
     public static List<WallSegment> wallSegments(int cells, int cellX, int cellZ) {
+        return wallSegments(CityOutline.Shape.full(cells * BLOCKS_PER_CELL, CityOutline.WallType.POLYGON), cellX, cellZ);
+    }
+
+    /** The wall segments a cell builds: those on the edges of its own blocks. */
+    public static List<WallSegment> wallSegments(CityOutline.Shape shape, int cellX, int cellZ) {
         List<WallSegment> mine = new ArrayList<>();
-        for (WallSegment seg : wallSegments(cells)) {
-            int[] cell = wallCell(cells, seg);
-            if (cell[0] == cellX && cell[1] == cellZ) {
+        for (WallSegment seg : wallSegments(shape)) {
+            if (seg.blockX() / BLOCKS_PER_CELL == cellX && seg.blockZ() / BLOCKS_PER_CELL == cellZ) {
                 mine.add(seg);
             }
         }
         return mine;
     }
 
-    static WallSegment wallSegment(Side side, int j) {
-        return wallSegment(CELLS_PER_SIDE, side, j);
+    /** The side a port city's harbour faces, or null for an inland city. */
+    public static Side harbourSide(Site site) {
+        return harbourSides.apply(site);
     }
 
-    static WallSegment wallSegment(int cells, Side side, int j) {
-        int blocks = cells * BLOCKS_PER_CELL;
-        int far = blocks * ROAD_PERIOD + ROAD_WIDTH - 1;
-        int out = WALL_OUTSET;
-        int gate = blocks / 2;
-        // A corner segment starts WALL_OUTSET early; every other one starts on its road.
-        int step = j * ROAD_PERIOD - (j == 0 ? out : 0);
-        return switch (side) {
-            case NORTH -> new WallSegment(side, j, step, -out, 0, j == gate);
-            case EAST -> new WallSegment(side, j, far + out, step, 1, j == gate);
-            // South and west run back toward the origin, so road k is met by segment (blocks - k).
-            case SOUTH -> new WallSegment(side, j, far - step, far + out, 2, j == blocks - gate);
-            case WEST -> new WallSegment(side, j, -out, far - step, 3, j == blocks - gate);
-        };
-    }
-
-    private static int[] wallCell(int cells, WallSegment seg) {
-        int along = seg.index() / BLOCKS_PER_CELL;
-        int last = cells - 1;
-        return switch (seg.side()) {
-            case NORTH -> new int[]{along, 0};
-            case EAST -> new int[]{last, along};
-            case SOUTH -> new int[]{last - along, last};
-            case WEST -> new int[]{0, last - along};
-        };
+    /**
+     * City-local {minX, maxX, minZ, maxZ} of what block (bx, bz) of a shaped city can build on: as
+     * {@link #blockSpan(int, int)}, less the ring road along each side its shape's edge (the wall) runs.
+     */
+    public static int[] blockSpan(CityOutline.Shape shape, int bx, int bz) {
+        int avenue = shape.blocks() / 2 - 1;
+        int x0 = blockStart(bx) + (shape.has(bx - 1, bz) ? 0 : RING_ROAD_WIDTH);
+        int x1 = blockStart(bx) + ROAD_PERIOD - ROAD_WIDTH - 1 - (shape.has(bx + 1, bz) ? 0 : RING_ROAD_WIDTH) - (bx == avenue ? AVENUE_EXTRA : 0);
+        int z0 = blockStart(bz) + (shape.has(bx, bz - 1) ? 0 : RING_ROAD_WIDTH);
+        int z1 = blockStart(bz) + ROAD_PERIOD - ROAD_WIDTH - 1 - (shape.has(bx, bz + 1) ? 0 : RING_ROAD_WIDTH) - (bz == avenue ? AVENUE_EXTRA : 0);
+        return new int[]{x0, x1, z0, z1};
     }
 
     /**
@@ -340,11 +356,42 @@ public final class CityLayout {
         return localX < ROAD_WIDTH || localZ < ROAD_WIDTH || localX >= inner || localZ >= inner;
     }
 
+    /**
+     * True if city-local (x, z) lies on a shaped city's wall: within the curved wall's thickness, or on an edge road of
+     * its shape and {@link #WALL_OUTSET} either side (a little generous at the bends).
+     */
+    public static boolean inWallBand(CityOutline.Shape shape, int lx, int lz) {
+        if (shape.curved()) {
+            return Math.abs(CityOutline.wallDistance(shape, lx, lz)) <= CityOutline.CURVE_WIDTH / 2.0;
+        }
+        int out = WALL_OUTSET;
+        for (int i = Math.floorDiv(lx - ROAD_WIDTH + 1 - out, ROAD_PERIOD); i <= Math.floorDiv(lx + out, ROAD_PERIOD); i++) {
+            for (int b = Math.floorDiv(lz - ROAD_WIDTH + 1 - out, ROAD_PERIOD); b <= Math.floorDiv(lz + out, ROAD_PERIOD); b++) {
+                // A west/east edge on road line i beside block row b, and a north/south one on road line i beside block column b.
+                boolean xs = lx >= i * ROAD_PERIOD - out && lx <= i * ROAD_PERIOD + ROAD_WIDTH - 1 + out;
+                boolean zs = lz >= b * ROAD_PERIOD - out && lz <= (b + 1) * ROAD_PERIOD + ROAD_WIDTH - 1 + out;
+                if (xs && zs && shape.has(i - 1, b) != shape.has(i, b)) {
+                    return true;
+                }
+            }
+        }
+        for (int j = Math.floorDiv(lz - ROAD_WIDTH + 1 - out, ROAD_PERIOD); j <= Math.floorDiv(lz + out, ROAD_PERIOD); j++) {
+            for (int b = Math.floorDiv(lx - ROAD_WIDTH + 1 - out, ROAD_PERIOD); b <= Math.floorDiv(lx + out, ROAD_PERIOD); b++) {
+                boolean zs = lz >= j * ROAD_PERIOD - out && lz <= j * ROAD_PERIOD + ROAD_WIDTH - 1 + out;
+                boolean xs = lx >= b * ROAD_PERIOD - out && lx <= (b + 1) * ROAD_PERIOD + ROAD_WIDTH - 1 + out;
+                if (xs && zs && shape.has(b, j - 1) != shape.has(b, j)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** The city whose wall band contains world (x, z), if any. */
     public static Optional<Site> wallAt(long seed, WorldSettings s, int x, int z) {
-        int r = MAX_HALF_EXTENT + WALL_OUTSET + 1;
+        int r = MAX_HALF_EXTENT + WALL_OUTSET + 1 + CityOutline.CURVE_OUT + CityOutline.CURVE_WIDTH;
         for (Site city : allSitesInBox(seed, s, x - r, z - r, x + r, z + r)) {
-            if (inWallBand(city.size(), x - city.originX(), z - city.originZ())) {
+            if (inWallBand(CityOutline.of(city), x - city.originX(), z - city.originZ())) {
                 return Optional.of(city);
             }
         }

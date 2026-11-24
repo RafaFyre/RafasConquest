@@ -126,6 +126,12 @@ public final class BarracksPeople {
                 yaw = 0;
             } else {
                 CityLayout.Site site = new CityLayout.Site(hold.x(), hold.z(), false, cells);
+                // Only a city this chunk lies in: its plan needs its shape, read from the land, far too costly to ask
+                // of every city in the world each time a chunk loads.
+                int margin = site.halfExtent() + 16;
+                if (Math.abs(chunk.getPos().getMiddleBlockX() - site.x()) > margin || Math.abs(chunk.getPos().getMiddleBlockZ() - site.z()) > margin) {
+                    continue;
+                }
                 if (rafasconquest.style.CityPlan.palaceStands(site)) {
                     continue; // a style's Palace stands here: its Character Markers bring its people
                 }
@@ -187,6 +193,11 @@ public final class BarracksPeople {
             rafasconquest.map.BaseMap.Nation sanctum = map.nations().get(o.nation());
             if (map.holders()[sanctum.seat()] != o.nation()) {
                 continue; // fallen
+            }
+            // Only a sanctum whose people could stand in this chunk: finding its middle reads its city's plan.
+            int far = CityLayout.MAX_HALF_EXTENT + 128;
+            if (Math.abs(chunk.getPos().getMiddleBlockX() - sanctum.x()) > far || Math.abs(chunk.getPos().getMiddleBlockZ() - sanctum.z()) > far) {
+                continue;
             }
             int[] middle = sanctumMiddle(level, data, sanctum);
             java.util.Random random = new java.util.Random(level.getSeed() ^ sanctum.seat() * 0x5A1C7L);

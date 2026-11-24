@@ -29,7 +29,12 @@ final class CityGuards {
         int r = CityLayout.MAX_HALF_EXTENT + CityLayout.WALL_OUTSET + 1;
         int spawned = 0;
         for (CityLayout.Site site : CityLayout.allSitesInBox(level.getSeed(), data.settings(), minX - r, minZ - r, minX + 15 + r, minZ + 15 + r)) {
-            for (CityLayout.WallSegment seg : CityLayout.wallSegments(site.cells())) {
+            rafasconquest.core.CityOutline.Shape shape = rafasconquest.core.CityOutline.of(site);
+            if (shape.curved()) {
+                spawned += postCurve(level, chunk, data, precomputer, recruits, site, shape);
+                continue;
+            }
+            for (CityLayout.WallSegment seg : CityLayout.wallSegments(shape)) {
                 // A corner segment's posts sit as on any other segment, past its lead.
                 int lead = seg.length() - WallTemplates.LENGTH;
                 for (int postX : WallTemplates.GUARD_X) {
@@ -51,6 +56,49 @@ final class CityGuards {
                         spawned++;
                     }
                 }
+            }
+        }
+        return spawned;
+    }
+
+    /** Blocks along a curved wall between its guards. */
+    private static final double CURVE_POST = 11;
+
+    /** A curved wall's guards: one every {@link #CURVE_POST} blocks along its middle line, facing out from it. */
+    private static int postCurve(ServerLevel level, LevelChunk chunk, ConquestSavedData data, PoiPrecomputer precomputer, RecruitsBridge recruits,
+                                 CityLayout.Site site, rafasconquest.core.CityOutline.Shape shape) {
+        int minX = chunk.getPos().getMinBlockX();
+        int minZ = chunk.getPos().getMinBlockZ();
+        java.util.List<double[]> line = rafasconquest.core.CityOutline.curve(shape);
+        int spawned = 0;
+        double walked = 0;
+        for (int k = 0; k < line.size(); k++) {
+            double[] a = line.get(k);
+            double[] b = line.get((k + 1) % line.size());
+            double step = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            walked += step;
+            if (walked < CURVE_POST) {
+                continue;
+            }
+            walked = 0;
+            int x = site.originX() + (int) Math.floor(a[0]);
+            int z = site.originZ() + (int) Math.floor(a[1]);
+            if (x < minX || x > minX + 15 || z < minZ || z > minZ + 15) {
+                continue;
+            }
+            int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);
+            BlockPos post = new BlockPos(x, top + 1, z);
+            if (data.guardSpawned(post) || !isWall(chunk.getBlockState(post.below()))) {
+                continue;
+            }
+            Faction owner = CityBanners.owner(data, precomputer, site);
+            // Outward is the line's left: walking (dx, dz), (dz, -dx). A yaw faces (-sin, cos): 0 south, 180 north, -90 east.
+            double ox = b[1] - a[1];
+            double oz = -(b[0] - a[0]);
+            float yaw = (float) Math.toDegrees(Math.atan2(-ox, oz));
+            if (owner != null && recruits.spawnWallGuard(owner, post, yaw)) {
+                data.markGuardSpawned(post);
+                spawned++;
             }
         }
         return spawned;

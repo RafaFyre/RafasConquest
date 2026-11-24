@@ -1,5 +1,6 @@
 package rafasconquest.core;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -86,7 +87,23 @@ public final class CityTerrain {
      * for a city's), and {@code run} how many blocks out the easing goes for each block up: 2 for a city; negative,
      * blocks up for each one out: -3 for an outside noble district's platform ({@link NobleAnnex}), a cliff face.
      */
-    public record Plan(int plateY, Edge[][] edges, int[][] carveTo, int cells, int outset, int size, int run, int[] levels) {
+    public record Plan(int plateY, Edge[][] edges, int[][] carveTo, int cells, int outset, int size, int run, int[] levels,
+                       boolean[] outline, int[] nearest) {
+        /**
+         * A shaped city's plan ({@code outline}: its {@link CityOutline.Shape}'s blocks): {@code nearest} is worked out
+         * here, each tile's nearest built tile (itself if built), so a column eases from the ground nearest it.
+         */
+        public Plan {
+            if (outline != null && nearest == null && levels != null) {
+                int margin = run < 0 ? PLATFORM_MARGIN : BOX_MARGIN;
+                nearest = nearestBuilt(built(outline, cells * CityLayout.BLOCKS_PER_CELL, outset, -outset - margin, size - 1 + outset + margin));
+            }
+        }
+
+        public Plan(int plateY, Edge[][] edges, int[][] carveTo, int cells, int outset, int size, int run, int[] levels) {
+            this(plateY, edges, carveTo, cells, outset, size, run, levels, null, null);
+        }
+
         /** A plan with no tile field: the plate everywhere. */
         public Plan(int plateY, Edge[][] edges, int[][] carveTo, int cells, int outset, int size, int run) {
             this(plateY, edges, carveTo, cells, outset, size, run, null);
@@ -166,13 +183,91 @@ public final class CityTerrain {
         @Override
         public boolean equals(Object o) {
             return o instanceof Plan p && p.plateY == plateY && p.cells == cells && p.outset == outset && p.size == size && p.run == run
-                    && Arrays.deepEquals(p.edges, edges) && Arrays.deepEquals(p.carveTo, carveTo) && Arrays.equals(p.levels, levels);
+                    && Arrays.deepEquals(p.edges, edges) && Arrays.deepEquals(p.carveTo, carveTo) && Arrays.equals(p.levels, levels)
+                    && Arrays.equals(p.outline, outline);
         }
 
         @Override
         public int hashCode() {
-            return 31 * (31 * (31 * (31 * (31 * plateY + cells) + outset) + size * 7 + run) + Arrays.deepHashCode(edges)) + Arrays.deepHashCode(carveTo) + 7 * Arrays.hashCode(levels);
+            return 31 * (31 * (31 * (31 * (31 * plateY + cells) + outset) + size * 7 + run) + Arrays.deepHashCode(edges)) + Arrays.deepHashCode(carveTo)
+                    + 7 * Arrays.hashCode(levels) + 13 * Arrays.hashCode(outline);
         }
+    }
+
+    /** How far past a shaped city's wall its ground stays flat, and how far past that it eases to meet the land. */
+    public static final int FLAT = 12;
+    public static final int EASE_REACH = 48;
+
+    /**
+     * A shaped city's built tiles, n × n over its box ({@code boxMin}..{@code boxMax}): those touching a block it
+     * builds (with its roads) or within its wall and {@link #FLAT} past it.
+     */
+    static boolean[] built(boolean[] outline, int blocks, int outset, int boxMin, int boxMax) {
+        int[] dist = fromBlocks(outline, blocks, boxMin, boxMax);
+        int reach = (outset + FLAT + TILE - 1) / TILE;
+        boolean[] built = new boolean[dist.length];
+        for (int k = 0; k < built.length; k++) {
+            built[k] = dist[k] <= reach;
+        }
+        return built;
+    }
+
+    /** Each tile of the box's distance, in tiles, from one touching a block the city builds (with its roads): 0 if it does. */
+    static int[] fromBlocks(boolean[] outline, int blocks, int boxMin, int boxMax) {
+        int t0 = Math.floorDiv(boxMin, TILE);
+        int n = Math.floorDiv(boxMax, TILE) - t0 + 1;
+        int inf = 1 << 24;
+        int[] dist = new int[n * n];
+        Arrays.fill(dist, inf);
+        for (int bz = 0; bz < blocks; bz++) {
+            for (int bx = 0; bx < blocks; bx++) {
+                if (!outline[bz * blocks + bx]) {
+                    continue;
+                }
+                // The block and its roads all round.
+                int a0 = Math.floorDiv(bx * CityLayout.ROAD_PERIOD, TILE) - t0;
+                int a1 = Math.floorDiv((bx + 1) * CityLayout.ROAD_PERIOD + CityLayout.ROAD_WIDTH - 1, TILE) - t0;
+                int b0 = Math.floorDiv(bz * CityLayout.ROAD_PERIOD, TILE) - t0;
+                int b1 = Math.floorDiv((bz + 1) * CityLayout.ROAD_PERIOD + CityLayout.ROAD_WIDTH - 1, TILE) - t0;
+                for (int j = Math.max(0, b0); j <= Math.min(n - 1, b1); j++) {
+                    for (int i = Math.max(0, a0); i <= Math.min(n - 1, a1); i++) {
+                        dist[j * n + i] = 0;
+                    }
+                }
+            }
+        }
+        lowestAbove(dist, n); // tiles from the nearest such tile
+        return dist;
+    }
+
+    /** Each tile's nearest built tile (by tiles, diagonals as near as straight), itself if built. */
+    static int[] nearestBuilt(boolean[] built) {
+        int n = (int) Math.round(Math.sqrt(built.length));
+        int[] nearest = new int[built.length];
+        Arrays.fill(nearest, -1);
+        ArrayDeque<Integer> open = new ArrayDeque<>();
+        for (int k = 0; k < built.length; k++) {
+            if (built[k]) {
+                nearest[k] = k;
+                open.add(k);
+            }
+        }
+        while (!open.isEmpty()) {
+            int k = open.poll();
+            int i = k % n;
+            int j = k / n;
+            for (int dj = -1; dj <= 1; dj++) {
+                for (int di = -1; di <= 1; di++) {
+                    int a = i + di;
+                    int b = j + dj;
+                    if (a >= 0 && b >= 0 && a < n && b < n && nearest[b * n + a] < 0) {
+                        nearest[b * n + a] = nearest[k];
+                        open.add(b * n + a);
+                    }
+                }
+            }
+        }
+        return nearest;
     }
 
     /** A city {@code cells} cells a side: its side in blocks, the box's far edge, and the stretches along each side. */
@@ -245,19 +340,56 @@ public final class CityTerrain {
 
     /** The same, with {@code pins} laid in order over the tile field. */
     public static Plan plan(CityLayout.Site site, Heights heights, int seaLevel, int outset, boolean port, List<Pin> pins) {
+        return plan(site, heights, seaLevel, outset, port, pins, null);
+    }
+
+    /**
+     * The same for a shaped city ({@code outline} its {@link CityOutline.Shape}'s blocks; null for the whole square of
+     * old): only its built tiles are levelled, the land beyond them left out of the field and eased to.
+     */
+    public static Plan plan(CityLayout.Site site, Heights heights, int seaLevel, int outset, boolean port, List<Pin> pins, boolean[] outline) {
         int cells = site.cells();
         Plan box = new Plan(0, null, null, cells, outset); // only its box and reach are read
         int boxMin = box.boxMin();
         int boxMax = box.boxMax();
         List<Integer> samples = new ArrayList<>();
-        for (int lx = boxMin; lx <= boxMax; lx = next(lx, boxMax)) {
-            for (int lz = boxMin; lz <= boxMax; lz = next(lz, boxMax)) {
-                samples.add(heights.at(site.originX() + lx, site.originZ() + lz));
+        if (outline != null) {
+            // A shaped city's median from the tile field's own readings (and the shape's, which share them): none extra.
+            int n = box.tiles();
+            for (int j = 0; j < n; j += SAMPLE_TILES) {
+                for (int i = 0; i < n; i += SAMPLE_TILES) {
+                    samples.add(heights.at(site.originX() + sampleAt(box, i), site.originZ() + sampleAt(box, j)));
+                }
+            }
+        } else {
+            for (int lx = boxMin; lx <= boxMax; lx = next(lx, boxMax)) {
+                for (int lz = boxMin; lz <= boxMax; lz = next(lz, boxMax)) {
+                    samples.add(heights.at(site.originX() + lx, site.originZ() + lz));
+                }
             }
         }
         samples.sort(Integer::compare);
         int plate = port ? seaLevel - 1 : Math.max(seaLevel - 1, samples.get(samples.size() / 2));
-        int[] levels = levels(site.originX(), site.originZ(), heights, seaLevel - 1, plate, box, pins);
+        // Only the land under the city's own blocks shapes its ground: the flat margin past its wall, which may run up
+        // onto a mountain's foot, takes the level it is given.
+        boolean[] core = null;
+        if (outline != null) {
+            int[] dist = fromBlocks(outline, site.blocksPerSide(), boxMin, boxMax);
+            core = new boolean[dist.length];
+            for (int k = 0; k < dist.length; k++) {
+                core[k] = dist[k] == 0;
+            }
+        }
+        int[] levels = levels(site.originX(), site.originZ(), heights, seaLevel - 1, plate, box, pins, core);
+        if (outline != null) {
+            // A shaped city eases each column to its own land: the square's stretches, read along rays far out past
+            // every side (more than half a city's readings), are never used. Kept as plain carves for the save format.
+            Edge[][] edges = new Edge[Side.values().length][box.segments()];
+            for (Edge[] side : edges) {
+                Arrays.fill(side, Edge.CARVE);
+            }
+            return new Plan(plate, edges, new int[Side.values().length][box.segments()], cells, outset, box.size(), box.run(), levels, outline, null);
+        }
         return edges(site.originX(), site.originZ(), heights, new Plan(plate, null, null, cells, outset, box.size(), box.run(), levels));
     }
 
@@ -268,14 +400,17 @@ public final class CityTerrain {
      * tile of them.
      */
     static int[] levels(int originX, int originZ, Heights heights, int floor, int plate, Plan box, List<Pin> pins) {
+        return levels(originX, originZ, heights, floor, plate, box, pins, null);
+    }
+
+    /** The same; where {@code built} is given, only its tiles' land counts (a mountain left outside pulls none up). */
+    static int[] levels(int originX, int originZ, Heights heights, int floor, int plate, Plan box, List<Pin> pins, boolean[] built) {
         int n = box.tiles();
         int t0 = box.tile0();
         int[] read = new int[n * n];
         for (int j = 0; j < n; j += SAMPLE_TILES) {
             for (int i = 0; i < n; i += SAMPLE_TILES) {
-                int lx = Math.max(box.boxMin(), Math.min(box.boxMax(), (t0 + i) * TILE + TILE / 2));
-                int lz = Math.max(box.boxMin(), Math.min(box.boxMax(), (t0 + j) * TILE + TILE / 2));
-                read[j * n + i] = Math.max(floor, heights.at(originX + lx, originZ + lz));
+                read[j * n + i] = Math.max(floor, heights.at(originX + sampleAt(box, i), originZ + sampleAt(box, j)));
             }
         }
         int[] above = new int[n * n];
@@ -284,6 +419,10 @@ public final class CityTerrain {
             for (int i = 0; i < n; i++) {
                 above[j * n + i] = read[(j - j % SAMPLE_TILES) * n + i - i % SAMPLE_TILES];
                 below[j * n + i] = -above[j * n + i];
+                if (built != null && !built[j * n + i]) {
+                    above[j * n + i] = 1 << 24;
+                    below[j * n + i] = 1 << 24;
+                }
             }
         }
         lowestAbove(above, n);
@@ -318,6 +457,19 @@ public final class CityTerrain {
             }
         }
         return levels;
+    }
+
+    /** City-local position, along one axis, where the tile field reads tile {@code i}'s land: its middle, held in the box. */
+    static int sampleAt(Plan box, int i) {
+        return Math.max(box.boxMin(), Math.min(box.boxMax(), (box.tile0() + i) * TILE + TILE / 2));
+    }
+
+    /**
+     * The city-local position the tile field's readings start from, along either axis, for a city whose wall stands
+     * {@code outset} out: they lie at it plus every {@code 2 * TILE}, so another survey can read the same points.
+     */
+    public static int firstSample(int outset) {
+        return Math.floorDiv(-outset - BOX_MARGIN, TILE) * TILE + TILE / 2;
     }
 
     /** A tile left out of {@link #field}: neither land to level nor ground already fixed. */
@@ -517,10 +669,15 @@ public final class CityTerrain {
      * the platform's easing and the city's merge as one.
      */
     public static Column column(Plan city, int lx, int lz, Plan platform, int px, int pz) {
+        return column(city, lx, lz, platform, px, pz, LAND_UNKNOWN);
+    }
+
+    /** The same, {@code land} the column's own ground (its top solid block), which a shaped city eases to. */
+    public static Column column(Plan city, int lx, int lz, Plan platform, int px, int pz, int land) {
         if (platform.inBox(px, pz)) {
             return column(platform, px, pz);
         }
-        Column c = column(city, lx, lz);
+        Column c = column(city, lx, lz, land);
         Column p = column(platform, px, pz);
         // The platform's easing runs on over the city's flat zone where it stands above it, not cut off into a cliff.
         if (c.kind() == Kind.PLATE && p.kind() == Kind.SLOPE && p.low() > c.low()) {
@@ -544,6 +701,22 @@ public final class CityTerrain {
     }
 
     public static Column column(Plan plan, int lx, int lz) {
+        return column(plan, lx, lz, LAND_UNKNOWN);
+    }
+
+    /** A column's ground not known: a shaped city's easing then keeps to its gentle slope and never fills. */
+    public static final int LAND_UNKNOWN = Integer.MIN_VALUE;
+
+    /**
+     * What to do with a column, {@code land} its own ground (top solid block). A shaped city's built tiles are flat;
+     * past them the ground eases from the nearest built tile's level to the land over {@link #EASE_REACH} blocks: no
+     * steeper than 1 up per 2 out, unless the land is further off than that, when the slope takes it in a straight line
+     * from the city's ground to the land's, so it always meets it. The old square city's box and its edges otherwise.
+     */
+    public static Column column(Plan plan, int lx, int lz, int land) {
+        if (plan.outline() != null && plan.levels() != null) {
+            return eased(plan, lx, lz, land);
+        }
         int boxMin = plan.boxMin();
         int boxMax = plan.boxMax();
         int dx = lx < boxMin ? boxMin - lx : lx > boxMax ? lx - boxMax : 0;
@@ -584,6 +757,37 @@ public final class CityTerrain {
         }
         int gentle = plan.rise(d);
         return new Column(Kind.SLOPE, plate - fillDrop(d, target, gentle), plate + carveRise(d, target, gentle), fill);
+    }
+
+    private static Column eased(Plan plan, int lx, int lz, int land) {
+        int n = plan.tiles();
+        int t0 = plan.tile0();
+        int i = Math.max(0, Math.min(n - 1, Math.floorDiv(lx, TILE) - t0));
+        int j = Math.max(0, Math.min(n - 1, Math.floorDiv(lz, TILE) - t0));
+        int k = j * n + i;
+        int src = plan.nearest()[k];
+        // Out from the nearest built tile's edge, blocks each way, the farther of the two.
+        int sx = (t0 + src % n) * TILE;
+        int sz = (t0 + src / n) * TILE;
+        int dx = lx < sx ? sx - lx : Math.max(0, lx - (sx + TILE - 1));
+        int dz = lz < sz ? sz - lz : Math.max(0, lz - (sz + TILE - 1));
+        int d = Math.max(dx, dz);
+        int base = plan.levels()[src];
+        if (d == 0) {
+            return new Column(Kind.PLATE, base, base, false);
+        }
+        if (d > EASE_REACH) {
+            return Column.NONE;
+        }
+        int gentle = (d + 1) / 2;
+        if (land == LAND_UNKNOWN) {
+            return new Column(Kind.SLOPE, base - gentle, base + gentle, false);
+        }
+        int off = land - base;
+        int steep = (int) Math.ceil((double) Math.abs(off) * d / EASE_REACH);
+        int high = base + Math.max(gentle, off > 0 ? steep : 0);
+        int low = base - Math.max(gentle, off < 0 ? steep : 0);
+        return new Column(Kind.SLOPE, low, high, land < low);
     }
 
     /** The carve's target at a position along a side, blended linearly between neighbouring stretch centres. */
