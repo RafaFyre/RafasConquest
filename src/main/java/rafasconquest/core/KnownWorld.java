@@ -175,7 +175,7 @@ public final class KnownWorld {
     }
 
     /** Distance in blocks to the nearest true cell (two-pass chamfer: straight steps one cell, diagonal √2). */
-    private static float[] chamfer(boolean[] from, int w, int cell) {
+    static float[] chamfer(boolean[] from, int w, int cell) {
         float far = Float.MAX_VALUE / 4;
         float a = cell;
         float b = (float) (cell * Math.sqrt(2));

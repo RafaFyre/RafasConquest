@@ -51,6 +51,15 @@ public record BaseMap(int minX, int minZ, int blocksPerPixel, int width, int hei
         return (pixels[index] >>> 24) == 0xFF;
     }
 
+    /** The NightSea in the world, measured out from this map's known pixels. */
+    public rafasconquest.core.NightSea nightSea() {
+        boolean[] known = new boolean[pixels.length];
+        for (int i = 0; i < known.length; i++) {
+            known[i] = isKnown(i);
+        }
+        return rafasconquest.core.NightSea.of(minX, minZ, blocksPerPixel, width, known);
+    }
+
     /** The pixel (index) at world (x, z), or -1 off the map. */
     public int pixelAt(double x, double z) {
         int px = (int) Math.floor((x - minX) / blocksPerPixel);
