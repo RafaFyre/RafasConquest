@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/ConquestEvents.java": {
-    "mtime": 1795323888.4141917,
-    "seen": 1795323978.1511452,
-    "ast_hash": "8db47de7c94b761ae234399f994f4c08",
+    "mtime": 1795507791.073452,
+    "seen": 1795507952.7998753,
+    "ast_hash": "dbf1514ad1a059b5e022544878e63ed2",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/ConquestGameRules.java": {
@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ConquestWorldScreen.java": {
-    "mtime": 1795281547.6395214,
-    "seen": 1795291683.652715,
-    "ast_hash": "41f39cfa094d4d9835c85fb5dd71bdfd",
+    "mtime": 1795494620.2923174,
+    "seen": 1795495217.1374345,
+    "ast_hash": "54fa55ae1f7bd31a507fe23b7ad5fcd4",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/DistantArmies.java": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/command/PveCommands.java": {
-    "mtime": 1795480871.2008295,
-    "seen": 1795481386.742055,
-    "ast_hash": "2bdcf77d9ac0e33a807c1ebc82624711",
+    "mtime": 1795492128.1599014,
+    "seen": 1795495217.1375654,
+    "ast_hash": "c2e18e8b586571f5dd5c8e054ea8a347",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/CommandTableBlock.java": {
@@ -486,15 +486,15 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/CityLayout.java": {
-    "mtime": 1795281547.6913812,
-    "seen": 1795291683.652863,
-    "ast_hash": "e8d2e5c4c72f3e0c106a91393c330968",
+    "mtime": 1795508308.5059812,
+    "seen": 1795508402.7816594,
+    "ast_hash": "c6f9d33d248ef83da0c55e004bbc68d8",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/CityTerrain.java": {
-    "mtime": 1795383181.2822857,
-    "seen": 1795383330.6527905,
-    "ast_hash": "a2e1f6d8fd06ddf6047e79f9bec7fc4e",
+    "mtime": 1795508289.1360345,
+    "seen": 1795508402.7816646,
+    "ast_hash": "9feaf56ad44b7ee741961609abae79b1",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/Countryside.java": {
@@ -594,9 +594,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/WorldFeatures.java": {
-    "mtime": 1795281547.6993604,
-    "seen": 1795291683.6528957,
-    "ast_hash": "fad7f47a6a701e609b41a9ac1ec6ba15",
+    "mtime": 1795494602.7263412,
+    "seen": 1795495217.137659,
+    "ast_hash": "5b32974509d7021bac7d8411f1a63375",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/WorldSettings.java": {
@@ -624,9 +624,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/dev/CityStats.java": {
-    "mtime": 1795281547.7043464,
-    "seen": 1795291683.6529126,
-    "ast_hash": "3e069c467b0b4eec1628b8e19a2ae266",
+    "mtime": 1795494890.165536,
+    "seen": 1795495217.137674,
+    "ast_hash": "27551e28f34f6596ddbd42e62aecd975",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/dev/MapPreview.java": {
@@ -1002,9 +1002,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/sim/CityGuards.java": {
-    "mtime": 1793325721.6283038,
-    "seen": 1795291683.6530464,
-    "ast_hash": "2ca7bf679c99a87fc3261222a94e6c8c",
+    "mtime": 1795494890.0730734,
+    "seen": 1795495217.1378486,
+    "ast_hash": "c3d6b7fc9f940530f69e74caccbc8688",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/sim/ConquestServer.java": {
@@ -1038,9 +1038,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/style/CityPlan.java": {
-    "mtime": 1795481213.7552075,
-    "seen": 1795481386.7423413,
-    "ast_hash": "70687dd211ce4b37411fa965f7249aa1",
+    "mtime": 1795494879.728153,
+    "seen": 1795495217.1378586,
+    "ast_hash": "243b9435ba0869eb997fe49a52f24784",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/style/CityStyles.java": {
@@ -1086,9 +1086,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityGridBuilder.java": {
-    "mtime": 1795481224.6974304,
-    "seen": 1795481386.742361,
-    "ast_hash": "7b2ded722d01f68055a1707d5bc1d752",
+    "mtime": 1795508319.964869,
+    "seen": 1795508402.781914,
+    "ast_hash": "091dcafb070247c8aa6b5b709a7b90e4",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityIndex.java": {
@@ -1116,9 +1116,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityTerrainPiece.java": {
-    "mtime": 1795291566.794147,
-    "seen": 1795291683.6530797,
-    "ast_hash": "64b0be0e6e1e4ba0ab1c46cecef1c189",
+    "mtime": 1795494756.30904,
+    "seen": 1795495217.137888,
+    "ast_hash": "b0b42fc3e0785d1a3d11580366a134e1",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityVariant.java": {
@@ -1200,9 +1200,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/HorizontalStretch.java": {
-    "mtime": 1795281547.7731621,
-    "seen": 1795291683.653101,
-    "ast_hash": "a0e966d99fef9fc4dd5a3c889582705a",
+    "mtime": 1795494603.3776937,
+    "seen": 1795495217.1379142,
+    "ast_hash": "8159ac00d2d86b3ebb5af00beeadd1c1",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/PlaceholderPiece.java": {
@@ -1212,15 +1212,15 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/RoadFeature.java": {
-    "mtime": 1795281547.7741597,
-    "seen": 1795291683.6531053,
-    "ast_hash": "64ef338b4479aedb04e09655825da7f7",
+    "mtime": 1795495185.0462747,
+    "seen": 1795495217.1379182,
+    "ast_hash": "35b3096cf2e93d3969402d0b2494c45f",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/RoadNetwork.java": {
-    "mtime": 1795291566.7946606,
-    "seen": 1795291683.6531062,
-    "ast_hash": "246e33f21102b5bf317ad0adc86acb83",
+    "mtime": 1795494506.8119755,
+    "seen": 1795495217.1379194,
+    "ast_hash": "7be8606d8f29ca438774e13a662720a4",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/SettlementBiomes.java": {
@@ -2622,9 +2622,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/sim/BarracksPeople.java": {
-    "mtime": 1795281547.7522185,
-    "seen": 1795291683.653044,
-    "ast_hash": "066cfb506623176d94fabe225b126783",
+    "mtime": 1795508765.27231,
+    "seen": 1795508947.5319092,
+    "ast_hash": "6ed2741c9ef4637aad5ed13cb7d19eda",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/BarracksPiece.java": {
@@ -2754,9 +2754,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityGates.java": {
-    "mtime": 1795281547.762192,
-    "seen": 1795291683.6530707,
-    "ast_hash": "925ec3a63675c4ffa9d757436aa0a99f",
+    "mtime": 1795507791.6477685,
+    "seen": 1795507952.8004851,
+    "ast_hash": "f176966d7f4b43d95a85e960d540abfb",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/blockstates/gate_block.json": {
@@ -5106,9 +5106,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/Briefings.java": {
-    "mtime": 1795483365.3850229,
-    "seen": 1795483480.2088575,
-    "ast_hash": "d50a4c05cde2429fa1c457b61b86bac3",
+    "mtime": 1795492121.7735283,
+    "seen": 1795495217.1373525,
+    "ast_hash": "9d8851e3d4a29bc8f3cc39c274805f65",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/Escorts.java": {
@@ -5121,6 +5121,18 @@
     "mtime": 1795483998.390322,
     "seen": 1795484045.344741,
     "ast_hash": "a743626a0017eb5219d94379b4b4773f",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/core/CityOutline.java": {
+    "mtime": 1795508811.029184,
+    "seen": 1795508947.5316918,
+    "ast_hash": "ff1463375995d3b82bfccf19ec7e8103",
+    "semantic_hash": ""
+  },
+  "src/test/java/rafasconquest/core/CityOutlineTest.java": {
+    "mtime": 1795508822.2538347,
+    "seen": 1795508947.532429,
+    "ast_hash": "6394294490a2f772675673fb91b368db",
     "semantic_hash": ""
   }
 }
