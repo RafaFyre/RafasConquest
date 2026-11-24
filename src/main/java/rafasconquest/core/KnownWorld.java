@@ -1,34 +1,36 @@
 package rafasconquest.core;
 
 import java.util.ArrayDeque;
-import java.util.stream.IntStream;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The known world's shape: the first circle only picks landmasses, and each landmass it touches is known whole (out to
  * twice the circle's radius, past which the NightSea will cut it). Then a strip of ordinary sea off the outer coast; the
- * seas closed in by the realm's own land are known too. Surveyed on a coarse grid from the land alone, before any chunk.
+ * seas closed in by the realm's own land are known too. Surveyed on a coarse grid from the land alone, before any chunk,
+ * reading the ground only within the circle and next to land found so far.
  */
 public final class KnownWorld {
-    /** Blocks a survey cell is wide. */
-    public static final int CELL = 512;
+    /** Finest survey cell, in blocks; a bigger circle gets coarser cells (about the old map's first pass). */
+    public static final int MIN_CELL = 512;
     /** Ordinary sea kept off the realm's outer coast. */
     public static final int SHORE_SEA = 400;
     /** The NightSea's width past that (not yet drawn or made). */
     public static final int NIGHT_SEA = 2000;
-    /** The known world ends this far from the nearest cell of the realm's land (half a cell for a coast between centres). */
-    public static final int EDGE = SHORE_SEA + CELL / 2;
 
     /** Whether there is land at a spot. */
     public interface Land {
         boolean at(int x, int z);
     }
 
+    private final int cell;
     private final int half;
     private final int width;
     /** Blocks from each cell's centre to the nearest cell of the realm's land; 0 in its closed-in seas. */
     private final float[] distance;
 
-    private KnownWorld(int half, float[] distance) {
+    private KnownWorld(int cell, int half, float[] distance) {
+        this.cell = cell;
         this.half = half;
         this.width = 2 * half + 1;
         this.distance = distance;
@@ -36,41 +38,54 @@ public final class KnownWorld {
 
     /** Surveys the land about the centre (0, 0); {@code land} is read from many threads at once. */
     public static KnownWorld survey(int radius, Land land) {
-        int half = (2 * radius + EDGE + NIGHT_SEA) / CELL + 2;
+        int c = MIN_CELL;
+        while (c * 32 < radius) {
+            c *= 2;
+        }
+        final int cell = c;
+        int edge = SHORE_SEA + cell / 2;
+        int half = (2 * radius + edge + NIGHT_SEA) / cell + 2;
         int w = 2 * half + 1;
-        boolean[] dry = new boolean[w * w];
-        IntStream.range(0, w).parallel().forEach(j -> {
-            for (int i = 0; i < w; i++) {
-                dry[j * w + i] = land.at((i - half) * CELL, (j - half) * CELL);
-            }
-        });
-        // The realm's land: every landmass the circle touches, grown cell by cell, no farther than twice the circle.
+        // 0 unread, 1 land, 2 sea.
+        byte[] ground = new byte[w * w];
         long r2 = (long) radius * radius;
         long cap2 = 4L * r2;
-        boolean[] realm = new boolean[w * w];
-        ArrayDeque<Integer> open = new ArrayDeque<>();
+        // Every cell in the circle, then each wave the unread cells beside the realm's land, till no land is new.
+        List<Integer> wave = new ArrayList<>();
         for (int k = 0; k < w * w; k++) {
-            if (dry[k] && far2(k, half, w) <= r2) {
-                realm[k] = true;
-                open.add(k);
+            if (far2(k, half, w, cell) <= r2) {
+                wave.add(k);
             }
         }
-        while (!open.isEmpty()) {
-            int k = open.poll();
-            for (int n : neighbours(k, w)) {
-                if (n >= 0 && dry[n] && !realm[n] && far2(n, half, w) <= cap2) {
-                    realm[n] = true;
-                    open.add(n);
+        boolean[] realm = new boolean[w * w];
+        while (!wave.isEmpty()) {
+            final List<Integer> reading = wave;
+            reading.parallelStream().forEach(k -> ground[k] = land.at((k % w - half) * cell, (k / w - half) * cell) ? (byte) 1 : 2);
+            List<Integer> grown = new ArrayList<>();
+            for (int k : reading) {
+                if (ground[k] == 1 && !realm[k]) {
+                    realm[k] = true;
+                    grown.add(k);
+                }
+            }
+            wave = new ArrayList<>();
+            for (int k : grown) {
+                for (int n : neighbours(k, w)) {
+                    if (n >= 0 && ground[n] == 0 && far2(n, half, w, cell) <= cap2) {
+                        ground[n] = 3; // queued
+                        wave.add(n);
+                    }
                 }
             }
         }
-        float[] d = chamfer(realm, w);
+        float[] d = chamfer(realm, w, cell);
         // Seas closed in by the realm's land (not reached from the survey's border without crossing the known world) are its own.
         boolean[] outer = new boolean[w * w];
+        ArrayDeque<Integer> open = new ArrayDeque<>();
         for (int k = 0; k < w * w; k++) {
             int i = k % w;
             int j = k / w;
-            if ((i == 0 || j == 0 || i == w - 1 || j == w - 1) && d[k] >= EDGE) {
+            if ((i == 0 || j == 0 || i == w - 1 || j == w - 1) && d[k] >= edge) {
                 outer[k] = true;
                 open.add(k);
             }
@@ -78,24 +93,29 @@ public final class KnownWorld {
         while (!open.isEmpty()) {
             int k = open.poll();
             for (int n : neighbours(k, w)) {
-                if (n >= 0 && !outer[n] && d[n] >= EDGE) {
+                if (n >= 0 && !outer[n] && d[n] >= edge) {
                     outer[n] = true;
                     open.add(n);
                 }
             }
         }
         for (int k = 0; k < w * w; k++) {
-            if (d[k] >= EDGE && !outer[k]) {
+            if (d[k] >= edge && !outer[k]) {
                 d[k] = 0;
             }
         }
-        return new KnownWorld(half, d);
+        return new KnownWorld(cell, half, d);
+    }
+
+    /** The known world ends this far from the nearest cell of the realm's land (half a cell for a coast between centres). */
+    public int edge() {
+        return SHORE_SEA + cell / 2;
     }
 
     /** Blocks from the realm's land at a spot, smoothed between cells; far beyond the survey is very far. */
     public float distance(double x, double z) {
-        double gx = x / CELL + half;
-        double gz = z / CELL + half;
+        double gx = x / cell + half;
+        double gz = z / cell + half;
         int i = (int) Math.floor(gx);
         int j = (int) Math.floor(gz);
         if (i < 0 || j < 0 || i >= width - 1 || j >= width - 1) {
@@ -109,23 +129,23 @@ public final class KnownWorld {
     }
 
     public boolean inside(double x, double z) {
-        return distance(x, z) < EDGE;
+        return distance(x, z) < edge();
     }
 
     /** How far the known world reaches from the centre along x or z: half the side of a square that holds it all. */
     public int extent() {
         int most = 0;
         for (int k = 0; k < distance.length; k++) {
-            if (distance[k] < EDGE) {
+            if (distance[k] < edge()) {
                 most = Math.max(most, Math.max(Math.abs(k % width - half), Math.abs(k / width - half)));
             }
         }
-        return (most + 1) * CELL;
+        return (most + 1) * cell;
     }
 
-    private static long far2(int k, int half, int w) {
-        long x = (long) (k % w - half) * CELL;
-        long z = (long) (k / w - half) * CELL;
+    private static long far2(int k, int half, int w, int cell) {
+        long x = (long) (k % w - half) * cell;
+        long z = (long) (k / w - half) * cell;
         return x * x + z * z;
     }
 
@@ -135,10 +155,10 @@ public final class KnownWorld {
     }
 
     /** Distance in blocks to the nearest true cell (two-pass chamfer: straight steps one cell, diagonal √2). */
-    private static float[] chamfer(boolean[] from, int w) {
+    private static float[] chamfer(boolean[] from, int w, int cell) {
         float far = Float.MAX_VALUE / 4;
-        float a = CELL;
-        float b = (float) (CELL * Math.sqrt(2));
+        float a = cell;
+        float b = (float) (cell * Math.sqrt(2));
         float[] d = new float[w * w];
         for (int k = 0; k < d.length; k++) {
             d[k] = from[k] ? 0 : far;

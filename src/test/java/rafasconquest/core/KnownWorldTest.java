@@ -29,6 +29,18 @@ class KnownWorldTest {
     }
 
     @Test
+    void theGroundIsReadOnlyInTheCircleAndBesideLand() {
+        java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
+        KnownWorld w = KnownWorld.survey(4000, (x, z) -> {
+            reads.incrementAndGet();
+            return disc(x, z, 5000, 0, 3000);
+        });
+        assertTrue(w.inside(7500, 0));
+        // About 190 cells in the circle and 100 more along the continent, not the ~1,800 of the whole square.
+        assertTrue(reads.get() < 400, "read " + reads.get());
+    }
+
+    @Test
     void aSeaClosedInByTheRealmIsKnown() {
         // A ring of land about a lake-like sea 6000 across.
         KnownWorld w = KnownWorld.survey(4000, (x, z) -> {

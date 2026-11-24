@@ -75,7 +75,7 @@ public final class BaseMapGenerator {
                 }
             }
         }
-        int reach = KnownWorld.EDGE + 2 * step * bpp;
+        int reach = world.edge() + 2 * step * bpp;
         java.util.concurrent.atomic.AtomicInteger read = new java.util.concurrent.atomic.AtomicInteger();
         java.util.concurrent.atomic.AtomicInteger rows = new java.util.concurrent.atomic.AtomicInteger();
         IntStream.range(0, hw).parallel().forEach(j -> {
