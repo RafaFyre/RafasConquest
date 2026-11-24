@@ -246,9 +246,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientEvents.java": {
-    "mtime": 1795480871.1958423,
-    "seen": 1795481386.7419145,
-    "ast_hash": "68b5f676c9b2b7f287d63623f976338d",
+    "mtime": 1795491133.4879737,
+    "seen": 1795491183.4237342,
+    "ast_hash": "94b7b4b7bccfa2b36f8f411857f3b225",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientModEvents.java": {
@@ -2556,9 +2556,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/WaterSwell.java": {
-    "mtime": 1795281547.6594667,
-    "seen": 1795291683.6527743,
-    "ast_hash": "cbc6ca76f71376fc5db634f1eb9a8da3",
+    "mtime": 1795491133.2166803,
+    "seen": 1795491183.4238334,
+    "ast_hash": "54eeb484f936dcbdabfc33e7ab8f19ce",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/mixin/SodiumShaderInterfaceMixin.java": {
@@ -3246,9 +3246,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/cloth/BannerArt.java": {
-    "mtime": 1795281547.660464,
-    "seen": 1795291683.6527758,
-    "ast_hash": "b483ea2df9c23be0de1fcadb72f1b168",
+    "mtime": 1795491133.328382,
+    "seen": 1795491183.4238346,
+    "ast_hash": "0c823beac3367be72f936398d332d475",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/cloth/BattleBannerRenderer.java": {
@@ -3966,9 +3966,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/FarFlags.java": {
-    "mtime": 1795328997.220361,
-    "seen": 1795329038.2529614,
-    "ast_hash": "274a56ec3b77f5570de68b542c31487c",
+    "mtime": 1795491133.042148,
+    "seen": 1795491183.4237766,
+    "ast_hash": "35bb2da3a6680904ceab7a074643f8c3",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/PlacedBanners.java": {
