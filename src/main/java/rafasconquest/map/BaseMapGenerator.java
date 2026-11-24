@@ -14,6 +14,7 @@ import rafasconquest.core.ProvinceMap;
 import rafasconquest.core.ProvinceNames;
 import rafasconquest.core.Countryside;
 import rafasconquest.core.Dojos;
+import rafasconquest.core.KnownWorld;
 import rafasconquest.core.Roads;
 import rafasconquest.core.WorldFeatures;
 import rafasconquest.core.Nations;
@@ -58,7 +59,7 @@ public final class BaseMapGenerator {
      * readings of a grid twice as coarse where it has them (its point i is this one's 2i - 1).
      */
     private static Heights heights(@org.jetbrains.annotations.Nullable Heights coarser, int step, int size, int minX, int minZ, int bpp,
-                                   int visibleRadius, int sea, ChunkGenerator generator, ServerLevel level, RandomState random, long began) {
+                                   KnownWorld world, int sea, ChunkGenerator generator, ServerLevel level, RandomState random, long began) {
         int hw = size / step + 3;
         int[] values = new int[hw * hw];
         boolean[] known = new boolean[hw * hw];
@@ -74,7 +75,7 @@ public final class BaseMapGenerator {
                 }
             }
         }
-        long reach = (long) (visibleRadius + 2L * step * bpp) * (visibleRadius + 2L * step * bpp);
+        int reach = KnownWorld.EDGE + 2 * step * bpp;
         java.util.concurrent.atomic.AtomicInteger read = new java.util.concurrent.atomic.AtomicInteger();
         java.util.concurrent.atomic.AtomicInteger rows = new java.util.concurrent.atomic.AtomicInteger();
         IntStream.range(0, hw).parallel().forEach(j -> {
@@ -84,7 +85,7 @@ public final class BaseMapGenerator {
                 }
                 int x = minX + (i - 1) * step * bpp;
                 int z = minZ + (j - 1) * step * bpp;
-                if ((long) x * x + (long) z * z <= reach) {
+                if (world.distance(x, z) < reach) {
                     values[j * hw + i] = generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, random);
                     read.incrementAndGet();
                 } else {
@@ -125,23 +126,29 @@ public final class BaseMapGenerator {
     }
 
     public static BaseMap generate(ServerLevel level, WorldSettings settings, int visibleRadius, int stormWallRadius) {
-        int bpp = Math.max(MIN_BLOCKS_PER_PIXEL, (2 * visibleRadius + MAX_SIZE - 1) / MAX_SIZE);
-        int size = (2 * visibleRadius + bpp - 1) / bpp;
-        int minX = -size * bpp / 2;
-        int minZ = -size * bpp / 2;
         ChunkGenerator generator = level.getChunkSource().getGenerator();
         RandomState random = level.getChunkSource().randomState();
         BiomeSource biomes = generator.getBiomeSource();
         Climate.Sampler sampler = random.sampler();
         int sea = generator.getSeaLevel();
         long began = System.nanoTime();
+        // The circle only picks the landmasses; the map reaches as far as they do.
+        KnownWorld known = KnownWorld.survey(visibleRadius,
+                (x, z) -> generator.getBaseHeight(x, z, Heightmap.Types.OCEAN_FLOOR_WG, level, random) > sea);
+        int extent = known.extent();
+        rafasconquest.RafasConquest.LOGGER.info("[world] the circle of {} blocks touches land reaching {} blocks out (surveyed in {} s)",
+                visibleRadius, extent, (System.nanoTime() - began) / 1_000_000_000L);
+        int bpp = Math.max(MIN_BLOCKS_PER_PIXEL, (2 * extent + MAX_SIZE - 1) / MAX_SIZE);
+        int size = (2 * extent + bpp - 1) / bpp;
+        int minX = -size * bpp / 2;
+        int minZ = -size * bpp / 2;
         java.util.concurrent.ForkJoinPool pool = java.util.concurrent.ForkJoinTask.getPool();
         int threads = pool != null ? pool.getParallelism() : 1;
         // Heights: a coarse grid first, then finer ones while the time they have taken says the next will fit (a terrain
         // mod can make reading them ten times slower). Each finer grid keeps the coarser one's readings.
         int step = MAX_HEIGHT_STEP;
         long passStart = System.nanoTime();
-        Heights heightGrid = heights(null, step, size, minX, minZ, bpp, visibleRadius, sea, generator, level, random, began);
+        Heights heightGrid = heights(null, step, size, minX, minZ, bpp, known, sea, generator, level, random, began);
         double passSeconds = (System.nanoTime() - passStart) / 1e9;
         while (step > HEIGHT_STEP && heightGrid.read() > 0) {
             int finer = step / 2;
@@ -152,7 +159,7 @@ public final class BaseMapGenerator {
             }
             step = finer;
             passStart = System.nanoTime();
-            heightGrid = heights(heightGrid, step, size, minX, minZ, bpp, visibleRadius, sea, generator, level, random, began);
+            heightGrid = heights(heightGrid, step, size, minX, minZ, bpp, known, sea, generator, level, random, began);
             passSeconds = (System.nanoTime() - passStart) / 1e9;
         }
         final int heightStep = step;
@@ -172,7 +179,6 @@ public final class BaseMapGenerator {
                         + "biomes to read every {} blocks ({} µs each, on {} threads)", size, heightStep * bpp,
                 (System.nanoTime() - began) / 1_000_000_000L, biomeEvery * bpp, String.format("%.1f", perBiome * 1e6), threads);
 
-        long visible2 = (long) visibleRadius * visibleRadius;
         int n = size * size;
         int[] pixels = new int[n];
         boolean[] water = new boolean[n];
@@ -192,7 +198,7 @@ public final class BaseMapGenerator {
                 int index = pz * size + px;
                 int x = minX + px * bpp + bpp / 2;
                 int z = minZ + pz * bpp + bpp / 2;
-                if ((long) x * x + (long) z * z > visible2) {
+                if (!known.inside(x, z)) {
                     water[index] = true; // beyond the known world: transparent, and in no province
                     continue;
                 }
@@ -271,7 +277,7 @@ public final class BaseMapGenerator {
             }
         }
         Nations.Plan plan = Nations.plan(level.getSeed(), titles, seatsAt,
-                settings.eyeRadius(), settings.warZoneOuterEdge(), visibleRadius, WorldFeatures.martialTitles() ? Nations.SANCTUMS : 0, styleAt);
+                settings.eyeRadius(), settings.warZoneOuterEdge(), extent, WorldFeatures.martialTitles() ? Nations.SANCTUMS : 0, styleAt);
         // Each nation's land whole and thick: no holes, no pieces cut off, no thin reaches.
         Nations.consolidate(plan, Countryside.adjacency(grid, centres.size()), Countryside.onMapEdge(grid, centres.size()),
                 seatsAt, settings.eyeRadius());
