@@ -55,6 +55,12 @@ public final class FarFlags {
     private FarFlags() {
     }
 
+    /** Lets go of the level left (a switch or logout), or the static reference keeps the whole old world alive. */
+    static void forgetLevel() {
+        heldIn = null;
+        HELD.clear();
+    }
+
     /** The placed banners and flags the server last told of, about the camera. */
     private static List<BlockPos> bannersAt = List.of();
     private static List<PlacedBanners.Banner> banners = List.of();

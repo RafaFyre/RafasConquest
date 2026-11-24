@@ -82,6 +82,19 @@ public final class ClientEvents {
         ThrownFigures.clear();
         FigureMotion.clear();
         ClientTownsfolk.clear();
+        forgetLevel();
+    }
+
+    /** A respawn or dimension change (court, spawn rooms): a new level, so the old one must not be held. */
+    @SubscribeEvent
+    public static void onClone(ClientPlayerNetworkEvent.Clone event) {
+        forgetLevel();
+    }
+
+    private static void forgetLevel() {
+        FarFlags.forgetLevel();
+        WaterSwell.forgetLevel();
+        rafasconquest.client.cloth.BannerArt.forgetLevel();
     }
 
     /**

@@ -86,6 +86,12 @@ public final class BannerArt {
     @Nullable
     private static Level armsLevel;
 
+    /** Lets go of the level left (a switch or logout), or it stays pinned until cloth is drawn again. */
+    public static void forgetLevel() {
+        armsLevel = null;
+        ARMS.clear();
+    }
+
     private BannerArt() {
     }
 

@@ -502,6 +502,15 @@ public final class WaterSwell {
     /** The calm the background thread works with: only ever one job at a time touches it. */
     private static SeaCalm worker;
     private static ClientLevel workerLevel;
+
+    /** Lets go of the level left (a switch or logout): the worker's calm and the job in hand both hold it. */
+    static void forgetLevel() {
+        making = null;
+        worker = null;
+        workerLevel = null;
+        madeAt = Long.MIN_VALUE;
+    }
+
     /** The texture's corner as uploaded (originX/Z are where the job in hand reads). */
     private static int textureX;
     private static int textureZ;
