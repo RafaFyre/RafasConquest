@@ -1,0 +1,127 @@
+# A new city faction member's first briefing, in their HQ's briefing room (bridge/Briefings).
+# Filled in: {player} (their character), {briefer} (one rank above them), {partner} (their rank), {npc} (a contact),
+# {faction}, {hq} ("the Chartered Company's regional hq"), {city}, {direction} (north/east/south/west: the docks for the
+# Chartered Company, else the way out of the city), {deadline}, {ship} and {destination} (another port).
+# Each group has task (ends "Any questions?"), ask (the player's second question), answer and deadline.
+
+did_you_get_that = "{player}? Did you get that?"
+dont_believe = "I don't believe you. What did I just say?"
+from_the_top = "Okay, from the top:"
+rank2 = "{partner}'s new, so you're leading. Bring them back in one piece."
+where = "Funny today aren't we, {player}. You're in {hq} at {city}. Now head {direction}, and be back by {deadline}."
+ship_names = ["the Gull", "the Saint Brannoc", "the Merry Widow", "the Long Reach", "the Fair Wind", "the Iron Hen", "the Salt Queen"]
+
+[options]
+repeat = "No, can you repeat that?"
+yes = "Yes, I got it all"
+sorry = "...sorry"
+where = "Where am I?"
+understood = "Understood."
+
+[peasantry]
+task = "The farm out past the walls lost half its hands to the levy. You and {partner} are to bring in what's left of the harvest before the rain does it for us. Take a sickle each off the rack by the door and ask for {npc}; she'll show you the rows. Any questions?"
+ask = "Where's the farm?"
+answer = "Out the {direction} gate and down the road. If you can smell it, you're close."
+deadline = "nightfall"
+
+[merchant_guilds]
+task = "This ledger goes to {npc}, our factor at the market. You and {partner} carry it there, together, and hand it to him and nobody else. Don't open it, don't lose it, and don't let anyone buy you a drink until it's delivered. Any questions?"
+ask = "What's in it?"
+answer = "Numbers. Ones worth more than the both of you."
+deadline = "noon"
+
+[great_houses]
+task = "Lord {npc} holds audience at the keep today, and he's short of retainers. You and {partner} will stand behind him, hold the banner straight and say nothing. Nothing, {player}. If someone insults the house, you look at me, not at them. Any questions?"
+ask = "Why us?"
+answer = "Because your faces are clean and your mouths are shut. Keep both that way."
+deadline = "the evening bell"
+
+[artificers]
+task = "The wheel at the mill has thrown a paddle again and the whole quarter's grinding by hand. You and {partner} fetch the new paddles from {npc} at the forge and fit them before the miller loses his temper, or his thumbs. Any questions?"
+ask = "What if it doesn't fit?"
+answer = "Then you make it fit. That's the job."
+deadline = "nightfall"
+
+[learned]
+task = "The milestones on the road {direction} of {city} haven't been counted since the old reeve died, and the tax roll swears there are more of them than there are. You and {partner} walk the road, count every stone and note the ones that are cracked or missing. Any questions?"
+ask = "Why count stones?"
+answer = "Because the last man who counted them was wrong, and the tax was wrong with him."
+deadline = "nightfall"
+
+[hedgefolk]
+task = "Something's been taking lambs from {npc}'s fold up in the hills. You and {partner} sit the night out there and find out what. If it's wolves, drive them off. If it's men, come and tell me. Any questions?"
+ask = "And if it's neither?"
+answer = "Then you'll have a story. Come back with it."
+deadline = "morning"
+
+[banks]
+task = "{npc} in the lower district owes this house more than he'd like to remember. You and {partner} are to go and remind him, politely, and come back with the coin or something worth it. Any questions?"
+ask = "What if he can't pay?"
+answer = "Everyone can pay something. Find out what."
+deadline = "the evening bell"
+
+[chartered_company]
+task = "You and {partner} over here are to go accompany the ship {ship} to {destination}. You should have your boarding pass in your pocket, just make sure to flash it to the galleyman by {ship} so he'll let you onboard. This is standard procedure so try not to bore yourselves to death. Any questions?"
+ask = "Where are the docks?"
+answer = "Down by the water, where else? Head {direction} and look for the masts. The galleyman won't wait."
+deadline = "morning"
+
+[schools_of_progress]
+task = "The new primers came off the press this morning. You and {partner} take a crate to the market square, hand one to every child who'll take it and write down how many could already read their own name. Any questions?"
+ask = "And the ones who can't?"
+answer = "Write them down twice. They're the reason we're here."
+deadline = "nightfall"
+
+[gun_barons]
+task = "A cart of powder leaves the mill within the hour, bound for the garrison under {npc}. You and {partner} walk beside it the whole way. No fire, no pipes, no shortcuts through the woods. Any questions?"
+ask = "What if it's raided?"
+answer = "You'll hear them before you see them. Get the oxen moving and don't stop until the walls."
+deadline = "nightfall"
+
+[shield_oath]
+task = "The {direction} wall is short-handed tonight. You and {partner} stand watch with the militia there and report anything that comes up the road to {npc}, the sergeant of the watch. Stay awake, keep your shields up. Any questions?"
+ask = "What are we watching for?"
+answer = "Anything that isn't a cart of turnips. And watch the turnips."
+deadline = "morning"
+
+[faith_chapter]
+task = "Today's alms go to the poor quarter. You and {partner} carry the bread down to the lower district, hand it out to whoever asks, and be back in time to ring for evening prayer. Any questions?"
+ask = "What do we say to them?"
+answer = "The blessing. Then listen. That's most of it."
+deadline = "evening prayer"
+
+[culture_roots]
+task = "The waystone on the old road {direction} of {city} has been knocked flat again. You and {partner} set it back up, clear the brambles and leave something at its foot the way your grandmothers did. Any questions?"
+ask = "Leave what?"
+answer = "Bread, a song, a coin. It's not about the gift."
+deadline = "nightfall"
+
+[trapping_guilds]
+task = "Our line along the river {direction} of town hasn't been walked in three days. You and {partner} check every trap, bring in the pelts and mark any trap that's been robbed. If you find poachers, mark them too. Any questions?"
+ask = "And the poachers?"
+answer = "Mark them, don't fight them. We'll have words later."
+deadline = "nightfall"
+
+[winding_rose]
+task = "The terraces past the {direction} gate have gone to weed since the family left. You and {partner} take the cuttings from {npc} and plant them along the old rows. Winders don't take from the land, we trade with it. Any questions?"
+ask = "What do we get back?"
+answer = "Nothing, this year. Ask me again in five."
+deadline = "nightfall"
+
+[thornwood]
+task = "{npc}'s stall at the market sold out of tonics again. You and {partner} carry the new crate down, sell what you can at the price on the lid and bring back the purse, full. Any questions?"
+ask = "What's in the tonic?"
+answer = "Thornwood's business. Smile and tell them it cures what ails them."
+deadline = "the evening bell"
+
+[brotherhood_wheel]
+task = "The Grand Lodge wants a bridge over the river {direction} of {city}, and they want it costed by the new moon. You and {partner} go out with {npc}, our master builder, carry his chain and stakes, and write down every number he says, twice. Any questions?"
+ask = "What's the chain for?"
+answer = "Measuring. Every link a foot, every foot paid for. Lose a link and you've lost the Brotherhood money."
+deadline = "nightfall"
+
+[breechwardens]
+task = "{npc} dives through the ring tonight. You and {partner} stand at the frame, keep the fire lit and count the bells until she comes back. If something comes back that isn't her, you shut the ring. You do not go through after her. Any questions?"
+ask = "What's on the other side?"
+answer = "If we knew that, we wouldn't need divers."
+deadline = "morning"

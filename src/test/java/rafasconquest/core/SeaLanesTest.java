@@ -23,6 +23,16 @@ class SeaLanesTest {
     }
 
     @Test
+    void aMooredShipsVoyageNamesItsLaneAndLeavesWhenItSails() {
+        SeaLanes.Voyaging v = SeaLanes.voyaging(LANES, "A#0", 0);
+        assertTrue(v.lane().equals("A>B") || v.lane().equals("A>C"), v.lane());
+        assertTrue(v.leavesIn() > 0, "moored at launch");
+        assertEquals(null, find(v.leavesIn() - 1, "A#0").lane() == null ? null : "sailed early");
+        double t = v.leavesIn();
+        assertTrue(SeaLanes.voyaging(LANES, "A#0", t + 1).leavesIn() < 0, "left its mooring");
+    }
+
+    @Test
     void eachPortStartsWithThreeToNineShipsMoored() {
         List<SeaLanes.Ship> all = SeaLanes.at(LANES, 0);
         for (String port : List.of("A", "B", "C")) {

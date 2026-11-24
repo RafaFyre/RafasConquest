@@ -19,7 +19,7 @@ import java.util.Random;
  * and three memory rhombuses on top (white good, red bad, empty unmarked).
  */
 final class FactionEmblem {
-    static final int COUNT = 16;
+    static final int COUNT = 18;
 
     static {
         assert rafasconquest.people.CityFactions.ALL.size() == COUNT : "one symbol per group";

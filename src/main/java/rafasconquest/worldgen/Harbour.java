@@ -136,6 +136,49 @@ public final class Harbour {
         }
     }
 
+    /**
+     * The end of the pier at the sea gate's avenue, as {@link #build} lays it: world {x, z, outX, outZ} (out: the way
+     * along it to sea), or null for an inland city or one whose gate pier is too short to build.
+     */
+    public static int[] gatePier(CityLayout.Site site) {
+        CityLayout.Side side = sideOf(site);
+        if (side == null) {
+            return null;
+        }
+        int gate = site.blocksPerSide() / 2;
+        int last = site.cells() - 1;
+        for (int cellAlong = 0; cellAlong <= last; cellAlong++) {
+            boolean here = false;
+            for (int k : CityLayout.roadsInCell(site.cells(), cellAlong)) {
+                here |= k == gate;
+            }
+            if (!here) {
+                continue;
+            }
+            int cellX = side == CityLayout.Side.WEST ? 0 : side == CityLayout.Side.EAST ? last : cellAlong;
+            int cellZ = side == CityLayout.Side.NORTH ? 0 : side == CityLayout.Side.SOUTH ? last : cellAlong;
+            CityLayout.District start = new CityLayout.District(site, cellX, cellZ);
+            int reach = switch (side) {
+                case NORTH -> site.originZ() - (((start.z() >> 4) - 8) << 4);
+                case SOUTH -> ((((start.z() >> 4) + 8) << 4) + 15) - (site.originZ() + site.size() - 1);
+                case WEST -> site.originX() - (((start.x() >> 4) - 8) << 4);
+                case EAST -> ((((start.x() >> 4) + 8) << 4) + 15) - (site.originX() + site.size() - 1);
+            };
+            int water = rafasconquest.style.CityPlan.wallOutset(site) + WHARF + 1;
+            if (water + MIN_OVER_WATER > reach) {
+                return null;
+            }
+            int[] end = new Frame(site, side).world(CityLayout.roadStart(gate) + CityLayout.ROAD_WIDTH / 2, Math.min(reach, water + OVER_WATER));
+            return switch (side) {
+                case NORTH -> new int[]{end[0], end[1], 0, -1};
+                case SOUTH -> new int[]{end[0], end[1], 0, 1};
+                case WEST -> new int[]{end[0], end[1], -1, 0};
+                case EAST -> new int[]{end[0], end[1], 1, 0};
+            };
+        }
+        return null;
+    }
+
     /** One harbour side: (along, out) to world, where along is city-local along the side and out is blocks past the square. */
     private record Frame(CityLayout.Site site, CityLayout.Side side) {
         int[] world(int along, int out) {

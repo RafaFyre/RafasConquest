@@ -40,7 +40,7 @@ import java.util.stream.Stream;
 public final class StyleLibrary {
     public static final String DEFAULT = "default";
     /** Every slot of a style, as its folder's path. */
-    public static final List<String> SLOTS = List.of(
+    public static final List<String> SLOTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(
             "city/walls/corners", "city/walls/gates", "city/walls/watchtowers", "city/walls/walls", "city/walls/junctions",
             "city/buildings/common", "city/buildings/noble",
             "city/districts/housing", "city/districts/food", "city/districts/extraction", "city/districts/industrial", "city/districts/logistics",
@@ -54,7 +54,8 @@ public final class StyleLibrary {
             "lone/castles/small", "lone/castles/medium", "lone/castles/large", "lone/castles/grand",
             "lone/hamlets",
             "ships/warships/small", "ships/warships/medium", "ships/warships/large", "ships/warships/xlarge",
-            "ships/merchant/small", "ships/merchant/medium", "ships/merchant/large", "ships/merchant/xlarge");
+            "ships/merchant/small", "ships/merchant/medium", "ships/merchant/large", "ships/merchant/xlarge"),
+            FactionHalls.slots().stream()).toList();
     /** Every slot of a land's wild. */
     public static final List<String> WORLD_SLOTS = List.of("ruins", "hamlets", "dungeons");
 

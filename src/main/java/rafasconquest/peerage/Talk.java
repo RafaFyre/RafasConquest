@@ -188,6 +188,10 @@ public final class Talk {
             }
             return;
         }
+        if (key.startsWith("brief:")) { // a new faction member's briefing: it checks its own steps
+            rafasconquest.bridge.Briefings.choose(player, key.substring(6));
+            return;
+        }
         if (key.startsWith("court:")) { // a choice at court: the session checks it
             CourtSession.choose(player, key.substring(6));
             return;

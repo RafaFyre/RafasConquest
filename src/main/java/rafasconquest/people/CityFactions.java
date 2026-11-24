@@ -220,9 +220,69 @@ public final class CityFactions {
                             "hood_decoration", A + "puff_and_slash_robe_decoration", A + "leather_gloves_decoration"),
                     new Outfit(CAP, A + "tunic", LEGS, A + "shoes", "minecraft:potion",
                             "hood_decoration", A + "puff_and_slash_robe_decoration", A + "leather_gloves_decoration",
-                            A + "golden_pince_nez_decoration")));
+                            A + "golden_pince_nez_decoration")),
+            new Group("The Brotherhood of the Wheel", "A sworn lodge of master builders who raise bridges, roads and mills for any crown that pays",
+                    0x2F7F74, 0xB0753A, 16, "Guarded", 1, 0.45F, 3,
+                    new String[]{"The Brotherhood of the Wheel began as a handful of bridge-wrights who swore to keep their reckonings to "
+                            + "themselves. Now its lodges stand in every great city, and no crown builds big without one of its masters.",
+                            "They believe the world is made by those who measure it, that a secret kept is a fee earned, and that an oath "
+                                    + "binds tighter than any charter. Their rites are old; their numbers are always right.",
+                            "Every road you walk, they were paid for. Twice."},
+                    // shortcut: no apron piece exists in the Epic Knights mods; the silver necklace stands in for the wheel pendant
+                    new Outfit(CAP, A + "tunic", LEGS, A + "tunic_boots", "minecraft:iron_pickaxe", A + "leather_gloves_decoration"),
+                    new Outfit(CAP, A + "doublet", LEGS, A + "shoes", "minecraft:compass", A + "leather_gloves_decoration",
+                            A + "silver_necklace_decoration")),
+            new Group("The BreechWardens", "Divers into other worlds, who build strange engines to learn the secrets of this one",
+                    0x1B1525, 0x5FD3D6, 17, "Distant", 1, 0.4F, 12,
+                    new String[]{"The BreechWardens raised their first ring in a quarry nobody else would work, and sent a diver through it. "
+                            + "She came back with a stone that sang. They have been going through ever since.",
+                            "They believe the world is a door with other rooms behind it, that whoever maps them first will understand "
+                                    + "everything, and that such knowledge is too dear to give away. They sell what they bring back, never how.",
+                            "Not every diver comes back. Not everything that comes back is a diver."},
+                    // rank 1–2 look; the leader is rank 5: full dark Maximilian plate, a soul lantern and a black cloak
+                    new Outfit(A + "late_greathelm", A + "dark_crusader_chestplate", A + "dark_crusader_leggings", A + "dark_crusader_boots",
+                            "minecraft:soul_lantern"),
+                    new Outfit(A + "dark_maximilian_helmet", A + "dark_maximilian_chestplate", A + "dark_maximilian_leggings",
+                            A + "dark_maximilian_boots", "minecraft:soul_lantern", A + "medieval_cloak_decoration")));
 
     private static final int CHARTERED_COMPANY = 7;
+
+    /** How far a group reaches: a few provinces, a nation and its neighbours, or the whole world. */
+    public enum Scope { REGIONAL, NATIONAL, INTERNATIONAL }
+
+    public static final int BREECHWARDENS = 17;
+
+    /**
+     * What a member of {@code group} of faction rank {@code rank} wears: the leader's outfit at rank 5, else the members'.
+     * The BreechWardens' plate goes up by rank: 1–2 dark crusader, 3 dark cuirassier, 4 darkblued gothic, 5 dark Maximilian;
+     * a cloak from rank 3 (cyan, the group's trim; black on the leader).
+     */
+    public static Outfit outfit(int group, int rank) {
+        Group g = ALL.get(group);
+        if (group == BREECHWARDENS && rank == 3) {
+            return new Outfit(A + "dark_late_sallet", A + "dark_heavy_cuirassier_chestplate", "cuirassier_leggings",
+                    A + "dark_heavy_cuirassier_boots", "minecraft:soul_lantern", A + "medieval_cloak_decoration");
+        }
+        if (group == BREECHWARDENS && rank == 4) {
+            return new Outfit(A + "close_helmet", A + "darkblued_gothic_chestplate", A + "darkblued_gothic_leggings",
+                    A + "darkblued_gothic_boots", "minecraft:soul_lantern", A + "medieval_cloak_decoration");
+        }
+        return rank >= 5 ? g.lead() : g.wear();
+    }
+
+    /** The decorations' colour on a member of {@code group} of rank {@code rank}: the group's trim, black on the BreechWardens' leader. */
+    public static int trim(int group, int rank) {
+        return group == BREECHWARDENS && rank >= 5 ? 0x1D1D21 : ALL.get(group).trim();
+    }
+
+    /** Group {@code group}'s scope (an index into {@link #ALL}), as the user set them. */
+    public static Scope scope(int group) {
+        return switch (group) {
+            case 2, 9, 10, 12, 14 -> Scope.NATIONAL; // Great Houses, Gun Barons, Shield Oath, Culture Roots, Winding Rose
+            case 7, 11, 16, 17 -> Scope.INTERNATIONAL; // Chartered Company, faith chapters, Brotherhood of the Wheel, BreechWardens
+            default -> Scope.REGIONAL;
+        };
+    }
 
     /**
      * The groups a city shows, in the order they stand on the rail: their indexes into {@link #ALL}, their names, colours

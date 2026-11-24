@@ -32,7 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class CityPlan {
     /** What a piece is. The town square has no file: a blank plot with a fountain in its middle. */
-    public enum Kind { WALL, PALACE, BARRACKS, CHURCH, SQUARE, NOBLE }
+    public enum Kind { WALL, PALACE, BARRACKS, CHURCH, SQUARE, NOBLE, HQ }
 
     /** A piece: its file, its footprint's corner and size (as turned), its top above the plate, and its quarter turns. */
     public record Piece(Kind kind, @Nullable String file, int minX, int minZ, int w, int d, int h, int turns) {
@@ -397,6 +397,13 @@ public final class CityPlan {
                 && rafasconquest.worldgen.CityGridBuilder.heldByANation(site)) {
             inCity(site, Kind.BARRACKS, barracks, 0, postX, postZ, nx0, nx1, nz0, nz1, postX, postZ, false, pieces);
         }
+        // The city factions' buildings, biggest first, each nearest a block of its own picked by the city's seed.
+        int bps = site.blocksPerSide();
+        for (FactionHalls.Hq hq : FactionHalls.of(site)) {
+            long roll = CityStyles.mix(hq.group() * 131L + 7, site.x(), site.z());
+            inCity(site, Kind.HQ, FactionHalls.building(site, hq), 0, (int) Math.floorMod(roll, (long) bps), (int) Math.floorMod(roll >> 16, (long) bps),
+                    nx0, nx1, nz0, nz1, postX, postZ, false, pieces);
+        }
     }
 
     /** A building and the square before its door (north unturned, east turned once), out of the run they share. */
@@ -485,7 +492,7 @@ public final class CityPlan {
 
     /** The pieces with their height counted from the plate, their folder's y offset included (read once here, not per column). */
     private static List<Piece> lifted(List<Piece> pieces) {
-        return pieces.stream().map(p -> p.file() == null ? p : new Piece(p.kind(), p.file(), p.minX(), p.minZ(), p.w(), p.d(),
+        return pieces.stream().map(p -> p.file() == null || FactionHalls.hall(p.file()) ? p : new Piece(p.kind(), p.file(), p.minX(), p.minZ(), p.w(), p.d(),
                 Math.max(0, p.h() + StyleLibrary.yOffset(p.file())), p.turns())).toList();
     }
 
