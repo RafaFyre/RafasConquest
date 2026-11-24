@@ -126,6 +126,36 @@ public final class PveCommands {
                                         .executes(ctx -> give(ctx, rafasconquest.peerage.CityStock.Resource.GOLD))))
                                 .then(Commands.literal("raw").then(Commands.argument("amount", IntegerArgumentType.integer(1))
                                         .executes(ctx -> give(ctx, rafasconquest.peerage.CityStock.Resource.RAW))))))
+                // Sends a player back to the character creator.
+                .then(Commands.literal("creator").requires(source -> source.hasPermission(2))
+                        // Dev: titles and ranks above the start's open in this world's creator.
+                        .then(Commands.literal("unlock")
+                                .then(Commands.literal("titles").executes(ctx -> {
+                                    rafasconquest.data.CreatorUnlocks.get(ctx.getSource().getServer()).unlockTitles();
+                                    ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal("Higher titles and ranks are open in the creator"), true);
+                                    return 1;
+                                }))
+                                .then(Commands.literal("school")
+                                        .then(Commands.argument("school", StringArgumentType.word())
+                                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(
+                                                        rafasconquest.core.Dojos.School.values()).map(s -> s.title().toLowerCase(java.util.Locale.ROOT)), builder))
+                                                .executes(ctx -> {
+                                                    String name = StringArgumentType.getString(ctx, "school");
+                                                    for (rafasconquest.core.Dojos.School s : rafasconquest.core.Dojos.School.values()) {
+                                                        if (s.title().equalsIgnoreCase(name)) {
+                                                            rafasconquest.data.CreatorUnlocks.get(ctx.getSource().getServer()).unlock(s);
+                                                            ctx.getSource().sendSuccess(() -> net.minecraft.network.chat.Component.literal(s.title() + " is found in this world"), true);
+                                                            return 1;
+                                                        }
+                                                    }
+                                                    ctx.getSource().sendFailure(net.minecraft.network.chat.Component.literal("No such school"));
+                                                    return 0;
+                                                }))))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> {
+                                    rafasconquest.peerage.CharacterCreation.open(EntityArgument.getPlayer(ctx, "player"));
+                                    return 1;
+                                })))
                 // Testing: the nearest city's holder, stood beside the player, to talk to without travelling there.
                 .then(Commands.literal("holder").requires(source -> source.hasPermission(2))
                         .executes(PveCommands::holderHere))

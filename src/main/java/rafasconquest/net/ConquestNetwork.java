@@ -492,6 +492,55 @@ public final class ConquestNetwork {
                     }
                 })
                 .add();
+        CHANNEL.messageBuilder(CreatorOpen.class, 72, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {
+                    b.writeBoolean(m.titles());
+                    b.writeVarIntArray(m.schools());
+                    b.writeBlockPos(m.room());
+                })
+                .decoder(b -> new CreatorOpen(b.readBoolean(), b.readVarIntArray(32), b.readBlockPos()))
+                .consumerMainThread((m, c) -> rafasconquest.client.ClientScreens.openCreator(m.titles(), m.schools(), m.room()))
+                .add();
+        CHANNEL.messageBuilder(CreatorLooks.class, 74, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {
+                    b.writeUUID(m.player());
+                    b.writeVarIntArray(m.looks());
+                })
+                .decoder(b -> new CreatorLooks(b.readUUID(), b.readVarIntArray(16)))
+                .consumerMainThread((m, c) -> {
+                    if (m.looks().length == 0) {
+                        rafasconquest.client.CharacterSkins.LOOKS.remove(m.player());
+                    } else {
+                        rafasconquest.client.CharacterSkins.LOOKS.put(m.player(), m.looks());
+                    }
+                })
+                .add();
+        CHANNEL.messageBuilder(SpawnLoading.class, 75, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> b.writeVarInt(m.stage()))
+                .decoder(b -> new SpawnLoading(b.readVarInt()))
+                .consumerMainThread((m, c) -> rafasconquest.client.LoadingSpawnScreen.stage(m.stage()))
+                .add();
+        CHANNEL.messageBuilder(SpawnReady.class, 76, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> {
+                })
+                .decoder(b -> new SpawnReady())
+                .consumerMainThread((m, c) -> {
+                    ServerPlayer player = SimpleChannel.sender(c);
+                    if (player != null) {
+                        rafasconquest.peerage.SpawnHold.ready(player);
+                    }
+                })
+                .add();
+        CHANNEL.messageBuilder(CreatorFinalize.class, 73, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> m.picks().write(b))
+                .decoder(b -> new CreatorFinalize(rafasconquest.peerage.CharacterPicks.read(b)))
+                .consumerMainThread((m, c) -> {
+                    ServerPlayer player = SimpleChannel.sender(c);
+                    if (player != null) {
+                        rafasconquest.peerage.CharacterCreation.finish(player, m.picks());
+                    }
+                })
+                .add();
         CHANNEL.messageBuilder(CourtAct.class, 60, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> b.writeBoolean(m.hold()))
                 .decoder(b -> new CourtAct(b.readBoolean()))
@@ -1272,6 +1321,56 @@ public final class ConquestNetwork {
 
     public static void courtView(ServerPlayer player, boolean back) {
         CHANNEL.send(player, new CourtView(back));
+    }
+
+    /** Server → client: open the character creator. */
+    public record CreatorOpen(boolean titles, int[] schools, net.minecraft.core.BlockPos room) {
+    }
+
+    /**
+     * {@code titles}: the dev command opened titles and ranks above the start's; {@code schools}: attunements found in the
+     * world; {@code room}: the player's spawn room ({@link rafasconquest.peerage.SpawnRoom}).
+     */
+    public static void openCreator(ServerPlayer player, boolean titles, int[] schools, net.minecraft.core.BlockPos room) {
+        CHANNEL.send(player, new CreatorOpen(titles, schools, room));
+    }
+
+    /** Server → client: a player's looks ({@link rafasconquest.peerage.CharacterPicks#looks}; empty: none made). */
+    public record CreatorLooks(java.util.UUID player, int[] looks) {
+    }
+
+    public static void sendLooks(ServerPlayer to, java.util.UUID player, int[] looks) {
+        CHANNEL.send(to, new CreatorLooks(player, looks));
+    }
+
+    public static void sendLooks(net.minecraft.server.MinecraftServer server, java.util.UUID player, int[] looks) {
+        for (ServerPlayer to : server.getPlayerList().getPlayers()) {
+            sendLooks(to, player, looks);
+        }
+    }
+
+    /** Server → client: the spawn is loading (1: black screen up), the player is there (2: say when its world is in), or done (0). */
+    public record SpawnLoading(int stage) {
+    }
+
+    public static void spawnLoading(ServerPlayer player, int stage) {
+        CHANNEL.send(player, new SpawnLoading(stage));
+    }
+
+    /** Client → server: the world around the player's new place has loaded. */
+    public record SpawnReady() {
+    }
+
+    public static void spawnReady() {
+        CHANNEL.sendToServer(new SpawnReady());
+    }
+
+    /** Client → server: the creator's Finalize Character, with every pick. */
+    public record CreatorFinalize(rafasconquest.peerage.CharacterPicks picks) {
+    }
+
+    public static void finalizeCreator(rafasconquest.peerage.CharacterPicks picks) {
+        CHANNEL.sendToServer(new CreatorFinalize(picks));
     }
 
     /** Client → server, from the Court View: Hold Court ({@code hold}), or leave back to the city manager. */

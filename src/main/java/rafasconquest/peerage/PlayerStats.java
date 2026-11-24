@@ -37,7 +37,7 @@ public final class PlayerStats {
         Ranks ranks = Ranks.get(player.server);
         Rank rank = ranks.of(player.getUUID());
         List<String[]> rows = new ArrayList<>();
-        rows.add(new String[]{"Name", Names.player(player.getName().getString(), peer.title)});
+        rows.add(new String[]{"Name", Names.player(characterName(player), peer.title)});
         int[] level = level(settings(player).getInt(EXPERIENCE));
         rows.add(new String[]{"Level", level[0] + " (" + level[1] + " / " + level[2] + " to the next)"});
         rows.add(new String[]{"Serves", player.getTeam() instanceof PlayerTeam team ? team.getDisplayName().getString() : "No nation (not enlisted)"});
@@ -75,6 +75,7 @@ public final class PlayerStats {
         rows.add(new String[]{"Brings to war", Retinues.playerTroops(player) + " troops"});
         rows.add(new String[]{"Battle role", ranks.role(player.getUUID()).title()});
         rows.add(new String[]{"Quests under way", String.valueOf(peer.taken.size())});
+        rows.addAll(CharacterCreation.rows(player));
         return new View(rows, scores(player, ATTRIBUTES), scores(player, WEAPONS), teleportAtMuster(player));
     }
 
@@ -118,7 +119,7 @@ public final class PlayerStats {
         return level >= 30 ? 112 + (level - 30) * 9 : level >= 15 ? 37 + (level - 15) * 5 : 7 + level * 2;
     }
 
-    private static void edit(ServerPlayer player, java.util.function.Consumer<CompoundTag> change) {
+    static void edit(ServerPlayer player, java.util.function.Consumer<CompoundTag> change) {
         CompoundTag persisted = player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         CompoundTag settings = persisted.getCompound(SETTINGS);
         change.accept(settings);
@@ -139,8 +140,36 @@ public final class PlayerStats {
         edit(player, settings -> settings.putBoolean(key, value));
     }
 
+    /** Whether the player has finalized a character in the creator. */
+    private static final String CREATED = "characterCreated";
+
+    public static boolean created(ServerPlayer player) {
+        return settings(player).getBoolean(CREATED);
+    }
+
+    public static void setCreated(ServerPlayer player) {
+        edit(player, settings -> settings.putBoolean(CREATED, true));
+    }
+
+    /** The name made in the creator, else the player's own. */
+    public static String characterName(ServerPlayer player) {
+        String name = settings(player).getString(CharacterCreation.NAME);
+        return name.isEmpty() ? player.getName().getString() : name;
+    }
+
+    /** A wiped character: everything but the settings is gone (scores, experience, the creator's picks). */
+    static void wipe(ServerPlayer player) {
+        boolean muster = teleportAtMuster(player);
+        edit(player, settings -> {
+            for (String key : java.util.List.copyOf(settings.getAllKeys())) {
+                settings.remove(key);
+            }
+            settings.putBoolean(TELEPORT_AT_MUSTER, muster);
+        });
+    }
+
     /** The player's settings, kept through death (Forge copies the persisted tag to the respawned player). */
-    private static CompoundTag settings(ServerPlayer player) {
+    static CompoundTag settings(ServerPlayer player) {
         return player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(SETTINGS);
     }
 }

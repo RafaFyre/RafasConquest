@@ -45,4 +45,8 @@ public interface RecruitsBridge {
     default boolean join(net.minecraft.server.level.ServerPlayer player, Faction nation) {
         return false;
     }
+
+    /** Takes a player out of their Recruits faction, if any. */
+    default void leave(net.minecraft.server.level.ServerPlayer player) {
+    }
 }

@@ -55,7 +55,7 @@ public final class Talk {
         BaseMap map = ConquestRuntime.map();
         Peerage peerage = Peerage.get(player.server);
         Peerage.Peer peer = peerage.of(player.getUUID());
-        peer.name = player.getName().getString();
+        peer.name = PlayerStats.characterName(player);
         Faction nation = nationOf(npc);
         String nationName = nation == null ? Dialogue.say("common.no_nation") : nation.name();
         boolean serves = nation != null && serves(player, nation);
@@ -262,21 +262,9 @@ public final class Talk {
         } else if (key.equals("replace")) {
             // Creative only (the view offers it to no one else): the player takes the noble's place, with their hold,
             // liege and vassals; the noble's traits and bonds are theirs through peer.persona.
-            BaseMap map = ConquestRuntime.map();
-            if (map == null) {
+            if (!takePlace(player, npc.person())) {
                 return;
             }
-            Person p = map.realm().people().get(npc.person());
-            int seat = p.hold().province();
-            rafasconquest.core.TitleMap.Tier rank = map.titles().rank(seat);
-            peerage.release(player.getUUID());
-            peerage.grant(player.getUUID(), seat, p.liege(), "replaced");
-            peer.title = rank == null ? NobleTitle.COUNT : NobleTitle.of(rank);
-            peer.persona = npc.person();
-            peer.vassals.addAll(map.realm().vassals(npc.person()));
-            joinSeatNation(player, seat);
-            PeerageSync.toAll(player.server);
-            player.sendSystemMessage(Component.literal(Dialogue.say("noble.replaced", "speaker", p.name(), "player", Names.player(peer.name, peer.title))));
         } else if (key.equals("land")) {
             land(player, npc, peerage, peer);
         } else if (key.equals("camp")) {
@@ -343,6 +331,28 @@ public final class Talk {
      * Rule: a player who takes a character's place (their county) joins that character's team, the nation holding the
      * seat, as a recruiter enlists them.
      */
+    /** The player takes character {@code person}'s place, with their hold, liege and vassals; their traits and bonds through peer.persona. */
+    public static boolean takePlace(ServerPlayer player, int person) {
+        BaseMap map = ConquestRuntime.map();
+        if (map == null || person < 0 || person >= map.realm().people().size()) {
+            return false;
+        }
+        Peerage peerage = Peerage.get(player.server);
+        Peerage.Peer peer = peerage.of(player.getUUID());
+        Person p = map.realm().people().get(person);
+        int seat = p.hold().province();
+        rafasconquest.core.TitleMap.Tier rank = map.titles().rank(seat);
+        peerage.release(player.getUUID());
+        peerage.grant(player.getUUID(), seat, p.liege(), "replaced");
+        peer.title = rank == null ? NobleTitle.COUNT : NobleTitle.of(rank);
+        peer.persona = person;
+        peer.vassals.addAll(map.realm().vassals(person));
+        joinSeatNation(player, seat);
+        PeerageSync.toAll(player.server);
+        player.sendSystemMessage(Component.literal(Dialogue.say("noble.replaced", "speaker", p.name(), "player", Names.player(peer.name, peer.title))));
+        return true;
+    }
+
     public static void joinSeatNation(ServerPlayer player, int seat) {
         BaseMap map = ConquestRuntime.map();
         ConquestServer server = ConquestServer.get();

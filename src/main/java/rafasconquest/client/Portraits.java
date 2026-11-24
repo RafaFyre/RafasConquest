@@ -53,14 +53,8 @@ public final class Portraits {
         AbstractRecruitEntity entity = ModEntityTypes.RECRUIT.get().create(mc.level);
         if (entity != null) {
             Race race = Race.values()[p.race()];
-            int[] skins = switch (race.homeland()) {
-                case DESERT, JUNGLE, SAVANNA -> new int[]{15, 19};
-                case SNOW -> new int[]{5, 10};
-                case SWAMP, TAIGA -> new int[]{5, 14};
-                case PLAINS -> new int[]{0, 14};
-            };
             entity.setBiome((byte) race.homeland().ordinal());
-            entity.setVariant(skins[0] + Math.floorMod(p.name().hashCode(), skins[1] - skins[0]));
+            entity.setVariant(rafasconquest.people.Looks.skin(race, p.name().hashCode()));
             // Animated models (EMF, as Fresh Friends) idle only for entities standing on the ground near the camera.
             Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
             entity.setPos(camera.x, camera.y, camera.z);
