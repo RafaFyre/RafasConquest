@@ -456,7 +456,10 @@ public final class CityPlan {
         int gateX = minX + a / 2;
         int gateZ = minZ + a / 2;
         int[] area = box.clone();
-        if (depth > 0 && walls(site, box, gateX, gateZ, -1, -1, null, random, pieces)) {
+        // Grown over the land where cities are, its wall laid in code along its line; the style's walls on the square otherwise.
+        int[] at = {minX, minZ, a, depth};
+        rafasconquest.core.CityOutline.Shape line = rafasconquest.core.CityOutline.annex(site, at);
+        if (line == null && depth > 0 && walls(site, box, gateX, gateZ, -1, -1, null, random, pieces)) {
             for (int s = 0; s < 4; s++) {
                 shrink(area, s, CLEARANCE);
             }
@@ -471,7 +474,8 @@ public final class CityPlan {
         }
         int[] region = annexRegion(new int[]{minX, minZ, a, depth}, path);
         List<int[]> roads = new ArrayList<>();
-        noble(site, area[0], area[1] - 1, area[2], area[3] - 1, box, gateX, gateZ, -1, random, pieces, roads, p -> tileReach(site, region, p));
+        noble(site, area[0], area[1] - 1, area[2], area[3] - 1, box, gateX, gateZ, -1, random, pieces, roads, p -> tileReach(site, region, p)
+                && (line == null || rafasconquest.core.CityOutline.annexHolds(line, at, p.minX(), p.minZ(), p.minX() + p.w(), p.minZ() + p.d())));
         // The church on the town centre, with no noble district in the city.
         addCityBuildings(site, 0, 0, 0, 0, site.centerBlock() + 1, site.centerBlock(), true, pieces);
         return new Plan(0, 0, 0, 0, walls, lifted(pieces), -1, -1, roads, new int[]{minX, minZ, a, depth}, path, tops);
@@ -628,11 +632,11 @@ public final class CityPlan {
     }
 
     /**
-     * The noble district's first block along x and z and its side, in blocks: two fifths of the city's side, about a
-     * sixth of its area, in the middle ({@code edge} -1) or along the middle of its north, east, south or west edge (0 to 3).
+     * The noble district's first block along x and z and its side, in blocks: two fifths of the city's side, at most
+     * {@link rafasconquest.core.NobleAnnex#MAX_BLOCKS}, in the middle ({@code edge} -1) or along the middle of its north, east, south or west edge (0 to 3).
      */
     static int[] district(int blocksPerSide, int edge) {
-        int side = Math.max(1, blocksPerSide * 2 / 5);
+        int side = Math.max(1, Math.min(rafasconquest.core.NobleAnnex.MAX_BLOCKS, blocksPerSide * 2 / 5));
         int middle = (blocksPerSide - side) / 2;
         int x = edge == 3 ? 0 : edge == 1 ? blocksPerSide - side : middle;
         int z = edge == 0 ? 0 : edge == 2 ? blocksPerSide - side : middle;

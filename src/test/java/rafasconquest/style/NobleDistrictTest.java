@@ -17,7 +17,9 @@ class NobleDistrictTest {
                 int[] d = CityPlan.district(bps, edge);
                 int x = d[0], z = d[1], side = d[2];
                 double share = (double) side * side / (bps * bps);
-                assertTrue(share > 0.15 && share <= 0.17, bps + " " + edge + ": " + share);
+                // A sixth of a small city; 3 × 3 blocks at most in a bigger one.
+                assertTrue(side == rafasconquest.core.NobleAnnex.MAX_BLOCKS || share > 0.15 && share <= 0.17, bps + " " + edge + ": " + share);
+                assertTrue(side <= rafasconquest.core.NobleAnnex.MAX_BLOCKS, bps + " " + edge + ": " + side + " blocks a side");
                 assertTrue(x >= 0 && z >= 0 && x + side <= bps && z + side <= bps);
                 // Centred across the edge it does not touch (or both, in the middle).
                 if (edge != 1 && edge != 3) {

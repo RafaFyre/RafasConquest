@@ -23,10 +23,12 @@ public final class NobleAnnex {
     public static final int EASE_REACH = 20;
     /** How far out it keeps filling, as steeply, down to land below the city's height. */
     public static final int FILL_REACH = 2 * EASE_REACH;
+    /** A noble district (inside the city or out) is at most this many blocks a side. */
+    public static final int MAX_BLOCKS = 3;
     /** Room the world map keeps for a style's wall ring (either city's or the annex's), which it can't know yet. */
     static final int WALL_ROOM = 40;
     /** How far past a city's square its annex and the land it shapes may reach, at most (a 9-district city's). */
-    public static final int MAX_REACH = 2 * WALL_ROOM + GAP_MAX + 9 * CityLayout.BLOCKS_PER_CELL * 2 / 5 * CityLayout.ROAD_PERIOD
+    public static final int MAX_REACH = 2 * WALL_ROOM + GAP_MAX + MAX_BLOCKS * CityLayout.ROAD_PERIOD
             + OFFSET_MAX + CityTerrain.SLOPE_REACH;
 
     private NobleAnnex() {
@@ -54,7 +56,7 @@ public final class NobleAnnex {
 
     /** The side of the annex's area (inside its walls) for a city {@code cells} districts a side: as the inner district's. */
     public static int area(int cells) {
-        return Math.max(1, cells * CityLayout.BLOCKS_PER_CELL * 2 / 5) * CityLayout.ROAD_PERIOD - CityLayout.ROAD_WIDTH;
+        return Math.max(1, Math.min(MAX_BLOCKS, cells * CityLayout.BLOCKS_PER_CELL * 2 / 5)) * CityLayout.ROAD_PERIOD - CityLayout.ROAD_WIDTH;
     }
 
     /**

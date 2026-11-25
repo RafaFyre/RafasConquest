@@ -304,7 +304,10 @@ public final class CityGridBuilder {
             int x = site.originX() + a[0];
             int z = site.originZ() + a[1];
             int plate = terrainPlan(ctx, site).plateY() + rafasconquest.core.NobleAnnex.RISE;
-            return Optional.of(new Platform(CityTerrain.platform(x, z, a[2], a[3], plate, (hx, hz) -> surface(ctx, hx, hz)), x, z));
+            // Shaped by the land as the city is, where cities are: its slope then follows its wall's line.
+            CityTerrain.Plan plan = CityTerrain.platform(x, z, a[2], a[3], plate, (hx, hz) -> surface(ctx, hx, hz))
+                    .withLine(rafasconquest.core.CityOutline.annex(site, a));
+            return Optional.of(new Platform(plan, x, z));
         }).orElse(null);
     }
 

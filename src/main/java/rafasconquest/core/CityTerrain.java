@@ -104,9 +104,12 @@ public final class CityTerrain {
             this(plateY, edges, carveTo, cells, outset, size, run, levels, null, null, null);
         }
 
-        /** This plan easing along {@code shape}'s wall line, where it has one. */
-        public Plan withLine(CityOutline.Shape shape) {
-            return outline == null || shape.radii() == null ? this
+        /**
+         * This plan easing along {@code shape}'s wall line, where it has one: a shaped city's, or an outside noble
+         * district's platform's (its square starting {@link CityOutline#ANNEX_OFFSET} before the platform's area).
+         */
+        public Plan withLine(CityOutline.@org.jetbrains.annotations.Nullable Shape shape) {
+            return shape == null || shape.radii() == null ? this
                     : new Plan(plateY, edges, carveTo, cells, outset, size, run, levels, outline, nearest, shape);
         }
 
@@ -751,6 +754,13 @@ public final class CityTerrain {
         if (plan.outline() != null && plan.levels() != null) {
             return eased(plan, lx, lz, land);
         }
+        if (plan.run() < 0 && plan.line() != null) {
+            // A shaped noble district: flat to just past its wall, then eased as below, all round its line.
+            int o = CityOutline.ANNEX_OFFSET;
+            double past = plan.line().past(lx + o + 0.5, lz + o + 0.5);
+            int d = Math.max(0, (int) Math.ceil(past - CityOutline.TOWER_RADIUS - PLATFORM_MARGIN));
+            return platformSlope(plan, plan.plateY(), d);
+        }
         int boxMin = plan.boxMin();
         int boxMax = plan.boxMax();
         int dx = lx < boxMin ? boxMin - lx : lx > boxMax ? lx - boxMax : 0;
@@ -762,13 +772,7 @@ public final class CityTerrain {
         }
         int d = Math.max(dx, dz);
         if (plan.run() < 0) {
-            // An outside noble district's platform: its easing, carved and filled, reaches the city's height; past that
-            // it only fills, as steeply, so land lower than the city's meets it instead of dropping away.
-            if (d > NobleAnnex.FILL_REACH) {
-                return Column.NONE;
-            }
-            int low = plate - plan.rise(d);
-            return new Column(Kind.SLOPE, low, d > NobleAnnex.EASE_REACH ? Integer.MAX_VALUE : low, true, true);
+            return platformSlope(plan, plate, d);
         }
         if (d > SLOPE_REACH) {
             return Column.NONE;
@@ -791,6 +795,22 @@ public final class CityTerrain {
         }
         int gentle = plan.rise(d);
         return new Column(Kind.SLOPE, plate - fillDrop(d, target, gentle), plate + carveRise(d, target, gentle), fill);
+    }
+
+    /**
+     * An outside noble district's platform {@code d} blocks past its flat top (0: on it): its easing, carved and filled,
+     * reaches the city's height; past that it only fills, as steeply, so land lower than the city's meets it instead
+     * of dropping away.
+     */
+    private static Column platformSlope(Plan plan, int plate, int d) {
+        if (d == 0) {
+            return new Column(Kind.PLATE, plate, plate, false);
+        }
+        if (d > NobleAnnex.FILL_REACH) {
+            return Column.NONE;
+        }
+        int low = plate - plan.rise(d);
+        return new Column(Kind.SLOPE, low, d > NobleAnnex.EASE_REACH ? Integer.MAX_VALUE : low, true, true);
     }
 
     private static Column eased(Plan plan, int lx, int lz, int land) {

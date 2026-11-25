@@ -104,7 +104,10 @@ public class CityTerrainPiece extends StructurePiece {
         this.originZ = tag.getInt("originZ");
         this.variant = CityVariant.valueOf(tag.getString("variant"));
         CityTerrain.Plan plan = read(tag, "");
-        this.platform = tag.contains("p.plateY") ? read(tag, "p.") : null;
+        this.platform = tag.contains("p.plateY") ? read(tag, "p.").withLine(tag.contains("p.radii") ? new rafasconquest.core.CityOutline.Shape(
+                tag.getInt("p.blocks"), new boolean[tag.getInt("p.blocks") * tag.getInt("p.blocks")],
+                tag.getBoolean("p.curved") ? rafasconquest.core.CityOutline.WallType.CURVED : rafasconquest.core.CityOutline.WallType.POLYGON,
+                floats(tag.getIntArray("p.radii"))) : null) : null;
         this.platformX = tag.getInt("platformX");
         this.platformZ = tag.getInt("platformZ");
         this.annexOnly = platform != null && tag.getBoolean("annexOnly");
@@ -116,6 +119,14 @@ public class CityTerrainPiece extends StructurePiece {
                 tag.contains("radii") ? floats(tag.getIntArray("radii")) : null)
                 : rafasconquest.core.CityOutline.Shape.full(plan.cells() * CityLayout.BLOCKS_PER_CELL, rafasconquest.core.CityOutline.WallType.POLYGON);
         this.plan = plan.withLine(shape);
+    }
+
+    private static int[] intBits(float[] values) {
+        int[] out = new int[values.length];
+        for (int i = 0; i < values.length; i++) {
+            out[i] = Float.floatToIntBits(values[i]);
+        }
+        return out;
     }
 
     private static float[] floats(int[] bits) {
@@ -202,6 +213,11 @@ public class CityTerrainPiece extends StructurePiece {
         write(tag, "", plan);
         if (platform != null) {
             write(tag, "p.", platform);
+            if (platform.line() != null) {
+                tag.putInt("p.blocks", platform.line().blocks());
+                tag.putBoolean("p.curved", platform.line().curved());
+                tag.putIntArray("p.radii", intBits(platform.line().radii()));
+            }
             tag.putInt("platformX", platformX);
             tag.putInt("platformZ", platformZ);
             tag.putBoolean("annexOnly", annexOnly);
@@ -213,11 +229,7 @@ public class CityTerrainPiece extends StructurePiece {
             tag.putByteArray("shape", bytes(shape.in()));
             tag.putBoolean("curved", shape.curved());
             if (shape.radii() != null) {
-                int[] radii = new int[shape.radii().length];
-                for (int i = 0; i < radii.length; i++) {
-                    radii[i] = Float.floatToIntBits(shape.radii()[i]);
-                }
-                tag.putIntArray("radii", radii);
+                tag.putIntArray("radii", intBits(shape.radii()));
             }
         }
         tag.putBoolean("wallOnly", wallOnly);
@@ -257,8 +269,9 @@ public class CityTerrainPiece extends StructurePiece {
                     }
                     column = CityTerrain.column(plan, x - originX, z - originZ, platform, x - platformX, z - platformZ, land);
                 }
-                boolean wall = shape == null ? CityLayout.inWallBand(plan.size(), x - originX, z - originZ)
-                        : CityLayout.inWallBand(shape, x - originX, z - originZ);
+                boolean annexWall = onAnnexWall(x, z);
+                boolean wall = annexWall || (shape == null ? CityLayout.inWallBand(plan.size(), x - originX, z - originZ)
+                        : CityLayout.inWallBand(shape, x - originX, z - originZ));
                 int keep = styled.pieces().isEmpty() && styled.path().isEmpty() ? -1 : styled.top(x - originX, z - originZ);
                 switch (column.kind()) {
                     case PLATE -> flatten(level, pos, x, z, column.low(), wall, keep);
@@ -269,6 +282,9 @@ public class CityTerrainPiece extends StructurePiece {
                     }
                     case NONE -> {
                     }
+                }
+                if (annexWall && column.kind() == CityTerrain.Kind.PLATE && column.low() == platform.plateY()) {
+                    annexWall(level, pos, x, z);
                 }
             }
         }
@@ -374,16 +390,47 @@ public class CityTerrainPiece extends StructurePiece {
     private void curvedWall(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z) {
         int lx = x - originX;
         int lz = z - originZ;
-        float d = rafasconquest.core.CityOutline.wallDistance(shape, lx, lz);
-        double half = rafasconquest.core.CityOutline.CURVE_WIDTH / 2.0;
-        double tower = rafasconquest.core.CityOutline.towerDistance(shape, lx, lz);
-        boolean inTower = !Double.isNaN(tower);
-        if (!inTower && (Float.isNaN(d) || Math.abs(d) > half)) {
-            return;
+        if (onWall(shape, lx, lz)) {
+            layWall(level, pos, x, z, shape, lx, lz, plan.level(lx, lz), rafasconquest.core.CityOutline.gateArch(shape, lx, lz));
         }
-        int ground = plan.level(lx, lz);
+    }
+
+    /** The outside noble district's wall's shape, where it is grown over the land; null where its walls are the style's. */
+    private rafasconquest.core.CityOutline.@org.jetbrains.annotations.Nullable Shape annexLine() {
+        return platform == null ? null : platform.line();
+    }
+
+    /** Whether world column (x, z) is on the outside noble district's wall laid in code. */
+    private boolean onAnnexWall(int x, int z) {
+        rafasconquest.core.CityOutline.Shape a = annexLine();
+        int o = rafasconquest.core.CityOutline.ANNEX_OFFSET;
+        return a != null && onWall(a, x - platformX + o, z - platformZ + o);
+    }
+
+    /** Lays the outside noble district's wall at world column (x, z), on its platform's top. */
+    private void annexWall(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z) {
+        rafasconquest.core.CityOutline.Shape a = annexLine();
+        int o = rafasconquest.core.CityOutline.ANNEX_OFFSET;
+        int sx = x - platformX + o;
+        int sz = z - platformZ + o;
+        layWall(level, pos, x, z, a, sx, sz, platform.plateY(), rafasconquest.core.CityOutline.annexGate(a, sx, sz));
+    }
+
+    /** Whether shape-local column (lx, lz) is in a wall laid in code: its band, or a tower. */
+    private static boolean onWall(rafasconquest.core.CityOutline.Shape s, int lx, int lz) {
+        float d = rafasconquest.core.CityOutline.wallDistance(s, lx, lz);
+        return !Double.isNaN(rafasconquest.core.CityOutline.towerDistance(s, lx, lz))
+                || !Float.isNaN(d) && Math.abs(d) <= rafasconquest.core.CityOutline.CURVE_WIDTH / 2.0;
+    }
+
+    /** A column of {@code s}'s wall at world (x, z), shape-local (lx, lz), standing on {@code ground}. */
+    private static void layWall(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z, rafasconquest.core.CityOutline.Shape s,
+                                int lx, int lz, int ground, boolean gate) {
+        float d = rafasconquest.core.CityOutline.wallDistance(s, lx, lz);
+        double half = rafasconquest.core.CityOutline.CURVE_WIDTH / 2.0;
+        double tower = rafasconquest.core.CityOutline.towerDistance(s, lx, lz);
+        boolean inTower = !Double.isNaN(tower);
         int top = ground + rafasconquest.core.CityOutline.CURVE_HEIGHT + (inTower ? rafasconquest.core.CityOutline.TOWER_RISE : 0);
-        boolean gate = rafasconquest.core.CityOutline.gateArch(shape, lx, lz);
         BlockState brick = Blocks.STONE_BRICKS.defaultBlockState();
         for (int y = ground + 1; y <= top; y++) {
             boolean arch = gate && y <= ground + 5;

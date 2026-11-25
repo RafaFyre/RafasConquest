@@ -6,6 +6,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CityOutlineTest {
@@ -122,6 +123,40 @@ class CityOutlineTest {
         assertEquals(CityTerrain.Kind.NONE, CityTerrain.column(plan, 10, 10, 130).kind(), "the mountain's top");
         int g = CityLayout.roadStart(BLOCKS / 2) + 1;
         assertEquals(CityTerrain.Kind.PLATE, CityTerrain.column(plan, g, 1, 70).kind(), "the avenue out to the square's edge");
+    }
+
+    @Test
+    void aNobleDistrictIsShapedAndItsPlatformFollowsItsWall() {
+        int a = NobleAnnex.area(3);
+        int blocks = (a + CityLayout.ROAD_WIDTH) / CityLayout.ROAD_PERIOD;
+        int n = blocks + 1;
+        int[] floor = new int[n * n];
+        java.util.Arrays.fill(floor, 70);
+        for (CityOutline.WallType walls : CityOutline.WallType.values()) {
+            CityOutline.Shape s = CityOutline.annexShape(blocks, floor, new boolean[n * n], CityLayout.Side.SOUTH, walls);
+            assertNotNull(s.radii(), "drawn along a line");
+            double m = s.middle();
+            // The gate toward the city: on the path's middle where it meets the wall.
+            int gz = (int) Math.floor(m + s.wallRadius(Math.PI / 2));
+            assertTrue(CityOutline.annexGate(s, (int) Math.floor(m), gz));
+            int[] box = {0, 0, a, 0};
+            CityTerrain.Plan platform = CityTerrain.platform(0, 0, a, 0, 110, (x, z) -> 70).withLine(s);
+            int o = CityOutline.ANNEX_OFFSET;
+            for (int k = 0; k < 32; k++) {
+                double ang = (k + 0.5) * 2 * Math.PI / 32;
+                double r = s.wallRadius(ang);
+                int ix = (int) Math.floor(m + Math.cos(ang) * (r - 2)) - o;
+                int iz = (int) Math.floor(m + Math.sin(ang) * (r - 2)) - o;
+                assertEquals(CityTerrain.Kind.PLATE, CityTerrain.column(platform, ix, iz).kind(), walls + " on the platform inside its wall");
+                int fx = (int) Math.floor(m + Math.cos(ang) * (r + 20)) - o;
+                int fz = (int) Math.floor(m + Math.sin(ang) * (r + 20)) - o;
+                CityTerrain.Column c = CityTerrain.column(platform, fx, fz);
+                assertEquals(CityTerrain.Kind.SLOPE, c.kind(), walls + " easing past its wall");
+                assertTrue(Math.abs(c.low() - (110 - platform.rise(20 - 7))) <= 2, walls + " the same fall all round: " + c.low());
+            }
+            assertTrue(CityOutline.annexHolds(s, box, a / 2 - 5, a / 2 - 5, a / 2 + 5, a / 2 + 5), "its middle holds a building");
+            assertFalse(CityOutline.annexHolds(s, box, 0, 0, 10, 10), "its corner doesn't");
+        }
     }
 
     @Test

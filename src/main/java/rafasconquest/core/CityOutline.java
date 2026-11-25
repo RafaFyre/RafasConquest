@@ -288,11 +288,19 @@ public final class CityOutline {
         // On the very points the city's ground survey reads next (it takes these readings from SURFACES): each one is
         // its own column of a heavy terrain generator.
         int first = Math.floorMod(CityTerrain.firstSample(CityLayout.wallOutset(site)), SAMPLE);
+        lattice(g, site.originX() + first, site.originZ() + first, n, floor, wet);
+        CityLayout.Side harbour = CityLayout.harbourSide(site);
+        boolean[] required = required(blocks, harbour);
+        return shaped(blocks, grow(blocks, floor, wet, required, type(site)).in(), required, type(site));
+    }
+
+    /** The land on an {@code n} × {@code n} lattice every {@link #SAMPLE} blocks from world (x0, z0): its floor, and where water stands. */
+    private static void lattice(Ground g, int x0, int z0, int n, int[] floor, boolean[] wet) {
         // All at once, on a pool of their own. On the world generation's threads, busy making the chunks that wait for
         // this very shape, they ran nearly one by one.
         SURVEY.submit(() -> java.util.stream.IntStream.range(0, n * n).parallel().forEach(k -> {
-            int x = site.originX() + first + (k % n) * SAMPLE;
-            int z = site.originZ() + first + (k / n) * SAMPLE;
+            int x = x0 + (k % n) * SAMPLE;
+            int z = z0 + (k / n) * SAMPLE;
             int s = g.surface(x, z);
             if (SURFACES.size() > MAX_SURFACES) {
                 SURFACES.clear();
@@ -305,9 +313,73 @@ public final class CityOutline {
             floor[k] = f;
             wet[k] = s - f >= 2;
         })).join();
-        CityLayout.Side harbour = CityLayout.harbourSide(site);
-        boolean[] required = required(blocks, harbour);
-        return shaped(blocks, grow(blocks, floor, wet, required, type(site)).in(), required, type(site));
+    }
+
+    private static final Map<Long, java.util.Optional<Shape>> ANNEXES = new ConcurrentHashMap<>();
+
+    /**
+     * An outside noble district's shape ({@link NobleAnnex}), {@code box} its area {minX, minZ, side, depth} city-local:
+     * grown over the land as a city of its own blocks is, round its middle and its gate toward the city, with the
+     * city's wall type. Its square starts {@link #ANNEX_OFFSET} before the area each way. Null where cities aren't shaped.
+     */
+    public static @org.jetbrains.annotations.Nullable Shape annex(CityLayout.Site site, int[] box) {
+        Ground g = ground;
+        if (g == null || !WorldFeatures.shapedCities()) {
+            return null;
+        }
+        long key = (key(site) * 31 + box[0]) * 31 + box[1];
+        if (ANNEXES.size() >= MAX_CACHED) {
+            ANNEXES.clear();
+        }
+        return ANNEXES.computeIfAbsent(key, k -> {
+            int blocks = (box[2] + CityLayout.ROAD_WIDTH) / CityLayout.ROAD_PERIOD;
+            int n = blocks + 1;
+            int[] floor = new int[n * n];
+            boolean[] wet = new boolean[n * n];
+            lattice(g, site.originX() + box[0] - ANNEX_OFFSET, site.originZ() + box[1] - ANNEX_OFFSET, n, floor, wet);
+            return java.util.Optional.of(annexShape(blocks, floor, wet, toward(site, box), type(site)));
+        }).orElse(null);
+    }
+
+    /** A noble district's area starts this far into its shape's square: the square's edge road. */
+    public static final int ANNEX_OFFSET = CityLayout.ROAD_WIDTH;
+
+    /** The side of an outside noble district's area ({@code box}) that faces its city. */
+    static CityLayout.Side toward(CityLayout.Site site, int[] box) {
+        int cx = box[0] + box[2] / 2;
+        int cz = box[1] + box[2] / 2;
+        int size = site.size();
+        return cz < 0 ? CityLayout.Side.SOUTH : cz >= size ? CityLayout.Side.NORTH : cx < 0 ? CityLayout.Side.EAST : CityLayout.Side.WEST;
+    }
+
+    /** A noble district's shape from the land read on its lattice: always its middle and the blocks at its gate toward the city. */
+    static Shape annexShape(int blocks, int[] floor, boolean[] wet, CityLayout.Side toward, WallType walls) {
+        boolean[] required = required(blocks, null);
+        for (int i = (blocks - 1) / 2; i <= blocks / 2; i++) {
+            int b = switch (toward) {
+                case NORTH -> i;
+                case SOUTH -> (blocks - 1) * blocks + i;
+                case WEST -> i * blocks;
+                case EAST -> i * blocks + blocks - 1;
+            };
+            required[b] = true;
+        }
+        return shaped(blocks, grow(blocks, floor, wet, required, walls).in(), required, walls);
+    }
+
+    /** Whether shape-square column (sx, sz) of a noble district's wall is in a gate: on its path's width through the middle, each way. */
+    public static boolean annexGate(Shape s, int sx, int sz) {
+        double m = s.middle();
+        double half = NobleAnnex.WIDTH / 2.0;
+        return Math.abs(sx + 0.5 - m) <= half || Math.abs(sz + 0.5 - m) <= half;
+    }
+
+    /** Whether city-local box [x0, x1) × [z0, z1) lies inside a noble district's wall ({@code box} its area), clear of it. */
+    public static boolean annexHolds(Shape s, int[] box, int x0, int z0, int x1, int z1) {
+        double ox = box[0] - ANNEX_OFFSET;
+        double oz = box[1] - ANNEX_OFFSET;
+        return s.inside(x0 - ox, z0 - oz, HAS_MARGIN) && s.inside(x1 - ox, z0 - oz, HAS_MARGIN)
+                && s.inside(x0 - ox, z1 - oz, HAS_MARGIN) && s.inside(x1 - ox, z1 - oz, HAS_MARGIN);
     }
 
     /** The blocks always built: the middle, and a port's harbour side. The gate avenues run out to the square's edge anyway. */
