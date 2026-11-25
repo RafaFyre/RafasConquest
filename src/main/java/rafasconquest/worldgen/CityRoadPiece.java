@@ -79,6 +79,9 @@ public class CityRoadPiece extends StructurePiece {
         for (int x = Math.max(boundingBox.minX(), chunkBox.minX()); x <= Math.min(boundingBox.maxX(), chunkBox.maxX()); x++) {
             for (int z = Math.max(boundingBox.minZ(), chunkBox.minZ()); z <= Math.min(boundingBox.maxZ(), chunkBox.maxZ()); z++) {
                 int y = y(x, z);
+                if (y == SKIP) {
+                    continue; // not road: a curved street's box holds more than its own columns
+                }
                 for (int up = y + REACH; up > y; up--) {
                     if (isLand(level.getBlockState(pos.set(x, up, z)))) {
                         level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
@@ -115,6 +118,9 @@ public class CityRoadPiece extends StructurePiece {
         }
         return false;
     }
+
+    /** A column of the box that is not road. */
+    public static final int SKIP = Integer.MIN_VALUE;
 
     /** Slabs leading up to each step: half an 8-block tile. */
     private static final int SLAB_RUN = 4;

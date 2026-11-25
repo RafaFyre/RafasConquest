@@ -361,8 +361,9 @@ public final class CityLayout {
      * its shape and {@link #WALL_OUTSET} either side (a little generous at the bends).
      */
     public static boolean inWallBand(CityOutline.Shape shape, int lx, int lz) {
-        if (shape.curved()) {
-            return Math.abs(CityOutline.wallDistance(shape, lx, lz)) <= CityOutline.CURVE_WIDTH / 2.0;
+        if (shape.drawn()) {
+            return Math.abs(CityOutline.wallDistance(shape, lx, lz)) <= CityOutline.CURVE_WIDTH / 2.0
+                    || !Double.isNaN(CityOutline.towerDistance(shape, lx, lz));
         }
         int out = WALL_OUTSET;
         for (int i = Math.floorDiv(lx - ROAD_WIDTH + 1 - out, ROAD_PERIOD); i <= Math.floorDiv(lx + out, ROAD_PERIOD); i++) {

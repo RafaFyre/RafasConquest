@@ -30,7 +30,7 @@ final class CityGuards {
         int spawned = 0;
         for (CityLayout.Site site : CityLayout.allSitesInBox(level.getSeed(), data.settings(), minX - r, minZ - r, minX + 15 + r, minZ + 15 + r)) {
             rafasconquest.core.CityOutline.Shape shape = rafasconquest.core.CityOutline.of(site);
-            if (shape.curved()) {
+            if (shape.drawn()) {
                 spawned += postCurve(level, chunk, data, precomputer, recruits, site, shape);
                 continue;
             }

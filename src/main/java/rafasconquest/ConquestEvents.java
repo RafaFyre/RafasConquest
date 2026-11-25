@@ -75,6 +75,13 @@ public final class ConquestEvents {
                     return generator.getBaseHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, random) - 1;
                 }
             }, generator.getSeaLevel());
+            // A city's streets follow its levelled ground: its terrain plan, as world generation made it.
+            rafasconquest.core.CityStreets.publish(site -> {
+                var plan = rafasconquest.worldgen.CityGridBuilder.terrainPlan(new net.minecraft.world.level.levelgen.structure.Structure.GenerationContext(
+                        level.registryAccess(), generator, generator.getBiomeSource(), random, level.getStructureManager(), level.getSeed(),
+                        new net.minecraft.world.level.ChunkPos(site.x() >> 4, site.z() >> 4), level, b -> true), site);
+                return plan::level;
+            });
         }
     }
 

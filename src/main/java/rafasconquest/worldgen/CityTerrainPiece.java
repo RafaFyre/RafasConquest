@@ -112,8 +112,17 @@ public class CityTerrainPiece extends StructurePiece {
         this.wallOnly = tag.getBoolean("wallOnly");
         // Saved before shapes: the square of old, with the mod's straight walls.
         this.shape = tag.contains("shape") ? new rafasconquest.core.CityOutline.Shape(plan.cells() * CityLayout.BLOCKS_PER_CELL,
-                bits(tag.getByteArray("shape")), tag.getBoolean("curved") ? rafasconquest.core.CityOutline.WallType.CURVED : rafasconquest.core.CityOutline.WallType.POLYGON)
+                bits(tag.getByteArray("shape")), tag.getBoolean("curved") ? rafasconquest.core.CityOutline.WallType.CURVED : rafasconquest.core.CityOutline.WallType.POLYGON,
+                tag.contains("radii") ? floats(tag.getIntArray("radii")) : null)
                 : rafasconquest.core.CityOutline.Shape.full(plan.cells() * CityLayout.BLOCKS_PER_CELL, rafasconquest.core.CityOutline.WallType.POLYGON);
+    }
+
+    private static float[] floats(int[] bits) {
+        float[] out = new float[bits.length];
+        for (int i = 0; i < bits.length; i++) {
+            out[i] = Float.intBitsToFloat(bits[i]);
+        }
+        return out;
     }
 
     private static boolean[] bits(byte[] bytes) {
@@ -150,9 +159,13 @@ public class CityTerrainPiece extends StructurePiece {
                     ? CityTerrain.Edge.values()[Math.min(encoded.charAt(i) - '0', CityTerrain.Edge.FILL.ordinal())] : CityTerrain.Edge.CARVE;
             carveTo[i / segments][i % segments] = i < carve.length ? carve[i] : 0;
         }
+        CityTerrain.Plan box = new CityTerrain.Plan(0, null, null, cells, outset, size, run);
+        // Saved as the shape's blocks before shapes had a line of their own: their tiles now.
+        boolean[] core = tag.contains(prefix + "tiles") ? bits(tag.getByteArray(prefix + "tiles"))
+                : tag.contains(prefix + "outline") ? CityTerrain.coreOfBlocks(bits(tag.getByteArray(prefix + "outline")),
+                cells * CityLayout.BLOCKS_PER_CELL, box.boxMin(), box.boxMax()) : null;
         return new CityTerrain.Plan(tag.getInt(prefix + "plateY"), edges, carveTo, cells, outset, size, run,
-                tag.contains(prefix + "levels") ? tag.getIntArray(prefix + "levels") : null,
-                tag.contains(prefix + "outline") ? bits(tag.getByteArray(prefix + "outline")) : null, null);
+                tag.contains(prefix + "levels") ? tag.getIntArray(prefix + "levels") : null, core, null);
     }
 
     private static void write(CompoundTag tag, String prefix, CityTerrain.Plan plan) {
@@ -162,7 +175,7 @@ public class CityTerrainPiece extends StructurePiece {
             tag.putIntArray(prefix + "levels", plan.levels());
         }
         if (plan.outline() != null) {
-            tag.putByteArray(prefix + "outline", bytes(plan.outline()));
+            tag.putByteArray(prefix + "tiles", bytes(plan.outline()));
         }
         tag.putInt(prefix + "outset", plan.outset());
         tag.putInt(prefix + "size", plan.size());
@@ -198,6 +211,13 @@ public class CityTerrainPiece extends StructurePiece {
         if (shape != null) {
             tag.putByteArray("shape", bytes(shape.in()));
             tag.putBoolean("curved", shape.curved());
+            if (shape.radii() != null) {
+                int[] radii = new int[shape.radii().length];
+                for (int i = 0; i < radii.length; i++) {
+                    radii[i] = Float.floatToIntBits(shape.radii()[i]);
+                }
+                tag.putIntArray("radii", radii);
+            }
         }
         tag.putBoolean("wallOnly", wallOnly);
     }
@@ -345,27 +365,30 @@ public class CityTerrainPiece extends StructurePiece {
     }
 
     /**
-     * A column of the curved wall, on the ground its tile was levelled to: stone brick {@link
-     * rafasconquest.core.CityOutline#CURVE_HEIGHT} high, merlons every other block along its outer edge; where an
-     * avenue passes out through it near the square's edge, a gate arch 5 high under the wall's top 3.
+     * A column of a wall laid in code (curved, or a grown city's straight runs at any angle), on the ground its tile was
+     * levelled to: stone brick {@link rafasconquest.core.CityOutline#CURVE_HEIGHT} high, merlons every other block along
+     * its outer edge; a polygon's round towers at its corners {@link rafasconquest.core.CityOutline#TOWER_RISE} higher,
+     * merlons round their rim; where an avenue passes out through it, a gate arch 5 high.
      */
     private void curvedWall(WorldGenLevel level, BlockPos.MutableBlockPos pos, int x, int z) {
         int lx = x - originX;
         int lz = z - originZ;
         float d = rafasconquest.core.CityOutline.wallDistance(shape, lx, lz);
         double half = rafasconquest.core.CityOutline.CURVE_WIDTH / 2.0;
-        if (Float.isNaN(d) || Math.abs(d) > half) {
+        double tower = rafasconquest.core.CityOutline.towerDistance(shape, lx, lz);
+        boolean inTower = !Double.isNaN(tower);
+        if (!inTower && (Float.isNaN(d) || Math.abs(d) > half)) {
             return;
         }
         int ground = plan.level(lx, lz);
-        int top = ground + rafasconquest.core.CityOutline.CURVE_HEIGHT;
+        int top = ground + rafasconquest.core.CityOutline.CURVE_HEIGHT + (inTower ? rafasconquest.core.CityOutline.TOWER_RISE : 0);
         boolean gate = rafasconquest.core.CityOutline.gateArch(shape, lx, lz);
         BlockState brick = Blocks.STONE_BRICKS.defaultBlockState();
         for (int y = ground + 1; y <= top; y++) {
             boolean arch = gate && y <= ground + 5;
             level.setBlock(pos.set(x, y, z), arch ? Blocks.AIR.defaultBlockState() : brick, 2);
         }
-        if (d > half - 1 && ((x + z) & 1) == 0) {
+        if ((inTower ? tower > rafasconquest.core.CityOutline.TOWER_RADIUS - 1 : d > half - 1) && ((x + z) & 1) == 0) {
             level.setBlock(pos.set(x, top + 1, z), brick, 2);
         }
         level.setBlock(pos.set(x, ground, z), brick, 2); // its footing, the arch's floor too

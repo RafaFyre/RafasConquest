@@ -66,7 +66,10 @@ public final class PlaceMusic {
         int z = pos.getZ();
         int r = CityLayout.MAX_HALF_EXTENT;
         for (CityLayout.Site city : CityLayout.allSitesInBox(level.getSeed(), settings, x - r, z - r, x + r, z + r)) {
-            if (inStreets(city.size(), CityPlan.of(city), x - city.originX(), z - city.originZ())) {
+            int lx = x - city.originX();
+            int lz = z - city.originZ();
+            if (inStreets(city.size(), CityPlan.of(city), lx, lz)
+                    && rafasconquest.core.CityStreets.interior(rafasconquest.core.CityOutline.of(city), lx, lz)) { // inside its shape's wall
                 return !inLandmark(level, pos);
             }
         }

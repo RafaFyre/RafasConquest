@@ -90,13 +90,12 @@ public final class CityTerrain {
     public record Plan(int plateY, Edge[][] edges, int[][] carveTo, int cells, int outset, int size, int run, int[] levels,
                        boolean[] outline, int[] nearest) {
         /**
-         * A shaped city's plan ({@code outline}: its {@link CityOutline.Shape}'s blocks): {@code nearest} is worked out
-         * here, each tile's nearest built tile (itself if built), so a column eases from the ground nearest it.
+         * A shaped city's plan ({@code outline}: its core tiles over the box, {@link #coreTiles}): {@code nearest} is
+         * worked out here, each tile's nearest built tile (itself if built), so a column eases from the ground nearest it.
          */
         public Plan {
             if (outline != null && nearest == null && levels != null) {
-                int margin = run < 0 ? PLATFORM_MARGIN : BOX_MARGIN;
-                nearest = nearestBuilt(built(outline, cells * CityLayout.BLOCKS_PER_CELL, outset, -outset - margin, size - 1 + outset + margin));
+                nearest = nearestBuilt(built(outline, outset));
             }
         }
 
@@ -198,12 +197,9 @@ public final class CityTerrain {
     public static final int FLAT = 12;
     public static final int EASE_REACH = 48;
 
-    /**
-     * A shaped city's built tiles, n × n over its box ({@code boxMin}..{@code boxMax}): those touching a block it
-     * builds (with its roads) or within its wall and {@link #FLAT} past it.
-     */
-    static boolean[] built(boolean[] outline, int blocks, int outset, int boxMin, int boxMax) {
-        int[] dist = fromBlocks(outline, blocks, boxMin, boxMax);
+    /** A shaped city's built tiles over its box: its core tiles ({@link #coreTiles}) and those within its wall and {@link #FLAT} past it. */
+    static boolean[] built(boolean[] core, int outset) {
+        int[] dist = fromCore(core);
         int reach = (outset + FLAT + TILE - 1) / TILE;
         boolean[] built = new boolean[dist.length];
         for (int k = 0; k < built.length; k++) {
@@ -212,13 +208,51 @@ public final class CityTerrain {
         return built;
     }
 
-    /** Each tile of the box's distance, in tiles, from one touching a block the city builds (with its roads): 0 if it does. */
-    static int[] fromBlocks(boolean[] outline, int blocks, int boxMin, int boxMax) {
+    /** Each tile of the box's distance, in tiles, from a core tile: 0 if it is one. */
+    static int[] fromCore(boolean[] core) {
+        int n = (int) Math.round(Math.sqrt(core.length));
+        int[] dist = new int[n * n];
+        for (int k = 0; k < dist.length; k++) {
+            dist[k] = core[k] ? 0 : 1 << 24;
+        }
+        lowestAbove(dist, n); // tiles from the nearest such tile
+        return dist;
+    }
+
+    /**
+     * A shaped city's core tiles over the box of a plan {@code outset} out: those whose middle lies inside its wall's
+     * line, and those along the gate avenues out to the square's edge, where the roads come in. The square of old's
+     * shapes (no line): the tiles touching a block it builds, with its roads.
+     */
+    public static boolean[] coreTiles(CityOutline.Shape shape, int outset) {
+        Plan box = new Plan(0, null, null, shape.blocks() / CityLayout.BLOCKS_PER_CELL, outset);
+        if (shape.radii() == null) {
+            return coreOfBlocks(shape.in(), shape.blocks(), box.boxMin(), box.boxMax());
+        }
+        int n = box.tiles();
+        int t0 = box.tile0();
+        int size = box.size();
+        int g = CityLayout.roadStart(shape.blocks() / 2);
+        int a0 = g - CityLayout.AVENUE_EXTRA;
+        int a1 = g + CityLayout.ROAD_WIDTH - 1;
+        boolean[] core = new boolean[n * n];
+        for (int j = 0; j < n; j++) {
+            for (int i = 0; i < n; i++) {
+                int x0 = (t0 + i) * TILE;
+                int z0 = (t0 + j) * TILE;
+                boolean inSquare = x0 + TILE > 0 && z0 + TILE > 0 && x0 < size && z0 < size;
+                boolean avenue = inSquare && (x0 + TILE > a0 && x0 <= a1 || z0 + TILE > a0 && z0 <= a1);
+                core[j * n + i] = avenue || shape.inside(x0 + TILE / 2.0, z0 + TILE / 2.0, 0);
+            }
+        }
+        return core;
+    }
+
+    /** The core tiles of a shape saved as blocks ({@code outline}, {@code blocks} a side): those touching one, with its roads. */
+    public static boolean[] coreOfBlocks(boolean[] outline, int blocks, int boxMin, int boxMax) {
         int t0 = Math.floorDiv(boxMin, TILE);
         int n = Math.floorDiv(boxMax, TILE) - t0 + 1;
-        int inf = 1 << 24;
-        int[] dist = new int[n * n];
-        Arrays.fill(dist, inf);
+        boolean[] core = new boolean[n * n];
         for (int bz = 0; bz < blocks; bz++) {
             for (int bx = 0; bx < blocks; bx++) {
                 if (!outline[bz * blocks + bx]) {
@@ -231,13 +265,12 @@ public final class CityTerrain {
                 int b1 = Math.floorDiv((bz + 1) * CityLayout.ROAD_PERIOD + CityLayout.ROAD_WIDTH - 1, TILE) - t0;
                 for (int j = Math.max(0, b0); j <= Math.min(n - 1, b1); j++) {
                     for (int i = Math.max(0, a0); i <= Math.min(n - 1, a1); i++) {
-                        dist[j * n + i] = 0;
+                        core[j * n + i] = true;
                     }
                 }
             }
         }
-        lowestAbove(dist, n); // tiles from the nearest such tile
-        return dist;
+        return core;
     }
 
     /** Each tile's nearest built tile (by tiles, diagonals as near as straight), itself if built. */
@@ -344,7 +377,7 @@ public final class CityTerrain {
     }
 
     /**
-     * The same for a shaped city ({@code outline} its {@link CityOutline.Shape}'s blocks; null for the whole square of
+     * The same for a shaped city ({@code outline} its core tiles, {@link #coreTiles}; null for the whole square of
      * old): only its built tiles are levelled, the land beyond them left out of the field and eased to.
      */
     public static Plan plan(CityLayout.Site site, Heights heights, int seaLevel, int outset, boolean port, List<Pin> pins, boolean[] outline) {
@@ -372,15 +405,7 @@ public final class CityTerrain {
         int plate = port ? seaLevel - 1 : Math.max(seaLevel - 1, samples.get(samples.size() / 2));
         // Only the land under the city's own blocks shapes its ground: the flat margin past its wall, which may run up
         // onto a mountain's foot, takes the level it is given.
-        boolean[] core = null;
-        if (outline != null) {
-            int[] dist = fromBlocks(outline, site.blocksPerSide(), boxMin, boxMax);
-            core = new boolean[dist.length];
-            for (int k = 0; k < dist.length; k++) {
-                core[k] = dist[k] == 0;
-            }
-        }
-        int[] levels = levels(site.originX(), site.originZ(), heights, seaLevel - 1, plate, box, pins, core);
+        int[] levels = levels(site.originX(), site.originZ(), heights, seaLevel - 1, plate, box, pins, outline);
         if (outline != null) {
             // A shaped city eases each column to its own land: the square's stretches, read along rays far out past
             // every side (more than half a city's readings), are never used. Kept as plain carves for the save format.

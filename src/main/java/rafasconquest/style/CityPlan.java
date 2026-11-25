@@ -237,7 +237,7 @@ public final class CityPlan {
     private static boolean outerWalls(CityLayout.Site site, rafasconquest.core.CityOutline.Shape shape, int avenue, int joinSide, int @Nullable [] joins,
                                       Random random, List<Piece> pieces) {
         List<CityStyles.Building> segments = CityStyles.own(site, CityStyles.WALLS);
-        if (segments.isEmpty() || shape.curved()) {
+        if (segments.isEmpty() || shape.drawn()) {
             return false;
         }
         List<CityStyles.Building> gates = orElse(CityStyles.own(site, CityStyles.GATES), segments);
@@ -382,7 +382,7 @@ public final class CityPlan {
         // Cities of 3+ districts a side wall their noble district too, just inside its edge; along the city's edge the
         // ring is a U whose open side is the outer wall (a ring of its own inside a curved wall). The buildings keep clear.
         int depth = site.cells() >= 3 ? wallDepth(site) : 0;
-        boolean curved = shape.curved();
+        boolean curved = shape.drawn();
         List<CityStyles.Building> junctions = depth == 0 || edge < 0 || curved ? List.of() : CityStyles.own(site, CityStyles.JUNCTIONS);
         int[] area;
         int[] box;
@@ -674,7 +674,7 @@ public final class CityPlan {
             return CityLayout.WALL_OUTSET; // no styles known yet; not cached
         }
         int inner = CityLayout.WALL_WIDTH - CityLayout.WALL_OUTSET; // as make() lays the outer ring
-        if (rafasconquest.core.CityOutline.type(site) == rafasconquest.core.CityOutline.WallType.CURVED) {
+        if (rafasconquest.core.CityOutline.type(site) == rafasconquest.core.CityOutline.WallType.CURVED || rafasconquest.core.WorldFeatures.shapedCities()) {
             // Its middle line stands CURVE_OUT past the edge road's middle (1 in from the square's edge).
             return Math.max(CityLayout.WALL_OUTSET, rafasconquest.core.CityOutline.CURVE_OUT + rafasconquest.core.CityOutline.CURVE_WIDTH / 2);
         }

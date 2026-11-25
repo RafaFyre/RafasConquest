@@ -33,6 +33,97 @@ class CityOutlineTest {
         assertTrue(grown((i, j) -> 70).full());
     }
 
+    /** The same land's city as it is grown in a world: its wall's line read round the middle and smoothed. */
+    private static CityOutline.Shape lined(CityOutline.Shape grownBlocks, CityOutline.WallType walls) {
+        return CityOutline.shaped(BLOCKS, grownBlocks.in(), CityOutline.required(BLOCKS, null), walls);
+    }
+
+    @Test
+    void flatLandGrowsARoundCityInsideTheSquare() {
+        CityOutline.Shape s = lined(grown((i, j) -> 70), CityOutline.WallType.CURVED);
+        assertFalse(s.full());
+        assertFalse(s.has(0, 0), "the square's corner is rounded off");
+        assertTrue(s.has(BLOCKS / 2, BLOCKS / 2));
+        double half = s.middle();
+        for (int k = 0; k < s.radii().length; k++) {
+            double a = 2 * Math.PI * k / s.radii().length;
+            double r = s.radii()[k];
+            assertTrue(r > half * 0.8 && r * Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))) < half - 4, "a round city in the square: " + r);
+        }
+    }
+
+    @Test
+    void aMountainDentsTheOutlineGentlyWithNoSpurOrNotch() {
+        for (CityOutline.WallType walls : CityOutline.WallType.values()) {
+            CityOutline.Shape s = lined(mountain(), walls);
+            assertFalse(s.has(1, 1), "the mountain");
+            assertTrue(s.radius(5 * Math.PI / 4) < s.radius(Math.PI / 4), "it keeps off the mountain to the north-west");
+            boolean[] req = CityOutline.required(BLOCKS, null);
+            for (int b = 0; b < req.length; b++) {
+                assertTrue(!req[b] || s.in()[b], "a required block left out: " + b);
+            }
+            // Bulbous: between neighbouring rays the line turns smoothly (no step, no kink), and it never dents far.
+            float[] r = s.radii();
+            int n = r.length;
+            for (int k = 0; k < n; k++) {
+                float a = r[Math.floorMod(k - 1, n)];
+                float b = r[(k + 1) % n];
+                assertTrue(Math.abs(b - r[k]) < 12, "a step in the outline at ray " + k);
+                assertTrue(Math.abs(a + b - 2 * r[k]) < 6, "a kink in the outline at ray " + k);
+            }
+        }
+    }
+
+    @Test
+    void aPolygonWallRunsStraightAtAnyAngleWithATowerAtEachCorner() {
+        CityOutline.Shape s = lined(mountain(), CityOutline.WallType.POLYGON);
+        assertTrue(s.corners() >= 8 && s.corners() % 4 == 0, s.corners() + " corners");
+        for (int k = 0; k < s.corners(); k++) {
+            double[] a = s.corner(k);
+            double[] b = s.corner(k + 1);
+            // Every column on the straight between them is wall: no stepping round a grid.
+            for (double t = 0.1; t < 0.9; t += 0.01) {
+                int x = (int) Math.floor(a[0] + (b[0] - a[0]) * t);
+                int z = (int) Math.floor(a[1] + (b[1] - a[1]) * t);
+                assertTrue(CityLayout.inWallBand(s, x, z), "off the wall at " + x + "," + z);
+                assertFalse(CityStreets.interior(s, x, z), "the wall counted inside at " + x + "," + z);
+            }
+            assertFalse(Double.isNaN(CityOutline.towerDistance(s, (int) Math.floor(a[0]), (int) Math.floor(a[1]))), "a tower at corner " + k);
+        }
+    }
+
+    @Test
+    void eachAvenuePassesThroughItsGateWhereverTheWallIs() {
+        for (CityOutline.WallType walls : CityOutline.WallType.values()) {
+            CityOutline.Shape s = lined(mountain(), walls);
+            int g = CityLayout.roadStart(BLOCKS / 2) + 1;
+            double m = s.middle();
+            for (int q = 0; q < 4; q++) {
+                double a = q * Math.PI / 2;
+                double r = s.wallRadius(a);
+                int x = q % 2 == 0 ? (int) Math.floor(m + Math.cos(a) * r) : g;
+                int z = q % 2 == 0 ? g : (int) Math.floor(m + Math.sin(a) * r);
+                assertTrue(CityLayout.inWallBand(s, x, z), walls + " gate off the wall at " + x + "," + z);
+                assertTrue(CityOutline.gateArch(s, x, z));
+            }
+        }
+    }
+
+    @Test
+    void theGroundIsLevelledInsideTheWallAndAlongTheAvenuesOnly() {
+        CityOutline.Shape s = lined(mountain(), CityOutline.WallType.CURVED);
+        CityLayout.Site site = new CityLayout.Site(0, 0, false, BLOCKS / CityLayout.BLOCKS_PER_CELL);
+        CityTerrain.Plan plan = CityTerrain.plan(site, (x, z) -> {
+            int lx = x - site.originX();
+            int lz = z - site.originZ();
+            return lx < 8 * 16 && lz < 8 * 16 ? 130 : 70;
+        }, 63, CityLayout.WALL_OUTSET, false, List.of(), CityTerrain.coreTiles(s, CityLayout.WALL_OUTSET));
+        assertEquals(CityTerrain.Kind.PLATE, CityTerrain.column(plan, 300, 300, 70).kind(), "inside the wall");
+        assertEquals(CityTerrain.Kind.NONE, CityTerrain.column(plan, 10, 10, 130).kind(), "the mountain's top");
+        int g = CityLayout.roadStart(BLOCKS / 2) + 1;
+        assertEquals(CityTerrain.Kind.PLATE, CityTerrain.column(plan, g, 1, 70).kind(), "the avenue out to the square's edge");
+    }
+
     @Test
     void aMountainIsLeftOutButTheMiddleAndAvenuesStay() {
         CityOutline.Shape s = mountain();
@@ -122,7 +213,7 @@ class CityOutlineTest {
             boolean onGrid = (Math.floorMod(lx - first, 16) == 0 || lx == box.boxMax()) && (Math.floorMod(lz - first, 16) == 0 || lz == box.boxMax());
             assertTrue(onGrid, "a reading off the shape's grid at " + lx + "," + lz);
             return 70;
-        }, 63, CityLayout.WALL_OUTSET, false, List.of(), mountain().in());
+        }, 63, CityLayout.WALL_OUTSET, false, List.of(), CityTerrain.coreTiles(mountain(), CityLayout.WALL_OUTSET));
         CityTerrain.plan(site, (x, z) -> {
             square.add(((long) x << 32) | (z & 0xffffffffL));
             return 70;
@@ -138,7 +229,7 @@ class CityOutlineTest {
             int lx = x - site.originX();
             int lz = z - site.originZ();
             return lx < 8 * 16 && lz < 8 * 16 ? 130 : 70;
-        }, 63, CityLayout.WALL_OUTSET, false, List.of(), s.in());
+        }, 63, CityLayout.WALL_OUTSET, false, List.of(), CityTerrain.coreTiles(s, CityLayout.WALL_OUTSET));
         assertEquals(CityTerrain.Kind.PLATE, CityTerrain.column(plan, 400, 400, 70).kind(), "the city's own ground");
         assertEquals(70, CityTerrain.column(plan, 400, 400, 70).low());
         assertEquals(CityTerrain.Kind.NONE, CityTerrain.column(plan, 10, 10, 130).kind(), "the mountain's top, far from the city");

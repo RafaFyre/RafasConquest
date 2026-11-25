@@ -8,9 +8,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The shape of a city: which of its 32-block city blocks it builds on, grown from its middle over the land, as a
- * medieval town grew: up gentle slopes, but not up cliffs, onto mountains or into lakes. The rest of its square is left
- * as it was, and its wall follows the shape's edge.
+ * The shape of a city, grown from its middle over the land as a medieval town grew: up gentle slopes, but not up
+ * cliffs, onto mountains or into lakes. The land is read on the city blocks' corners; the wall's line is then read along
+ * rays from the middle and smoothed like a coast ({@link #shaped}), so it runs straight or curved at any angle, with no
+ * grid in it. The rest of the square is left as it was.
  * <p>
  * Always built, whatever the land: the middle (two fifths of the side, where the town centre, the Barracks and a
  * middle noble district stand), the two blocks either side of each gate avenue all the way out to the square's edge (so
@@ -50,9 +51,15 @@ public final class CityOutline {
     }
 
     /**
-     * A city's shape: {@code blocks} a side, {@code in[bz * blocks + bx]} for each block it builds; its walls' type.
+     * A city's shape: {@code blocks} a side, {@code in[bz * blocks + bx]} for each block it builds whole; its walls'
+     * type; and for a city grown over the land, {@code radii}: its wall's line, read round the square's middle at
+     * {@link #RAYS} even angles (east first, then south: clockwise), no grid in it. Null for the square of old.
      */
-    public record Shape(int blocks, boolean[] in, WallType walls) {
+    public record Shape(int blocks, boolean[] in, WallType walls, float @org.jetbrains.annotations.Nullable [] radii) {
+        public Shape(int blocks, boolean[] in, WallType walls) {
+            this(blocks, in, walls, null);
+        }
+
         public boolean has(int bx, int bz) {
             return bx >= 0 && bz >= 0 && bx < blocks && bz < blocks && in[bz * blocks + bx];
         }
@@ -73,11 +80,87 @@ public final class CityOutline {
         }
 
         public boolean full() {
-            return count() == in.length;
+            return radii == null && count() == in.length;
         }
 
         public boolean curved() {
             return walls == WallType.CURVED;
+        }
+
+        /** Whether its wall is laid in code along a line (curved, or any city grown over the land), not from wall files. */
+        public boolean drawn() {
+            return curved() || radii != null;
+        }
+
+        /** Whether any of block (bx, bz) lies inside the wall: the whole of it if {@link #has}, else its houses clipped. */
+        public boolean touches(int bx, int bz) {
+            if (radii == null) {
+                return has(bx, bz);
+            }
+            int p = CityLayout.ROAD_PERIOD;
+            for (int i = 0; i <= 2; i++) {
+                for (int j = 0; j <= 2; j++) {
+                    if (inside(bx * p + i * p / 2.0, bz * p + j * p / 2.0, 0)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /** City-local middle of the square, which the outline is read round. */
+        public double middle() {
+            return (blocks * CityLayout.ROAD_PERIOD + CityLayout.ROAD_WIDTH) / 2.0;
+        }
+
+        /** The outline's distance from the middle at an angle (radians; 0 east, then south), between its readings. */
+        public double radius(double angle) {
+            double f = angle / (2 * Math.PI) * radii.length;
+            int k = (int) Math.floor(f);
+            double t = f - k;
+            return radii[Math.floorMod(k, radii.length)] * (1 - t) + radii[Math.floorMod(k + 1, radii.length)] * t;
+        }
+
+        /** Corners of the wall's line: a polygon's few (a tower at each), a curved wall's many. */
+        public int corners() {
+            if (walls == WallType.CURVED) {
+                return LOOP_POINTS;
+            }
+            // By the city's size, not its line: asked for every column, so kept cheap.
+            return 4 * (int) Math.max(2, Math.min(6, Math.round(2 * Math.PI * 0.9 * middle() / (4.0 * SIDE))));
+        }
+
+        /** City-local corner k of the wall's line, clockwise; half a step past east, so no corner stands on a gate. */
+        public double[] corner(int k) {
+            int n = corners();
+            double a = 2 * Math.PI * (Math.floorMod(k, n) + 0.5) / n;
+            double r = radius(a);
+            return new double[]{middle() + r * Math.cos(a), middle() + r * Math.sin(a)};
+        }
+
+        /** Where the wall's line crosses the ray from the middle at an angle: on the straight between two corners. */
+        public double wallRadius(double angle) {
+            int n = corners();
+            int k = (int) Math.floor(angle / (2 * Math.PI) * n - 0.5);
+            double m = middle();
+            double[] a = corner(k);
+            double[] b = corner(k + 1);
+            double ax = a[0] - m;
+            double az = a[1] - m;
+            double dx = b[0] - a[0];
+            double dz = b[1] - a[1];
+            double ux = Math.cos(angle);
+            double uz = Math.sin(angle);
+            double across = ux * dz - uz * dx;
+            return Math.abs(across) < 1e-9 ? Math.hypot(ax, az) : (ax * dz - az * dx) / across;
+        }
+
+        /** Whether city-local (x, z) lies inside the wall's line by at least {@code margin}, measured along the ray out. */
+        public boolean inside(double x, double z, double margin) {
+            double dx = x - middle();
+            double dz = z - middle();
+            double d = Math.hypot(dx, dz);
+            return d < 1 || d <= wallRadius(Math.atan2(dz, dx)) - margin;
         }
     }
 
@@ -195,26 +278,25 @@ public final class CityOutline {
             wet[k] = s - f >= 2;
         })).join();
         CityLayout.Side harbour = CityLayout.harbourSide(site);
-        return grow(blocks, floor, wet, required(blocks, harbour), type(site));
+        boolean[] required = required(blocks, harbour);
+        return shaped(blocks, grow(blocks, floor, wet, required, type(site)).in(), required, type(site));
     }
 
-    /** The blocks always built: the middle, both blocks along each gate avenue out to the edge, a port's harbour side. */
+    /** The blocks always built: the middle, and a port's harbour side. The gate avenues run out to the square's edge anyway. */
     static boolean[] required(int blocks, CityLayout.Side harbour) {
         boolean[] req = new boolean[blocks * blocks];
         int side = Math.max(1, blocks * 2 / 5);
         int middle = (blocks - side) / 2;
-        int gate = blocks / 2;
         for (int bz = 0; bz < blocks; bz++) {
             for (int bx = 0; bx < blocks; bx++) {
                 boolean core = bx >= middle && bx < middle + side && bz >= middle && bz < middle + side;
-                boolean avenue = bx == gate - 1 || bx == gate || bz == gate - 1 || bz == gate;
                 boolean port = harbour != null && switch (harbour) {
                     case NORTH -> bz == 0;
                     case SOUTH -> bz == blocks - 1;
                     case WEST -> bx == 0;
                     case EAST -> bx == blocks - 1;
                 };
-                req[bz * blocks + bx] = core || avenue || port;
+                req[bz * blocks + bx] = core || port;
             }
         }
         return req;
@@ -265,6 +347,100 @@ public final class CityOutline {
         }
         tidy(blocks, in, required);
         return new Shape(blocks, in, walls);
+    }
+
+    /** Rays the outline is read along, round the square's middle. */
+    static final int RAYS = 64;
+    /** Points a curved wall's line is drawn through. */
+    static final int LOOP_POINTS = 256;
+    /** How far past the land the smoothed line may reach (over a lake's shore, up a steep foot). */
+    static final double SLACK = 24;
+    /** No dent deeper, nor bulge further out, than these shares of the outline's wider average there. */
+    static final double DENT = 0.82;
+    static final double BULGE = 1.2;
+    /** The outline reaches no further than a rounded square this round (a superellipse's power): the corners eased off. */
+    static final double ROUND = 4;
+    /** A polygon wall's sides are about this long, with a round tower this wide (radius) and this much taller at each corner. */
+    static final int SIDE = 72;
+    public static final double TOWER_RADIUS = 4.5;
+    public static final int TOWER_RISE = 4;
+    /** A block is built whole ({@link Shape#has}) only this far inside the wall's line: clear of the wall and its towers. */
+    static final double HAS_MARGIN = TOWER_RADIUS + 2;
+
+    /**
+     * The shape's line, grown out of {@code grown} (the blocks the land lets it build): along each of {@link #RAYS} rays
+     * from the middle, as far as the land goes; then smoothed as a coast is, so it bulges where the land is ample and
+     * dips gently where it isn't, with no spur out or notch in. It keeps round the required blocks and inside the square.
+     */
+    static Shape shaped(int blocks, boolean[] grown, boolean[] required, WallType walls) {
+        double half = (blocks * CityLayout.ROAD_PERIOD + CityLayout.ROAD_WIDTH) / 2.0;
+        double[] raw = new double[RAYS];
+        double[] req = new double[RAYS];
+        double[] max = new double[RAYS];
+        for (int k = 0; k < RAYS; k++) {
+            double a = 2 * Math.PI * k / RAYS;
+            double ux = Math.cos(a);
+            double uz = Math.sin(a);
+            double edge = half / Math.max(Math.abs(ux), Math.abs(uz));
+            max[k] = (half - HAS_MARGIN) / Math.pow(Math.pow(Math.abs(ux), ROUND) + Math.pow(Math.abs(uz), ROUND), 1 / ROUND);
+            boolean out = false;
+            for (double t = 0; t <= edge; t++) {
+                int bx = Math.max(0, Math.min(blocks - 1, (int) Math.floor((half + ux * t) / CityLayout.ROAD_PERIOD)));
+                int bz = Math.max(0, Math.min(blocks - 1, (int) Math.floor((half + uz * t) / CityLayout.ROAD_PERIOD)));
+                int b = bz * blocks + bx;
+                out |= !grown[b];
+                if (!out) {
+                    raw[k] = t;
+                }
+                if (required[b]) {
+                    req[k] = t + HAS_MARGIN + 4;
+                }
+            }
+            raw[k] = Math.min(raw[k], max[k]);
+        }
+        double[] r = blur(raw, 3);
+        for (int k = 0; k < RAYS; k++) {
+            r[k] = Math.min(r[k], raw[k] + SLACK);
+        }
+        double[] wide = blur(r, 10);
+        for (int k = 0; k < RAYS; k++) {
+            r[k] = Math.max(DENT * wide[k], Math.min(BULGE * wide[k], r[k]));
+        }
+        r = blur(r, 2);
+        float[] radii = new float[RAYS];
+        for (int k = 0; k < RAYS; k++) {
+            radii[k] = (float) Math.min(max[k], Math.max(req[k], r[k]));
+        }
+        Shape s = new Shape(blocks, new boolean[blocks * blocks], walls, radii);
+        int p = CityLayout.ROAD_PERIOD;
+        int w = CityLayout.ROAD_WIDTH;
+        for (int bz = 0; bz < blocks; bz++) {
+            for (int bx = 0; bx < blocks; bx++) {
+                // The block with its roads all round. The middle always is (the line keeps round it); a harbour row
+                // the line can't reach in the square is only touched.
+                s.in()[bz * blocks + bx] = s.inside(bx * p, bz * p, HAS_MARGIN) && s.inside(bx * p + p + w, bz * p, HAS_MARGIN)
+                        && s.inside(bx * p, bz * p + p + w, HAS_MARGIN) && s.inside(bx * p + p + w, bz * p + p + w, HAS_MARGIN);
+            }
+        }
+        return s;
+    }
+
+    /** A loop of values blurred round (a Gaussian, {@code sigma} readings wide). */
+    static double[] blur(double[] v, double sigma) {
+        int n = v.length;
+        int reach = (int) Math.ceil(3 * sigma);
+        double[] out = new double[n];
+        for (int k = 0; k < n; k++) {
+            double sum = 0;
+            double weights = 0;
+            for (int d = -reach; d <= reach; d++) {
+                double wt = Math.exp(-d * d / (2 * sigma * sigma));
+                sum += wt * v[Math.floorMod(k + d, n)];
+                weights += wt;
+            }
+            out[k] = sum / weights;
+        }
+        return out;
     }
 
     private static int[] neighbours(int blocks, int b) {
@@ -498,6 +674,19 @@ public final class CityOutline {
      * 4 blocks in from it).
      */
     public static List<double[]> curve(Shape s) {
+        if (s.radii() != null) {
+            // The line through the corners, each straight cut every few blocks (a guard's post, a band's reach).
+            List<double[]> pts = new ArrayList<>();
+            for (int k = 0; k < s.corners(); k++) {
+                double[] a = s.corner(k);
+                double[] b = s.corner(k + 1);
+                int pieces = Math.max(1, (int) Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4));
+                for (int i = 0; i < pieces; i++) {
+                    pts.add(new double[]{a[0] + (b[0] - a[0]) * i / pieces, a[1] + (b[1] - a[1]) * i / pieces});
+                }
+            }
+            return pts;
+        }
         List<int[]> edges = edges(s);
         List<double[]> pts = new ArrayList<>(edges.size());
         for (int k = 0; k < edges.size(); k++) {
@@ -526,8 +715,8 @@ public final class CityOutline {
     public static final int CURVE_HEIGHT = 8;
 
     /**
-     * Whether city-local (lx, lz) is in a curved wall's gate arch: on a gate avenue (its 5 blocks), near the square's
-     * edge, where the avenue, always built out to it, passes out through the wall.
+     * Whether city-local wall column (lx, lz) is in a gate arch: on a gate avenue (its 5 blocks) where it passes out
+     * through the wall (near the square's edge, for the square of old).
      */
     public static boolean gateArch(Shape s, int lx, int lz) {
         int size = s.blocks() * CityLayout.ROAD_PERIOD + CityLayout.ROAD_WIDTH;
@@ -535,6 +724,9 @@ public final class CityOutline {
         int near = 12;
         boolean onX = lx >= g - CityLayout.AVENUE_EXTRA && lx <= g + CityLayout.ROAD_WIDTH - 1;
         boolean onZ = lz >= g - CityLayout.AVENUE_EXTRA && lz <= g + CityLayout.ROAD_WIDTH - 1;
+        if (s.radii() != null) {
+            return onX || onZ; // an avenue crosses a grown city's wall once each way out, wherever that is
+        }
         return onX && (lz < near || lz >= size - near) || onZ && (lx < near || lx >= size - near);
     }
 
@@ -550,17 +742,33 @@ public final class CityOutline {
         return band.containsKey(k) ? band.get(k) : Float.NaN;
     }
 
+    /** How far city-local column (lx, lz) stands from the nearest of a grown polygon wall's towers; NaN if not in one. */
+    public static double towerDistance(Shape s, int lx, int lz) {
+        if (s.radii() == null || s.walls() != WallType.POLYGON) {
+            return Double.NaN;
+        }
+        for (int k = 0; k < s.corners(); k++) {
+            double[] c = s.corner(k);
+            double d = Math.hypot(lx + 0.5 - c[0], lz + 0.5 - c[1]);
+            if (d <= TOWER_RADIUS) {
+                return d;
+            }
+        }
+        return Double.NaN;
+    }
+
     private static it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap band(Shape s) {
-        long key = java.util.Arrays.hashCode(s.in()) * 31L + s.blocks();
+        long key = (java.util.Arrays.hashCode(s.in()) * 31L + java.util.Arrays.hashCode(s.radii())) * 31 + s.blocks() * 2L + s.walls().ordinal();
         Object[] cached = BANDS.get(key);
-        if (cached != null && java.util.Arrays.equals((boolean[]) cached[0], s.in())) {
+        if (cached != null && java.util.Arrays.equals((boolean[]) cached[0], s.in()) && java.util.Arrays.equals((float[]) cached[2], s.radii())
+                && cached[3] == s.walls()) {
             return (it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap) cached[1];
         }
         if (BANDS.size() >= MAX_CACHED) {
             BANDS.clear();
         }
         it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap band = rasterise(curve(s), CURVE_WIDTH / 2 + 2);
-        BANDS.put(key, new Object[]{s.in().clone(), band});
+        BANDS.put(key, new Object[]{s.in().clone(), band, s.radii() == null ? null : s.radii().clone(), s.walls()});
         return band;
     }
 

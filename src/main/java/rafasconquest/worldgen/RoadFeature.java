@@ -298,6 +298,9 @@ public class RoadFeature extends Feature<NoneFeatureConfiguration> {
         if (shape.full()) {
             return true;
         }
+        if (shape.radii() != null) {
+            return shape.inside(x - ox + 0.5, z - oz + 0.5, -8);
+        }
         for (int dx = -8; dx <= 8; dx += 16) {
             for (int dz = -8; dz <= 8; dz += 16) {
                 if (shape.has(Math.floorDiv(x - ox + dx, CityLayout.ROAD_PERIOD), Math.floorDiv(z - oz + dz, CityLayout.ROAD_PERIOD))) {

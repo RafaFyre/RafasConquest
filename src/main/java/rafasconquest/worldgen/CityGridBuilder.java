@@ -91,32 +91,183 @@ public final class CityGridBuilder {
 
     /** The blocks the city builds on, as the land shaped it. */
     private final rafasconquest.core.CityOutline.Shape shape;
+    /** The city's plan, its buildings outside the noble district, and its streets: set as a cell is built. */
+    private rafasconquest.style.CityPlan.Plan styled;
+    private List<rafasconquest.style.CityPlan.Piece> claims = List.of();
+    private rafasconquest.core.CityStreets.Field streets;
+    /** The Barracks' block {bx, bz}. */
+    private int[] post;
+
+    /** The least side of a house plot left between the streets. */
+    private static final int MIN_PLOT = 7;
+    /** How far a house looks for a street to face. */
+    private static final int FACE_REACH = 48;
 
     /**
-     * The stretches of city-local [from, to] along road line k (running along z if {@code alongZ}) beside a block the
-     * city builds, each with the crossings at its ends.
+     * City-local {minX, maxX, minZ, maxZ} of block (bx, bz)'s ground now the grid's streets are gone: its own 32 blocks
+     * with the old road on its west and north, less that road where it is the edge under the wall.
      */
-    private List<int[]> beside(int k, boolean alongZ, int from, int to) {
-        List<int[]> out = new java.util.ArrayList<>();
-        int[] open = null;
-        for (int b = 0; b < site.blocksPerSide(); b++) {
-            boolean on = alongZ ? shape.has(k - 1, b) || shape.has(k, b) : shape.has(b, k - 1) || shape.has(b, k);
-            if (!on) {
-                continue;
-            }
-            int s = Math.max(from, CityLayout.roadStart(b));
-            int e = Math.min(to, CityLayout.roadStart(b + 1) + CityLayout.ROAD_WIDTH - 1);
-            if (s > e) {
-                continue;
-            }
-            if (open != null && s <= open[1] + 1) {
-                open[1] = Math.max(open[1], e);
-            } else {
-                open = new int[]{s, e};
-                out.add(open);
+    private int[] area(int bx, int bz) {
+        int p = CityLayout.ROAD_PERIOD;
+        int w = CityLayout.ROAD_WIDTH;
+        return new int[]{bx * p + (shape.has(bx - 1, bz) ? 0 : w), bx * p + p - 1, bz * p + (shape.has(bx, bz - 1) ? 0 : w), bz * p + p - 1};
+    }
+
+    /** Whether city-local (lx, lz) is on a gate avenue (its 5 blocks), in the square (out through the gates) and out of the noble district. */
+    private boolean avenue(int lx, int lz) {
+        int g = CityLayout.roadStart(site.blocksPerSide() / 2);
+        boolean on = lx >= g - CityLayout.AVENUE_EXTRA && lx <= g + CityLayout.ROAD_WIDTH - 1
+                || lz >= g - CityLayout.AVENUE_EXTRA && lz <= g + CityLayout.ROAD_WIDTH - 1;
+        return on && lx >= 0 && lz >= 0 && lx < site.size() && lz < site.size() && !inNoble(lx, lz);
+    }
+
+    private boolean inNoble(int lx, int lz) {
+        return styled.noble() && lx >= CityLayout.roadStart(styled.x0()) && lx < CityLayout.roadStart(styled.x1()) + CityLayout.ROAD_WIDTH
+                && lz >= CityLayout.roadStart(styled.z0()) && lz < CityLayout.roadStart(styled.z1()) + CityLayout.ROAD_WIDTH;
+    }
+
+    /** Whether a ring street stops short at city-local (lx, lz): the town centre's and Barracks' blocks, the noble district, the plan's buildings. */
+    private boolean ringBlocked(int lx, int lz) {
+        int c = site.centerBlock();
+        if (inBlock(c, c, lx, lz) || inBlock(post[0], post[1], lx, lz) || inNoble(lx, lz)) {
+            return true;
+        }
+        for (rafasconquest.style.CityPlan.Piece p : claims) {
+            if (lx >= p.minX() - 2 && lx < p.minX() + p.w() + 2 && lz >= p.minZ() - 2 && lz < p.minZ() + p.d() + 2) {
+                return true;
             }
         }
-        return out;
+        return false;
+    }
+
+    private static boolean inBlock(int bx, int bz, int lx, int lz) {
+        return lx >= CityLayout.blockStart(bx) && lx < CityLayout.roadStart(bx + 1) && lz >= CityLayout.blockStart(bz) && lz < CityLayout.roadStart(bz + 1);
+    }
+
+    /** Whether a house may not stand on city-local (lx, lz): street, or outside the wall. */
+    private boolean taken(int lx, int lz) {
+        return street(lx, lz) || !rafasconquest.core.CityStreets.interior(shape, lx, lz);
+    }
+
+    /** Whether city-local (lx, lz) is street: an avenue, or a ring where it runs. */
+    private boolean street(int lx, int lz) {
+        return avenue(lx, lz) || streets.ring(lx, lz) >= 0 && !ringBlocked(lx, lz);
+    }
+
+    /** Block (bx, bz)'s share of the ring streets: one piece of its columns on them, each at its tile's level. */
+    private void ringPiece(int bx, int bz) {
+        int p = CityLayout.ROAD_PERIOD;
+        int x0 = bx * p;
+        int z0 = bz * p;
+        int[] ys = new int[p * p];
+        int lo = Integer.MAX_VALUE;
+        int hi = Integer.MIN_VALUE;
+        for (int x = 0; x < p; x++) {
+            for (int z = 0; z < p; z++) {
+                int lx = x0 + x;
+                int lz = z0 + z;
+                boolean on = streets.ring(lx, lz) >= 0 && !ringBlocked(lx, lz) && !avenue(lx, lz);
+                int y = on ? plan.level(lx, lz) : CityRoadPiece.SKIP;
+                ys[x * p + z] = y;
+                if (on) {
+                    lo = Math.min(lo, y);
+                    hi = Math.max(hi, y);
+                }
+            }
+        }
+        if (lo > hi) {
+            return;
+        }
+        int ox = site.originX();
+        int oz = site.originZ();
+        pieces.addPiece(new CityRoadPiece(new BoundingBox(ox + x0, lo, oz + z0, ox + x0 + p - 1, hi + 1, oz + z0 + p - 1),
+                net.minecraft.world.level.block.Blocks.GRAVEL.defaultBlockState(), rafasconquest.content.ConquestContent.GRAVEL_SLAB.get().defaultBlockState(), ys));
+    }
+
+    /**
+     * City-local plot {minX, minZ, maxX, maxZ} cut back from the streets crossing it: away from the side they lie
+     * toward, a block clear of them; null if less than {@link #MIN_PLOT} a side is left.
+     */
+    private int[] clearOfStreets(int x0, int z0, int x1, int z1) {
+        for (int pass = 0; pass < 4; pass++) {
+            if (x1 - x0 + 1 < MIN_PLOT || z1 - z0 + 1 < MIN_PLOT) {
+                return null;
+            }
+            int n = 0;
+            long sx = 0;
+            long sz = 0;
+            int ax = Integer.MAX_VALUE;
+            int bx = Integer.MIN_VALUE;
+            int az = Integer.MAX_VALUE;
+            int bz = Integer.MIN_VALUE;
+            for (int x = x0; x <= x1; x++) {
+                for (int z = z0; z <= z1; z++) {
+                    if (taken(x, z)) {
+                        n++;
+                        sx += x;
+                        sz += z;
+                        ax = Math.min(ax, x);
+                        bx = Math.max(bx, x);
+                        az = Math.min(az, z);
+                        bz = Math.max(bz, z);
+                    }
+                }
+            }
+            if (n == 0) {
+                return new int[]{x0, z0, x1, z1};
+            }
+            double dx = (double) sx / n - (x0 + x1) / 2.0;
+            double dz = (double) sz / n - (z0 + z1) / 2.0;
+            if (Math.abs(dx) >= Math.abs(dz)) {
+                if (dx < 0) {
+                    x0 = bx + 2;
+                } else {
+                    x1 = ax - 2;
+                }
+            } else if (dz < 0) {
+                z0 = bz + 2;
+            } else {
+                z1 = az - 2;
+            }
+        }
+        return null;
+    }
+
+    /** Blocks from city-local (lx, lz) stepping (dx, dz) to the first street; past the reach (or the wall) if none. */
+    private int toStreet(int lx, int lz, int dx, int dz) {
+        for (int s = 0; s <= FACE_REACH; s++) {
+            int x = lx + dx * s;
+            int z = lz + dz * s;
+            if (!rafasconquest.core.CityStreets.interior(shape, x, z)) {
+                return FACE_REACH + 2; // the wall: never faced
+            }
+            if (street(x, z)) {
+                return s;
+            }
+        }
+        return FACE_REACH + 1;
+    }
+
+    /** The side of a city-local plot {minX, minZ, maxX, maxZ} nearest a street, out from the middle of each side. */
+    private Direction nearestStreet(int[] plot) {
+        int cx = (plot[0] + plot[2]) / 2;
+        int cz = (plot[1] + plot[3]) / 2;
+        int[] d = {toStreet(cx, plot[1] - 1, 0, -1), toStreet(plot[2] + 1, cz, 1, 0), toStreet(cx, plot[3] + 1, 0, 1), toStreet(plot[0] - 1, cz, -1, 0)};
+        Direction[] sides = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+        int best = 0;
+        for (int i = 1; i < 4; i++) {
+            if (d[i] < d[best]) {
+                best = i;
+            }
+        }
+        return sides[best];
+    }
+
+    /** The stretch of city-local [from, to] a gate avenue runs: all of it in the square, out through its gates to the roads. */
+    private List<int[]> beside(int from, int to) {
+        int s = Math.max(from, 0);
+        int e = Math.min(to, site.size() - 1);
+        return s > e ? List.of() : List.<int[]>of(new int[]{s, e});
     }
 
     public static CityTerrain.Plan terrainPlan(Structure.GenerationContext ctx, CityLayout.Site site) {
@@ -173,7 +324,7 @@ public final class CityGridBuilder {
         List<CityTerrain.Pin> pins = pins(site, outset);
         // A city the land leaves whole keeps the square's ground and easing of old; a shaped one eases to the land.
         rafasconquest.core.CityOutline.Shape shape = SURVEY.submit(() -> rafasconquest.core.CityOutline.of(site)).join();
-        boolean[] outline = shape.full() ? null : shape.in();
+        boolean[] outline = shape.full() ? null : CityTerrain.coreTiles(shape, outset);
         CityTerrain.plan(site, (x, z) -> {
             wanted.add(xz(x, z));
             return sea;
@@ -239,7 +390,7 @@ public final class CityGridBuilder {
             }
         }
         rafasconquest.core.CityOutline.Shape shape = rafasconquest.core.CityOutline.of(site);
-        if (!styled.styledWalls() && !shape.curved()) {
+        if (!styled.styledWalls() && !shape.drawn()) {
             for (CityLayout.WallSegment seg : CityLayout.wallSegments(shape)) {
                 int[] a = CityLayout.wallBlock(seg, 0, 0);
                 int[] b = CityLayout.wallBlock(seg, seg.length() - 1, CityLayout.WALL_WIDTH - 1);
@@ -345,29 +496,33 @@ public final class CityGridBuilder {
         List<rafasconquest.style.CityPlan.Piece> claims = styled.pieces().stream()
                 .filter(p -> p.kind() != rafasconquest.style.CityPlan.Kind.WALL && p.kind() != rafasconquest.style.CityPlan.Kind.NOBLE).toList();
 
+        // The streets: the gate avenues, built as before, and the ring streets, which take the old grid's place.
+        this.styled = styled;
+        this.claims = claims;
+        this.streets = rafasconquest.core.CityStreets.of(site, plan::level);
+        this.post = new int[]{Barracks.blockX(site), Barracks.blockZ(site)};
         // Roads next, so buildings placed afterwards win wherever they touch; none inside the noble district, nor
         // between the blocks merged under one of the plan's buildings.
-        // Only beside the blocks the city builds: its shape's edge roads lie under the wall, as the square's did.
-        for (int k : CityLayout.roadsInCell(site.cells(), cellX)) {
-            int x = ox + CityLayout.roadStart(k);
-            boolean cut = noble && k > styled.x0() && k < styled.x1();
-            for (int[] span : beside(k, true, cellMinZ - oz, cellMaxZ - oz)) {
-                for (int[] run : merged(runs(span[0], span[1], cut ? styled.areaMinZ() : 0, cut ? styled.areaMaxZ() : -1), k, true, claims)) {
+        int gate = site.blocksPerSide() / 2;
+        if (CityLayout.roadsInCell(site.cells(), cellX).contains(gate)) {
+            int x = ox + CityLayout.roadStart(gate);
+            boolean cut = noble && gate > styled.x0() && gate < styled.x1();
+            for (int[] span : beside(cellMinZ - oz, cellMaxZ - oz)) {
+                for (int[] run : merged(runs(span[0], span[1], cut ? styled.areaMinZ() : 0, cut ? styled.areaMaxZ() : -1), gate, true, claims)) {
                     roadPiece(x, oz + run[0], x + CityLayout.ROAD_WIDTH - 1, oz + run[1], false, Integer.MIN_VALUE);
                 }
             }
         }
-        for (int k : CityLayout.roadsInCell(site.cells(), cellZ)) {
-            int z = oz + CityLayout.roadStart(k);
-            boolean cut = noble && k > styled.z0() && k < styled.z1();
-            for (int[] span : beside(k, false, cellMinX - ox, cellMaxX - ox)) {
-                for (int[] run : merged(runs(span[0], span[1], cut ? styled.areaMinX() : 0, cut ? styled.areaMaxX() : -1), k, false, claims)) {
+        if (CityLayout.roadsInCell(site.cells(), cellZ).contains(gate)) {
+            int z = oz + CityLayout.roadStart(gate);
+            boolean cut = noble && gate > styled.z0() && gate < styled.z1();
+            for (int[] span : beside(cellMinX - ox, cellMaxX - ox)) {
+                for (int[] run : merged(runs(span[0], span[1], cut ? styled.areaMinX() : 0, cut ? styled.areaMaxX() : -1), gate, false, claims)) {
                     roadPiece(ox + run[0], z, ox + run[1], z + CityLayout.ROAD_WIDTH - 1, false, Integer.MIN_VALUE);
                 }
             }
         }
         // The gate avenues' extra width, on the side toward the origin.
-        int gate = site.blocksPerSide() / 2;
         int extra = CityLayout.AVENUE_EXTRA;
         int g = CityLayout.roadStart(gate);
         // At the avenue's own level, so it never steps across its width.
@@ -378,29 +533,10 @@ public final class CityGridBuilder {
         if (CityLayout.roadsInCell(site.cells(), cellZ).contains(gate)) {
             road(cellMinX - ox, g - extra, cellMaxX - ox, g - 1, styled, avenue);
         }
-        // The ring road just inside the wall: along each side of a block where the shape's edge runs.
-        int ring = CityLayout.RING_ROAD_WIDTH;
+        // The ring streets, block by block: each column at its own tile's level, slabs easing its steps.
         for (int bx : CityLayout.blocksInCell(cellX)) {
             for (int bz : CityLayout.blocksInCell(cellZ)) {
-                if (!shape.has(bx, bz)) {
-                    continue;
-                }
-                int bx0 = CityLayout.blockStart(bx);
-                int bx1 = CityLayout.roadStart(bx + 1) - 1;
-                int bz0 = CityLayout.blockStart(bz);
-                int bz1 = CityLayout.roadStart(bz + 1) - 1;
-                if (!shape.has(bx, bz - 1)) {
-                    road(bx0, bz0, bx1, bz0 + ring - 1, styled, Integer.MIN_VALUE);
-                }
-                if (!shape.has(bx, bz + 1)) {
-                    road(bx0, bz1 - ring + 1, bx1, bz1, styled, Integer.MIN_VALUE);
-                }
-                if (!shape.has(bx - 1, bz)) {
-                    road(bx0, bz0, bx0 + ring - 1, bz1, styled, Integer.MIN_VALUE);
-                }
-                if (!shape.has(bx + 1, bz)) {
-                    road(bx1 - ring + 1, bz0, bx1, bz1, styled, Integer.MIN_VALUE);
-                }
+                ringPiece(bx, bz);
             }
         }
 
@@ -409,10 +545,10 @@ public final class CityGridBuilder {
                 int blockX = ox + CityLayout.blockStart(bx);
                 int blockZ = oz + CityLayout.blockStart(bz);
                 occupied.clear();
-                if (noble && styled.nobleBlock(bx, bz) || !shape.has(bx, bz)) {
+                if (noble && styled.nobleBlock(bx, bz) || !shape.touches(bx, bz)) {
                     continue; // the noble district's, below; or land the city leaves alone
                 }
-                int[] span = CityLayout.blockSpan(shape, bx, bz);
+                int[] span = area(bx, bz);
                 int[] bsx = {span[0], span[1]};
                 int[] bsz = {span[2], span[3]};
                 List<rafasconquest.style.CityPlan.Piece> here = claims.stream().filter(p -> overlaps(p, bsx[0], bsz[0], bsx[1] - bsx[0] + 1, bsz[1] - bsz[0] + 1)).toList();
@@ -450,17 +586,18 @@ public final class CityGridBuilder {
                                 styledPiece.forEach(pieces::addPiece);
                                 continue; // and the gold church, the one beside it
                             }
-                            int px = blockX + qx * (CityLayout.PLOT_SIZE + 1);
-                            int pz = blockZ + qz * (CityLayout.PLOT_SIZE + 1);
-                            // Plots against the ring road or the wide avenue are that much shallower.
-                            int[] sx = bsx;
-                            int[] sz = bsz;
-                            if (here.stream().anyMatch(p -> overlaps(p, px - ox, pz - oz, CityLayout.PLOT_SIZE, CityLayout.PLOT_SIZE))) {
-                                continue; // merged under one of the plan's buildings
+                            // A quarter of the block (an alley between them), clear of the streets crossing it.
+                            int midX = (bsx[0] + bsx[1]) / 2;
+                            int midZ = (bsz[0] + bsz[1]) / 2;
+                            int[] plot = clearOfStreets(qx == 0 ? bsx[0] : midX + 1, qz == 0 ? bsz[0] : midZ + 1,
+                                    qx == 0 ? midX - 1 : bsx[1], qz == 0 ? midZ - 1 : bsz[1]);
+                            if (plot == null || here.stream().anyMatch(p -> overlaps(p, plot[0], plot[1], plot[2] - plot[0] + 1, plot[3] - plot[1] + 1))) {
+                                continue; // too little room left, or merged under one of the plan's buildings
                             }
-                            house(new BoundingBox(Math.max(px, ox + sx[0]), minY, Math.max(pz, oz + sz[0]),
-                                            Math.min(px + CityLayout.PLOT_SIZE - 1, ox + sx[1]), maxY, Math.min(pz + CityLayout.PLOT_SIZE - 1, oz + sz[1])),
-                                    facing(bx, bz, qx, qz));
+                            Direction toRoad = nearestStreet(plot);
+                            if (toRoad != null) {
+                                house(new BoundingBox(ox + plot[0], minY, oz + plot[1], ox + plot[2], maxY, oz + plot[3]), toRoad);
+                            }
                         }
                     }
                 }
@@ -500,7 +637,7 @@ public final class CityGridBuilder {
 
         // Walls last, so they stand on top of the edge road (the mod's own, where the style has no walls of its own);
         // a curved wall is laid column by column on its tiles, by a piece of its own over this cell's ground.
-        if (shape.curved()) {
+        if (shape.drawn()) {
             pieces.addPiece(new CityTerrainPiece(site, cellX, cellZ, variant, plan, plan.minLevel() - SPAWN_PROTECTION_DEPTH,
                     ctx.heightAccessor().getMaxBuildHeight() - 1, null, shape));
         } else if (!styled.styledWalls()) {
@@ -582,28 +719,6 @@ public final class CityGridBuilder {
     }
 
     /**
-     * Which side of a plot its entrance faces: one of the two roads it touches, but never the wall. The 4 plots in
-     * the city's corners touch only the wall, so they face the alley between plots instead.
-     */
-    private Direction facing(int bx, int bz, int qx, int qz) {
-        Direction xRoad = qx == 0 ? Direction.WEST : Direction.EAST;
-        Direction zRoad = qz == 0 ? Direction.NORTH : Direction.SOUTH;
-        boolean xIsWall = !shape.has(qx == 0 ? bx - 1 : bx + 1, bz);
-        boolean zIsWall = !shape.has(bx, qz == 0 ? bz - 1 : bz + 1);
-        boolean pickX = random.nextBoolean();
-        if (xIsWall && zIsWall) {
-            return pickX ? xRoad.getOpposite() : zRoad.getOpposite();
-        }
-        if (xIsWall) {
-            return zRoad;
-        }
-        if (zIsWall) {
-            return xRoad;
-        }
-        return pickX ? xRoad : zRoad;
-    }
-
-    /**
      * This cell's share of the wall ring. The first segment of each side in the cell is placed from the layout; each
      * following one is joined to the previous segment through its wall_end → wall_start jigsaws. The layout position
      * is checked against the jigsaw position, so a template with misplaced connectors shows up in the log.
@@ -679,10 +794,16 @@ public final class CityGridBuilder {
         return styledHouses;
     }
 
-    /** A block filled with the style's houses (BlockPacker): as many as fit, any size, each facing the nearer road. */
+    /** Streets are kept off in squares this many blocks a side: fine enough for a curve, few enough to pack around. */
+    private static final int STREET_CUT = 4;
+
+    /**
+     * A block filled with the style's houses (BlockPacker): as many as fit between the streets crossing it, any size,
+     * each facing whichever street is nearer of the two ways its footprint lets it face.
+     */
     private void packBlock(int bx, int bz, List<rafasconquest.style.CityPlan.Piece> claims) {
         rafasconquest.style.CityStyles.Houses houses = styledHouses();
-        int[] span = CityLayout.blockSpan(shape, bx, bz);
+        int[] span = area(bx, bz);
         int[] sx = {span[0], span[1]};
         int[] sz = {span[2], span[3]};
         int w = sx[1] - sx[0] + 1;
@@ -692,16 +813,41 @@ public final class CityGridBuilder {
         for (rafasconquest.style.CityPlan.Piece c : claims) { // the plan's buildings have their ground first
             free = rafasconquest.style.BlockPacker.cut(free, new rafasconquest.style.BlockPacker.Rect(c.minX() - sx[0], c.minZ() - sz[0], c.w(), c.d()));
         }
+        for (int cz = 0; cz < d; cz += STREET_CUT) {
+            for (int cx = 0; cx < w; cx += STREET_CUT) {
+                if (anyStreet(sx[0] + cx, sz[0] + cz, Math.min(sx[1], sx[0] + cx + STREET_CUT - 1), Math.min(sz[1], sz[0] + cz + STREET_CUT - 1))) {
+                    free = rafasconquest.style.BlockPacker.cut(free, new rafasconquest.style.BlockPacker.Rect(cx, cz, Math.min(STREET_CUT, w - cx), Math.min(STREET_CUT, d - cz)));
+                }
+            }
+        }
         for (rafasconquest.style.BlockPacker.Placed p : rafasconquest.style.BlockPacker.pack(free, w, d, houses.sizes(), packing, houseShares(bx, bz))) {
             rafasconquest.style.BlockPacker.Size size = houses.sizes().get(p.building());
             int fw = p.turns() % 2 == 0 ? size.x() : size.z();
             int fd = p.turns() % 2 == 0 ? size.z() : size.x();
-            int x = site.originX() + sx[0] + p.x();
-            int z = site.originZ() + sz[0] + p.z();
+            int lx = sx[0] + p.x();
+            int lz = sz[0] + p.z();
+            // Its footprint turned as packed; its front toward the nearer street of the two sides that keeps it.
+            int turns = p.turns() % 2 == 0
+                    ? (toStreet(lx + fw / 2, lz - 1, 0, -1) <= toStreet(lx + fw / 2, lz + fd, 0, 1) ? 0 : 2)
+                    : (toStreet(lx + fw, lz + fd / 2, 1, 0) <= toStreet(lx - 1, lz + fd / 2, -1, 0) ? 1 : 3);
+            int x = site.originX() + lx;
+            int z = site.originZ() + lz;
             int ground = y(x + fw / 2, z + fd / 2);
             foundation(new BoundingBox(x, ground, z, x + fw - 1, ground, z + fd - 1), ground);
-            rafasconquest.style.StylePiece.at(houses.files().get(p.building()), x, ground, z, p.turns()).forEach(pieces::addPiece);
+            rafasconquest.style.StylePiece.at(houses.files().get(p.building()), x, ground, z, turns).forEach(pieces::addPiece);
         }
+    }
+
+    /** Whether any column of city-local [x0, x1] × [z0, z1] is street or outside the wall. */
+    private boolean anyStreet(int x0, int z0, int x1, int z1) {
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                if (taken(x, z)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -719,7 +865,7 @@ public final class CityGridBuilder {
         List<int[]> blocks = new java.util.ArrayList<>();
         for (int x = 0; x < site.blocksPerSide(); x++) {
             for (int z = 0; z < site.blocksPerSide(); z++) {
-                if (shape.has(x, z) && !(styled.noble() && styled.nobleBlock(x, z)) && !(x == site.centerBlock() && z == site.centerBlock())
+                if (shape.touches(x, z) && !(styled.noble() && styled.nobleBlock(x, z)) && !(x == site.centerBlock() && z == site.centerBlock())
                         && !(x == Barracks.blockX(site) && z == Barracks.blockZ(site))) {
                     blocks.add(new int[]{x, z});
                 }
@@ -844,6 +990,9 @@ public final class CityGridBuilder {
         List<StructurePoolElement> own = lampElements(variant.decor());
         List<StructurePoolElement> fallback = lampElements(CityVariant.TAIGA.decor());
         for (int[] spot : spots) {
+            if (!rafasconquest.core.CityStreets.interior(shape, spot[0], spot[1])) {
+                continue; // past the wall, in a block it cuts through
+            }
             if (!lamp(own, ox + spot[0], oz + spot[1], block)) {
                 lamp(fallback, ox + spot[0], oz + spot[1], block);
             }
