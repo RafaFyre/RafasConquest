@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/ConquestEvents.java": {
-    "mtime": 1795507791.073452,
-    "seen": 1795507952.7998753,
-    "ast_hash": "dbf1514ad1a059b5e022544878e63ed2",
+    "mtime": 1795544999.285987,
+    "seen": 1795545353.5580685,
+    "ast_hash": "1685d26e7f82f37e9619a7200a4a7cfa",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/ConquestGameRules.java": {
@@ -486,15 +486,15 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/CityLayout.java": {
-    "mtime": 1795508308.5059812,
-    "seen": 1795508402.7816594,
-    "ast_hash": "c6f9d33d248ef83da0c55e004bbc68d8",
+    "mtime": 1795550102.207225,
+    "seen": 1795550549.3592064,
+    "ast_hash": "7b431aa8cf2ed352b7802fc05f68a57f",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/CityTerrain.java": {
-    "mtime": 1795508289.1360345,
-    "seen": 1795508402.7816646,
-    "ast_hash": "9feaf56ad44b7ee741961609abae79b1",
+    "mtime": 1795550034.7754755,
+    "seen": 1795550549.3592129,
+    "ast_hash": "d83ac49421e0606d667018760aa8f1a2",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/Countryside.java": {
@@ -576,9 +576,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/StreetWalks.java": {
-    "mtime": 1793388390.765531,
-    "seen": 1795291683.6528907,
-    "ast_hash": "7ef0a95f42a3aa797554e3b0a40c9552",
+    "mtime": 1795545191.118319,
+    "seen": 1795545353.558398,
+    "ast_hash": "be812870221ed731c95caf38ca60f8b8",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/TerritoryMap.java": {
@@ -1002,9 +1002,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/sim/CityGuards.java": {
-    "mtime": 1795494890.0730734,
-    "seen": 1795495217.1378486,
-    "ast_hash": "c3d6b7fc9f940530f69e74caccbc8688",
+    "mtime": 1795550102.207225,
+    "seen": 1795550549.3594303,
+    "ast_hash": "bd4cc520b89dde715037ee028945b9a2",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/sim/ConquestServer.java": {
@@ -1038,9 +1038,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/style/CityPlan.java": {
-    "mtime": 1795494879.728153,
-    "seen": 1795495217.1378586,
-    "ast_hash": "243b9435ba0869eb997fe49a52f24784",
+    "mtime": 1795550102.2082229,
+    "seen": 1795550549.35944,
+    "ast_hash": "224aa376101c56dd8475f4ead025bd07",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/style/CityStyles.java": {
@@ -1086,9 +1086,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityGridBuilder.java": {
-    "mtime": 1795508319.964869,
-    "seen": 1795508402.781914,
-    "ast_hash": "091dcafb070247c8aa6b5b709a7b90e4",
+    "mtime": 1795550102.2122118,
+    "seen": 1795550549.3594604,
+    "ast_hash": "36749dcc51175c300269994f3add5da2",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityIndex.java": {
@@ -1104,9 +1104,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityRoadPiece.java": {
-    "mtime": 1795291567.078698,
-    "seen": 1795291683.6530762,
-    "ast_hash": "5d3143c166598740b0b0dab73b54f2e6",
+    "mtime": 1795544804.6560178,
+    "seen": 1795545353.5586228,
+    "ast_hash": "3a98544248259c4654cbde4ebe0451fc",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityStructure.java": {
@@ -1116,9 +1116,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityTerrainPiece.java": {
-    "mtime": 1795494756.30904,
-    "seen": 1795495217.137888,
-    "ast_hash": "b0b42fc3e0785d1a3d11580366a134e1",
+    "mtime": 1795550102.2062263,
+    "seen": 1795550549.3594687,
+    "ast_hash": "f17e461852b70c6744dba1cf7cef4398",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityVariant.java": {
@@ -1212,9 +1212,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/RoadFeature.java": {
-    "mtime": 1795495185.0462747,
-    "seen": 1795495217.1379182,
-    "ast_hash": "35b3096cf2e93d3969402d0b2494c45f",
+    "mtime": 1795550102.2092202,
+    "seen": 1795550549.3594985,
+    "ast_hash": "50a182cb19d4638db7b56606215edaf0",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/RoadNetwork.java": {
@@ -1758,9 +1758,9 @@
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/core/StreetWalksTest.java": {
-    "mtime": 1793388534.3620205,
-    "seen": 1795291683.6535292,
-    "ast_hash": "289b5b0b97ab45b5c818f1ed5c296b79",
+    "mtime": 1795545109.940924,
+    "seen": 1795545353.5591269,
+    "ast_hash": "ae5af4c963c1db72d262b60757061e2d",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/core/TerritoryMapTest.java": {
@@ -2502,9 +2502,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/PlaceMusic.java": {
-    "mtime": 1795281547.6096,
-    "seen": 1795291683.652601,
-    "ast_hash": "0a2698287089da0c4c2f917869f1d6e7",
+    "mtime": 1795544999.1777694,
+    "seen": 1795545353.5580726,
+    "ast_hash": "2c283847199d2212e53e347ebbacd6a4",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/PlaceMusicClient.java": {
@@ -5124,15 +5124,33 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/CityOutline.java": {
-    "mtime": 1795508811.029184,
-    "seen": 1795508947.5316918,
-    "ast_hash": "ff1463375995d3b82bfccf19ec7e8103",
+    "mtime": 1795550470.346395,
+    "seen": 1795550549.3592088,
+    "ast_hash": "6b480e08112bf924844dce2a9c922aa0",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/core/CityOutlineTest.java": {
-    "mtime": 1795508822.2538347,
-    "seen": 1795508947.532429,
-    "ast_hash": "6394294490a2f772675673fb91b368db",
+    "mtime": 1795550240.937283,
+    "seen": 1795550549.359954,
+    "ast_hash": "c71299dc6858b4ce992aa6b06bd82976",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/core/CityStreets.java": {
+    "mtime": 1795550102.207225,
+    "seen": 1795550549.3592117,
+    "ast_hash": "5ccada11a006fd8bee0e014f296ee89f",
+    "semantic_hash": ""
+  },
+  "src/test/java/rafasconquest/core/CityStreetsTest.java": {
+    "mtime": 1795545032.278885,
+    "seen": 1795545353.5591033,
+    "ast_hash": "c5c202dd11064baed581597f61b970b7",
+    "semantic_hash": ""
+  },
+  "steam-air-mechs-plan.md": {
+    "mtime": 1795549913.5158052,
+    "seen": 1795550549.3600562,
+    "ast_hash": "27e6456037d4b3beef9624b2df559e12",
     "semantic_hash": ""
   }
 }
