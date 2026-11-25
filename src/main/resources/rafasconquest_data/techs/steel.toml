@@ -138,3 +138,24 @@ name = "Balinger"
 x = 82
 y = 95
 needs = ["cog"]
+
+[[tech]]
+id = "caravel"
+name = "Caravel"
+x = 82
+y = 100
+needs = ["balinger"]
+
+[[tech]]
+id = "hulk"
+name = "Hulk"
+x = 64
+y = 100
+needs = ["caravel"]
+
+[[tech]]
+id = "carrack"
+name = "Carrack"
+x = 46
+y = 100
+needs = ["hulk"]

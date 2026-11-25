@@ -64,71 +64,50 @@ x = 47
 y = 79
 
 [[tech]]
-id = "caravel"
-name = "Caravel"
-x = 10
-y = 92
-needs = ["balinger"]
-
-[[tech]]
-id = "hulk"
-name = "Hulk"
-x = 28
-y = 92
-needs = ["caravel"]
-
-[[tech]]
-id = "carrack"
-name = "Carrack"
-x = 46
-y = 92
-needs = ["hulk"]
-
-[[tech]]
 id = "galleon"
 name = "Galleon"
-x = 64
+x = 10
 y = 92
 needs = ["carrack"]
 
 [[tech]]
 id = "fourth_rate"
 name = "4th Rate Ship of the Line"
-x = 82
+x = 28
 y = 92
 needs = ["galleon"]
 
 [[tech]]
 id = "third_rate"
 name = "3rd Rate"
-x = 82
-y = 100
+x = 46
+y = 92
 needs = ["fourth_rate"]
 
 [[tech]]
 id = "second_rate"
 name = "2nd Rate"
 x = 64
-y = 100
+y = 92
 needs = ["third_rate"]
 
 [[tech]]
 id = "first_rate"
 name = "1st Rate"
-x = 46
-y = 100
+x = 82
+y = 92
 needs = ["second_rate"]
 
 [[tech]]
 id = "manowar"
 name = "Man O' War"
-x = 28
+x = 82
 y = 100
 needs = ["first_rate"]
 
 [[tech]]
 id = "flagship"
 name = "Flagship"
-x = 10
+x = 64
 y = 100
 needs = ["manowar"]
