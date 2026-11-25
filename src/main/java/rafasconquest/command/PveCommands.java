@@ -92,6 +92,18 @@ public final class PveCommands {
                                 .then(Commands.argument("name", StringArgumentType.greedyString())
                                         .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(factionNames(), builder))
                                         .executes(ctx -> factionInfo(ctx, StringArgumentType.getString(ctx, "name"))))))
+                .then(Commands.literal("outfits") // a city faction's look at each rank, stood before the player
+                        .then(Commands.argument("group", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(rafasconquest.peerage.CourtIssues.KEYS, builder))
+                                .executes(ctx -> {
+                                    int group = rafasconquest.peerage.CourtIssues.KEYS.indexOf(StringArgumentType.getString(ctx, "group"));
+                                    if (group < 0) {
+                                        ctx.getSource().sendFailure(Component.literal("No such city faction."));
+                                        return 0;
+                                    }
+                                    rafasconquest.bridge.Briefings.showOutfits(ctx.getSource().getPlayerOrException(), group);
+                                    return 1;
+                                })))
                 .then(jobCommand())
                 .then(roleCommand())
                 .then(Commands.literal("rank")

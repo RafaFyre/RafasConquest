@@ -224,6 +224,31 @@ public final class Briefings {
         return e;
     }
 
+    static final String OUTFITS = "rafasconquest_outfits";
+
+    /**
+     * Stands one still member of {@code group} per faction rank in a row before the player, facing them, dressed as
+     * briefings dress them; clears the row this command made before.
+     * shortcut: a white city colour stands in for the city's own ("{colour}" pieces); take the nearest city's if it matters.
+     */
+    public static void showOutfits(ServerPlayer player, int group) {
+        ServerLevel level = player.serverLevel();
+        level.getEntities((Entity) null, player.getBoundingBox().inflate(32), e -> e.getTags().contains(OUTFITS)).forEach(Entity::discard);
+        CityFactions.Lineup lineup = new CityFactions.Lineup(0, "", new int[0], new String[0], new int[0], new int[0], "white");
+        net.minecraft.world.phys.Vec3 look = net.minecraft.world.phys.Vec3.directionFromRotation(0, player.getYRot());
+        net.minecraft.world.phys.Vec3 side = new net.minecraft.world.phys.Vec3(-look.z, 0, look.x);
+        int ranks = rafasconquest.peerage.CharacterPicks.MAX_FACTION_RANK;
+        for (int rank = 1; rank <= ranks; rank++) {
+            AbstractRecruitEntity e = member(level, lineup, group, rank, "Rank " + rank, null);
+            if (e == null) {
+                return;
+            }
+            e.addTag(OUTFITS);
+            net.minecraft.world.phys.Vec3 at = player.position().add(look.scale(5)).add(side.scale((rank - (ranks + 1) / 2.0) * 2));
+            stand(level, e, at.x, player.getY(), at.z, player.getYRot() + 180);
+        }
+    }
+
     static void stand(ServerLevel level, AbstractRecruitEntity e, double x, double y, double z, float yaw) {
         e.moveTo(x, y, z, yaw, 0);
         e.setYHeadRot(yaw);
