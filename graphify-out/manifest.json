@@ -492,9 +492,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/CityTerrain.java": {
-    "mtime": 1795574533.396031,
-    "seen": 1795574690.8865123,
-    "ast_hash": "bde6ff51d5e3b9f28efd812755579089",
+    "mtime": 1795575750.8434403,
+    "seen": 1795575876.3546357,
+    "ast_hash": "a3d661df1b56491587757fbe526afe6d",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/Countryside.java": {
@@ -1038,9 +1038,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/style/CityPlan.java": {
-    "mtime": 1795550102.2082229,
-    "seen": 1795550549.35944,
-    "ast_hash": "224aa376101c56dd8475f4ead025bd07",
+    "mtime": 1795575933.1211808,
+    "seen": 1795576034.954389,
+    "ast_hash": "9a6bfa57c020b03c05dad9ee3c6032f9",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/style/CityStyles.java": {
@@ -1086,9 +1086,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityGridBuilder.java": {
-    "mtime": 1795574546.9611804,
-    "seen": 1795574690.8869123,
-    "ast_hash": "4d96c93cac3e61a5d52fdbd734db2c6e",
+    "mtime": 1795575756.0946546,
+    "seen": 1795575876.3548806,
+    "ast_hash": "eb265842b4f3978dc6bf8054d3c75ab1",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityIndex.java": {
@@ -1116,9 +1116,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityTerrainPiece.java": {
-    "mtime": 1795574547.65136,
-    "seen": 1795574690.8869255,
-    "ast_hash": "7d6fd0d82df7c7b48a4e5b1bd77b616e",
+    "mtime": 1795575796.3491864,
+    "seen": 1795575876.3548892,
+    "ast_hash": "bd823fc741a1a2785f5cd10750613a83",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CityVariant.java": {
@@ -1992,9 +1992,9 @@
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/style/NobleDistrictTest.java": {
-    "mtime": 1795281548.0334673,
-    "seen": 1795291683.6535556,
-    "ast_hash": "33de1d34b103c36926245958f3ffed0d",
+    "mtime": 1795575996.3249564,
+    "seen": 1795576034.9549537,
+    "ast_hash": "2d9e3226ea4424f1fb4e69c794e8c39e",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/style/PlacementOffsetsTest.java": {
@@ -2640,9 +2640,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/NobleAnnex.java": {
-    "mtime": 1795281547.694374,
-    "seen": 1795291683.6528761,
-    "ast_hash": "36c59e0020f458154698d97579692359",
+    "mtime": 1795575932.9946015,
+    "seen": 1795576034.9541726,
+    "ast_hash": "0e274aa895d2392a795a9f89eda4451b",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/NoblePathPiece.java": {
@@ -5124,15 +5124,15 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/CityOutline.java": {
-    "mtime": 1795574791.8175254,
-    "seen": 1795575028.689404,
-    "ast_hash": "9bc1d8075871ea4594b739d547e9ee23",
+    "mtime": 1795575736.242242,
+    "seen": 1795575876.3546305,
+    "ast_hash": "0ef63ae69c22b91abe00dc908fdd1cd4",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/core/CityOutlineTest.java": {
-    "mtime": 1795574570.260669,
-    "seen": 1795574690.8877127,
-    "ast_hash": "79b40ee67875179bafbd7b41af1f5468",
+    "mtime": 1795575821.709978,
+    "seen": 1795575876.355358,
+    "ast_hash": "c21f36a9c3c8ceaee23587d3767ef1c9",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/CityStreets.java": {
