@@ -123,11 +123,64 @@ final class SableShips {
     static final Map<String, double[]> PIER = new java.util.concurrent.ConcurrentHashMap<>();
 
     static SeaLanes.Ship atPier(SeaLanes.Ship ship) {
+        if (ship.lane() != null || ship.vx() != 0 || ship.vz() != 0) {
+            DOCKED.remove(ship.id());
+            return ship;
+        }
         double[] p = PIER.get(ship.id());
-        if (p == null || ship.lane() != null || ship.vx() != 0 || ship.vz() != 0) {
+        if (p == null) {
+            p = dock(ship);
+        }
+        if (p == null) {
             return ship;
         }
         return new SeaLanes.Ship(ship.id(), p[0], p[1], p[2], p[3], 0, 0, ship.warship(), ship.size(), ship.home(), null);
+    }
+
+    /** Sea Dock Blocks a moored ship looks for within this of its mooring in the harbour mouth. */
+    private static final double DOCK_REACH = 200;
+    /** Which Sea Dock each moored ship lies in, by lane ship id; one ship to a dock. */
+    private static final Map<String, rafasconquest.content.DockBlockEntity> DOCKED = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * Where moored {@code ship} lies in a Sea Dock: the middle of the nearest free loaded dock box within {@link #DOCK_REACH}
+     * that its hull fits flat (length along the box's long side, beam across), bow along that side; null if none.
+     * shortcut: the box's height is not checked, ships keep their waterline; check it once docks can sit above the sea
+     */
+    @org.jetbrains.annotations.Nullable
+    private static double[] dock(SeaLanes.Ship ship) {
+        rafasconquest.content.DockBlockEntity dock = DOCKED.get(ship.id());
+        if (dock == null || dock.isRemoved() || !fits(dock, ship)) {
+            DOCKED.remove(ship.id());
+            dock = null;
+            double best = DOCK_REACH;
+            for (rafasconquest.content.DockBlockEntity d : rafasconquest.content.DockBlockEntity.LOADED) {
+                double dist = Math.hypot(d.getBlockPos().getX() - ship.x(), d.getBlockPos().getZ() - ship.z());
+                if (!d.sky() && dist < best && !DOCKED.containsValue(d) && fits(d, ship)) {
+                    best = dist;
+                    dock = d;
+                }
+            }
+            if (dock == null) {
+                return null;
+            }
+            DOCKED.put(ship.id(), dock);
+        }
+        int[] c = dock.corners();
+        boolean alongX = c[3] - c[0] > c[5] - c[2];
+        return new double[]{(c[0] + c[3]) / 2.0, (c[2] + c[5]) / 2.0, alongX ? 1 : 0, alongX ? 0 : 1};
+    }
+
+    private static boolean fits(rafasconquest.content.DockBlockEntity dock, SeaLanes.Ship ship) {
+        int[] c = dock.corners();
+        int a = c[3] - c[0];
+        int b = c[5] - c[2];
+        return Math.max(a, b) >= ship.size().length && Math.min(a, b) >= ship.size().width;
+    }
+
+    /** Whether lane ship {@code id} lies in a Sea Dock now (steered in gently, without shoving off the pier). */
+    private static boolean docked(String id) {
+        return DOCKED.containsKey(id);
     }
 
     /** Where to stand on lane ship {@code id}'s deck, in its middle: {x, y, z}; null if it is not sailing near a player. */
@@ -244,16 +297,20 @@ final class SableShips {
         Vector3d off = target.sub(pose.position(), new Vector3d());
         Vector3d velocity = body.getLinearVelocity(new Vector3d());
         Vector3d spin = body.getAngularVelocity(new Vector3d());
-        if (off.length() > SNAP) {
+        // In harbour a ship sails to and from its dock rather than jumping there.
+        if (off.length() > (ship.lane() == null ? DOCK_REACH + SNAP : SNAP)) {
             body.teleport(target, heading);
             body.addLinearAndAngularVelocity(velocity.negate(), spin.negate());
             return;
         }
+        // Coming alongside its dock, it stops shying from the pier and its neighbours.
+        boolean berthing = docked(ship.id()) && off.length() < ship.size().length;
         Vector3d pull = off.mul(PULL);
         if (pull.length() > MAX_PULL) {
             pull.normalize(MAX_PULL);
         }
-        Vector3d want = new Vector3d(ship.vx() * 20, ride.rise(), ship.vz() * 20).add(pull).add(avoid(sub, pose, ship));
+        Vector3d want = new Vector3d(ship.vx() * 20, ride.rise(), ship.vz() * 20).add(pull)
+                .add(berthing ? new Vector3d() : avoid(sub, pose, ship));
         body.addLinearAndAngularVelocity(want.sub(velocity), spinToward(pose, ship.yaw(), spin, ride.slope()));
     }
 

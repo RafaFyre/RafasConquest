@@ -520,6 +520,16 @@ public final class ConquestNetwork {
                 .decoder(b -> new SpawnLoading(b.readVarInt()))
                 .consumerMainThread((m, c) -> rafasconquest.client.LoadingSpawnScreen.stage(m.stage()))
                 .add();
+        CHANNEL.messageBuilder(DockView.class, 77, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(DockView::write)
+                .decoder(DockView::read)
+                .consumerMainThread((m, c) -> rafasconquest.client.ClientScreens.openDock(m.pos(), m.sky(), m.box()))
+                .add();
+        CHANNEL.messageBuilder(DockSet.class, 78, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> new DockView(m.pos(), false, m.box()).write(b))
+                .decoder(b -> { DockView v = DockView.read(b); return new DockSet(v.pos(), v.box()); })
+                .consumerMainThread(ConquestNetwork::handleDockSet)
+                .add();
         CHANNEL.messageBuilder(SpawnReady.class, 76, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> {
                 })
@@ -1134,6 +1144,41 @@ public final class ConquestNetwork {
                 && player.level().getBlockEntity(msg.pos()) instanceof rafasconquest.content.GateBlockEntity gate) {
             String why = rafasconquest.bridge.SableLink.saveGate(gate, msg.left(), msg.right());
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal(why));
+        }
+    }
+
+    // ---- Dock Blocks ----
+
+    /** Server → client: a Dock Block's box, to edit (offset x y z, size x y z). */
+    public record DockView(net.minecraft.core.BlockPos pos, boolean sky, int[] box) {
+        void write(FriendlyByteBuf buf) {
+            buf.writeBlockPos(pos);
+            buf.writeBoolean(sky);
+            buf.writeVarIntArray(box);
+        }
+
+        static DockView read(FriendlyByteBuf buf) {
+            return new DockView(buf.readBlockPos(), buf.readBoolean(), buf.readVarIntArray(6));
+        }
+    }
+
+    /** Client → server: a Dock Block's new box. */
+    public record DockSet(net.minecraft.core.BlockPos pos, int[] box) {
+    }
+
+    public static void openDock(ServerPlayer player, net.minecraft.core.BlockPos pos, boolean sky, int[] box) {
+        CHANNEL.send(player, new DockView(pos, sky, box));
+    }
+
+    public static void setDock(net.minecraft.core.BlockPos pos, int[] box) {
+        CHANNEL.sendToServer(new DockSet(pos, box));
+    }
+
+    private static void handleDockSet(DockSet msg, IPayloadContext context) {
+        ServerPlayer player = SimpleChannel.sender(context);
+        if (player != null && player.blockPosition().closerThan(msg.pos(), 16)
+                && player.level().getBlockEntity(msg.pos()) instanceof rafasconquest.content.DockBlockEntity dock) {
+            dock.setBox(msg.box()); // clamped there
         }
     }
 

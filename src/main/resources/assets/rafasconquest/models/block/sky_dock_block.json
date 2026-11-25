@@ -1,0 +1,1 @@
+{ "parent": "minecraft:block/cube_all", "textures": { "all": "rafasconquest:block/sky_dock_block" } }

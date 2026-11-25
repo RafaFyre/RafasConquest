@@ -65,6 +65,7 @@ public final class ClientModEvents {
         event.registerEntityRenderer(rafasconquest.npc.ConquestEntities.THRONE_SEAT.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerBlockEntityRenderer(rafasconquest.content.ConquestContent.MARKER_ENTITY.get(), MarkerRenderer::new);
         event.registerBlockEntityRenderer(rafasconquest.content.ConquestContent.GATE_ENTITY.get(), GateRenderer::new);
+        event.registerBlockEntityRenderer(rafasconquest.content.ConquestContent.DOCK_ENTITY.get(), DockRenderer::new);
         event.registerBlockEntityRenderer(rafasconquest.content.ConquestContent.BATTLE_BANNER_ENTITY.get(),
                 rafasconquest.client.cloth.BattleBannerRenderer::new);
     }
