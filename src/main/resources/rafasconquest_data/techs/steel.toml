@@ -104,3 +104,37 @@ id = "steel_15"
 name = "Steel 15"
 x = 67
 y = 28
+
+[[tech]]
+id = "galley"
+name = "Galley"
+x = 10
+y = 95
+
+[[tech]]
+id = "longship"
+name = "Longship"
+x = 28
+y = 95
+needs = ["galley"]
+
+[[tech]]
+id = "knarr"
+name = "Knarr"
+x = 46
+y = 95
+needs = ["longship"]
+
+[[tech]]
+id = "cog"
+name = "Cog"
+x = 64
+y = 95
+needs = ["knarr"]
+
+[[tech]]
+id = "balinger"
+name = "Balinger"
+x = 82
+y = 95
+needs = ["cog"]
