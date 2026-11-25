@@ -88,10 +88,11 @@ public final class CityTerrain {
      * blocks up for each one out: -3 for an outside noble district's platform ({@link NobleAnnex}), a cliff face.
      */
     public record Plan(int plateY, Edge[][] edges, int[][] carveTo, int cells, int outset, int size, int run, int[] levels,
-                       boolean[] outline, int[] nearest) {
+                       boolean[] outline, int[] nearest, CityOutline.@org.jetbrains.annotations.Nullable Shape line) {
         /**
          * A shaped city's plan ({@code outline}: its core tiles over the box, {@link #coreTiles}): {@code nearest} is
          * worked out here, each tile's nearest built tile (itself if built), so a column eases from the ground nearest it.
+         * {@code line}: the shape whose wall line the easing follows (not saved: the piece has it); null eases by tiles.
          */
         public Plan {
             if (outline != null && nearest == null && levels != null) {
@@ -100,7 +101,13 @@ public final class CityTerrain {
         }
 
         public Plan(int plateY, Edge[][] edges, int[][] carveTo, int cells, int outset, int size, int run, int[] levels) {
-            this(plateY, edges, carveTo, cells, outset, size, run, levels, null, null);
+            this(plateY, edges, carveTo, cells, outset, size, run, levels, null, null, null);
+        }
+
+        /** This plan easing along {@code shape}'s wall line, where it has one. */
+        public Plan withLine(CityOutline.Shape shape) {
+            return outline == null || shape.radii() == null ? this
+                    : new Plan(plateY, edges, carveTo, cells, outset, size, run, levels, outline, nearest, shape);
         }
 
         /** A plan with no tile field: the plate everywhere. */
@@ -377,10 +384,12 @@ public final class CityTerrain {
     }
 
     /**
-     * The same for a shaped city ({@code outline} its core tiles, {@link #coreTiles}; null for the whole square of
-     * old): only its built tiles are levelled, the land beyond them left out of the field and eased to.
+     * The same for a shaped city ({@code shape}; null or full for the whole square of old): only its built tiles
+     * ({@link #coreTiles}) are levelled, the land beyond them left out of the field and eased to along its wall's line.
      */
-    public static Plan plan(CityLayout.Site site, Heights heights, int seaLevel, int outset, boolean port, List<Pin> pins, boolean[] outline) {
+    public static Plan plan(CityLayout.Site site, Heights heights, int seaLevel, int outset, boolean port, List<Pin> pins,
+                            CityOutline.@org.jetbrains.annotations.Nullable Shape shape) {
+        boolean[] outline = shape == null || shape.full() ? null : coreTiles(shape, outset);
         int cells = site.cells();
         Plan box = new Plan(0, null, null, cells, outset); // only its box and reach are read
         int boxMin = box.boxMin();
@@ -413,7 +422,7 @@ public final class CityTerrain {
             for (Edge[] side : edges) {
                 Arrays.fill(side, Edge.CARVE);
             }
-            return new Plan(plate, edges, new int[Side.values().length][box.segments()], cells, outset, box.size(), box.run(), levels, outline, null);
+            return new Plan(plate, edges, new int[Side.values().length][box.segments()], cells, outset, box.size(), box.run(), levels, outline, null, null).withLine(shape);
         }
         return edges(site.originX(), site.originZ(), heights, new Plan(plate, null, null, cells, outset, box.size(), box.run(), levels));
     }
@@ -791,12 +800,17 @@ public final class CityTerrain {
         int j = Math.max(0, Math.min(n - 1, Math.floorDiv(lz, TILE) - t0));
         int k = j * n + i;
         int src = plan.nearest()[k];
-        // Out from the nearest built tile's edge, blocks each way, the farther of the two.
-        int sx = (t0 + src % n) * TILE;
-        int sz = (t0 + src / n) * TILE;
-        int dx = lx < sx ? sx - lx : Math.max(0, lx - (sx + TILE - 1));
-        int dz = lz < sz ? sz - lz : Math.max(0, lz - (sz + TILE - 1));
-        int d = Math.max(dx, dz);
+        int d;
+        if (plan.line() != null) {
+            d = fromLine(plan, lx, lz);
+        } else {
+            // Out from the nearest built tile's edge, blocks each way, the farther of the two.
+            int sx = (t0 + src % n) * TILE;
+            int sz = (t0 + src / n) * TILE;
+            int dx = lx < sx ? sx - lx : Math.max(0, lx - (sx + TILE - 1));
+            int dz = lz < sz ? sz - lz : Math.max(0, lz - (sz + TILE - 1));
+            d = Math.max(dx, dz);
+        }
         int base = plan.levels()[src];
         if (d == 0) {
             return new Column(Kind.PLATE, base, base, false);
@@ -813,6 +827,30 @@ public final class CityTerrain {
         int high = base + Math.max(gentle, off > 0 ? steep : 0);
         int low = base - Math.max(gentle, off < 0 ? steep : 0);
         return new Column(Kind.SLOPE, low, high, land < low);
+    }
+
+    /**
+     * Blocks past a shaped city's flat ground: its wall's line plus {@link #FLAT} (and the outset, as the tiles had it),
+     * or the gate avenues' strips out to the square's edge, whichever is nearer. So the slope's rings follow the wall,
+     * diagonals and curves alike, instead of stepping round tiles.
+     */
+    static int fromLine(Plan plan, int lx, int lz) {
+        CityOutline.Shape shape = plan.line();
+        double past = shape.past(lx + 0.5, lz + 0.5);
+        int g = CityLayout.roadStart(shape.blocks() / 2);
+        int a0 = g - CityLayout.AVENUE_EXTRA;
+        int a1 = g + CityLayout.ROAD_WIDTH - 1;
+        int last = plan.size() - 1;
+        // Each avenue: the strip across the square through its middle.
+        int alongX = Math.max(outside(lz, a0, a1), outside(lx, 0, last));
+        int alongZ = Math.max(outside(lx, a0, a1), outside(lz, 0, last));
+        double nearest = Math.min(past, Math.min(alongX, alongZ));
+        return Math.max(0, (int) Math.ceil(nearest) - plan.outset() - FLAT);
+    }
+
+    /** How far v lies outside [lo, hi]. */
+    private static int outside(int v, int lo, int hi) {
+        return v < lo ? lo - v : Math.max(0, v - hi);
     }
 
     /** The carve's target at a position along a side, blended linearly between neighbouring stretch centres. */

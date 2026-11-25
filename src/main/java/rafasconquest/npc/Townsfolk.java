@@ -25,9 +25,9 @@ import java.util.stream.Collectors;
  */
 public final class Townsfolk {
     /** A district within this many blocks of a player has its townsfolk. */
-    static final int NEAR = 96;
+    static final int NEAR = 1000; // as far as their figures are drawn (ClientTownsfolk)
     /** At most this many districts have their townsfolk at once (the nearest), about 40 people each. */
-    static final int MAX_DISTRICTS = 4;
+    static final int MAX_DISTRICTS = 40;
     /** Checked once a second. */
     private static final int EVERY = 20;
 

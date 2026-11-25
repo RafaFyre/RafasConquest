@@ -54,8 +54,28 @@ public final class CityOutline {
      * A city's shape: {@code blocks} a side, {@code in[bz * blocks + bx]} for each block it builds whole; its walls'
      * type; and for a city grown over the land, {@code radii}: its wall's line, read round the square's middle at
      * {@link #RAYS} even angles (east first, then south: clockwise), no grid in it. Null for the square of old.
+     * {@code line}: its wall line's corners worked out once (x, z from the middle, in turn), as every column asks.
      */
-    public record Shape(int blocks, boolean[] in, WallType walls, float @org.jetbrains.annotations.Nullable [] radii) {
+    public record Shape(int blocks, boolean[] in, WallType walls, float @org.jetbrains.annotations.Nullable [] radii,
+                        double @org.jetbrains.annotations.Nullable [] line) {
+        public Shape(int blocks, boolean[] in, WallType walls, float @org.jetbrains.annotations.Nullable [] radii) {
+            this(blocks, in, walls, radii, null);
+        }
+
+        public Shape {
+            if (radii != null && line == null) {
+                Shape bare = new Shape(blocks, in, walls, radii, new double[0]);
+                int n = bare.corners();
+                line = new double[2 * n];
+                for (int k = 0; k < n; k++) {
+                    double a = 2 * Math.PI * (k + 0.5) / n;
+                    double r = bare.radius(a);
+                    line[2 * k] = r * Math.cos(a);
+                    line[2 * k + 1] = r * Math.sin(a);
+                }
+            }
+        }
+
         public Shape(int blocks, boolean[] in, WallType walls) {
             this(blocks, in, walls, null);
         }
@@ -132,35 +152,43 @@ public final class CityOutline {
 
         /** City-local corner k of the wall's line, clockwise; half a step past east, so no corner stands on a gate. */
         public double[] corner(int k) {
-            int n = corners();
-            double a = 2 * Math.PI * (Math.floorMod(k, n) + 0.5) / n;
-            double r = radius(a);
-            return new double[]{middle() + r * Math.cos(a), middle() + r * Math.sin(a)};
+            int n = line.length / 2;
+            int i = 2 * Math.floorMod(k, n);
+            return new double[]{middle() + line[i], middle() + line[i + 1]};
         }
 
         /** Where the wall's line crosses the ray from the middle at an angle: on the straight between two corners. */
         public double wallRadius(double angle) {
-            int n = corners();
-            int k = (int) Math.floor(angle / (2 * Math.PI) * n - 0.5);
-            double m = middle();
-            double[] a = corner(k);
-            double[] b = corner(k + 1);
-            double ax = a[0] - m;
-            double az = a[1] - m;
-            double dx = b[0] - a[0];
-            double dz = b[1] - a[1];
-            double ux = Math.cos(angle);
-            double uz = Math.sin(angle);
+            return wallRadius(angle, Math.cos(angle), Math.sin(angle));
+        }
+
+        /** The same, (ux, uz) the angle's unit direction, already known. */
+        private double wallRadius(double angle, double ux, double uz) {
+            int n = line.length / 2;
+            int a = 2 * Math.floorMod((int) Math.floor(angle / (2 * Math.PI) * n - 0.5), n);
+            int b = (a + 2) % line.length;
+            double ax = line[a];
+            double az = line[a + 1];
+            double dx = line[b] - ax;
+            double dz = line[b + 1] - az;
             double across = ux * dz - uz * dx;
             return Math.abs(across) < 1e-9 ? Math.hypot(ax, az) : (ax * dz - az * dx) / across;
         }
 
         /** Whether city-local (x, z) lies inside the wall's line by at least {@code margin}, measured along the ray out. */
         public boolean inside(double x, double z, double margin) {
+            return Math.hypot(x - middle(), z - middle()) < 1 || past(x, z) <= -margin;
+        }
+
+        /** How far local (x, z) lies out past the wall's line, along the ray from the middle (negative inside). */
+        public double past(double x, double z) {
             double dx = x - middle();
             double dz = z - middle();
             double d = Math.hypot(dx, dz);
-            return d < 1 || d <= wallRadius(Math.atan2(dz, dx)) - margin;
+            if (d < 1e-9) {
+                return -wallRadius(0);
+            }
+            return d - wallRadius(Math.atan2(dz, dx), dx / d, dz / d);
         }
     }
 

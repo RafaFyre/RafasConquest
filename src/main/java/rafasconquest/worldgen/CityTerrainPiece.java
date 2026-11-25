@@ -103,7 +103,7 @@ public class CityTerrainPiece extends StructurePiece {
         this.originX = tag.getInt("originX");
         this.originZ = tag.getInt("originZ");
         this.variant = CityVariant.valueOf(tag.getString("variant"));
-        this.plan = read(tag, "");
+        CityTerrain.Plan plan = read(tag, "");
         this.platform = tag.contains("p.plateY") ? read(tag, "p.") : null;
         this.platformX = tag.getInt("platformX");
         this.platformZ = tag.getInt("platformZ");
@@ -115,6 +115,7 @@ public class CityTerrainPiece extends StructurePiece {
                 bits(tag.getByteArray("shape")), tag.getBoolean("curved") ? rafasconquest.core.CityOutline.WallType.CURVED : rafasconquest.core.CityOutline.WallType.POLYGON,
                 tag.contains("radii") ? floats(tag.getIntArray("radii")) : null)
                 : rafasconquest.core.CityOutline.Shape.full(plan.cells() * CityLayout.BLOCKS_PER_CELL, rafasconquest.core.CityOutline.WallType.POLYGON);
+        this.plan = plan.withLine(shape);
     }
 
     private static float[] floats(int[] bits) {
@@ -165,7 +166,7 @@ public class CityTerrainPiece extends StructurePiece {
                 : tag.contains(prefix + "outline") ? CityTerrain.coreOfBlocks(bits(tag.getByteArray(prefix + "outline")),
                 cells * CityLayout.BLOCKS_PER_CELL, box.boxMin(), box.boxMax()) : null;
         return new CityTerrain.Plan(tag.getInt(prefix + "plateY"), edges, carveTo, cells, outset, size, run,
-                tag.contains(prefix + "levels") ? tag.getIntArray(prefix + "levels") : null, core, null);
+                tag.contains(prefix + "levels") ? tag.getIntArray(prefix + "levels") : null, core, null, null);
     }
 
     private static void write(CompoundTag tag, String prefix, CityTerrain.Plan plan) {

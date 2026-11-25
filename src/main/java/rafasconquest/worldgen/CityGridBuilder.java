@@ -324,11 +324,10 @@ public final class CityGridBuilder {
         List<CityTerrain.Pin> pins = pins(site, outset);
         // A city the land leaves whole keeps the square's ground and easing of old; a shaped one eases to the land.
         rafasconquest.core.CityOutline.Shape shape = SURVEY.submit(() -> rafasconquest.core.CityOutline.of(site)).join();
-        boolean[] outline = shape.full() ? null : CityTerrain.coreTiles(shape, outset);
         CityTerrain.plan(site, (x, z) -> {
             wanted.add(xz(x, z));
             return sea;
-        }, sea, outset, port, pins, outline);
+        }, sea, outset, port, pins, shape);
         java.util.Map<Long, Integer> read = new java.util.concurrent.ConcurrentHashMap<>();
         // On a pool of its own, a quarter of the threads: the rest stay free for the world generation going on meanwhile.
         // The city's shape read most of these already, on the same points.
@@ -336,7 +335,7 @@ public final class CityGridBuilder {
             Integer known = rafasconquest.core.CityOutline.knownSurface((int) (k >> 32), (int) (long) k);
             read.put(k, known != null ? known : surface(ctx, (int) (k >> 32), (int) (long) k));
         })).join();
-        CityTerrain.Plan plan = CityTerrain.plan(site, (x, z) -> read.computeIfAbsent(xz(x, z), k -> surface(ctx, x, z)), sea, outset, port, pins, outline);
+        CityTerrain.Plan plan = CityTerrain.plan(site, (x, z) -> read.computeIfAbsent(xz(x, z), k -> surface(ctx, x, z)), sea, outset, port, pins, shape);
         int[] counts = new int[CityTerrain.Edge.values().length];
         for (CityTerrain.Edge[] side : plan.edges()) {
             for (CityTerrain.Edge e : side) {

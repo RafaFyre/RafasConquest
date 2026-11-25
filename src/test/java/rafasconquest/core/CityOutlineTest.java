@@ -117,11 +117,38 @@ class CityOutlineTest {
             int lx = x - site.originX();
             int lz = z - site.originZ();
             return lx < 8 * 16 && lz < 8 * 16 ? 130 : 70;
-        }, 63, CityLayout.WALL_OUTSET, false, List.of(), CityTerrain.coreTiles(s, CityLayout.WALL_OUTSET));
+        }, 63, CityLayout.WALL_OUTSET, false, List.of(), s);
         assertEquals(CityTerrain.Kind.PLATE, CityTerrain.column(plan, 300, 300, 70).kind(), "inside the wall");
         assertEquals(CityTerrain.Kind.NONE, CityTerrain.column(plan, 10, 10, 130).kind(), "the mountain's top");
         int g = CityLayout.roadStart(BLOCKS / 2) + 1;
         assertEquals(CityTerrain.Kind.PLATE, CityTerrain.column(plan, g, 1, 70).kind(), "the avenue out to the square's edge");
+    }
+
+    @Test
+    void theSlopeRingsFollowTheWallsLine() {
+        for (CityOutline.WallType walls : CityOutline.WallType.values()) {
+            CityOutline.Shape s = lined(mountain(), walls);
+            CityLayout.Site site = new CityLayout.Site(0, 0, false, BLOCKS / CityLayout.BLOCKS_PER_CELL);
+            CityTerrain.Plan plan = CityTerrain.plan(site, (x, z) -> 70, 63, CityLayout.WALL_OUTSET, false, List.of(), s);
+            double m = s.middle();
+            int out = CityLayout.WALL_OUTSET + CityTerrain.FLAT + 10;
+            for (int k = 0; k < 64; k++) {
+                double a = (k + 0.5) * 2 * Math.PI / 64;
+                if (Math.abs(Math.sin(2 * a)) < 0.5) {
+                    continue; // near an avenue, which has flat ground of its own
+                }
+                double r = s.wallRadius(a);
+                int x = (int) Math.floor(m + Math.cos(a) * (r + out));
+                int z = (int) Math.floor(m + Math.sin(a) * (r + out));
+                CityTerrain.Column c = CityTerrain.column(plan, x, z);
+                assertEquals(CityTerrain.Kind.SLOPE, c.kind(), walls + " at " + x + "," + z);
+                // 10 blocks out past the flat ground wherever the wall bends: the same rise all round.
+                assertTrue(Math.abs(c.high() - 70 - 5) <= 1, walls + " rise " + (c.high() - 70) + " at " + x + "," + z);
+                int in = (int) Math.floor(m + Math.cos(a) * (r + CityLayout.WALL_OUTSET + CityTerrain.FLAT - 2));
+                int inZ = (int) Math.floor(m + Math.sin(a) * (r + CityLayout.WALL_OUTSET + CityTerrain.FLAT - 2));
+                assertEquals(CityTerrain.Kind.PLATE, CityTerrain.column(plan, in, inZ).kind(), walls + " flat just inside the margin");
+            }
+        }
     }
 
     @Test
@@ -213,7 +240,7 @@ class CityOutlineTest {
             boolean onGrid = (Math.floorMod(lx - first, 16) == 0 || lx == box.boxMax()) && (Math.floorMod(lz - first, 16) == 0 || lz == box.boxMax());
             assertTrue(onGrid, "a reading off the shape's grid at " + lx + "," + lz);
             return 70;
-        }, 63, CityLayout.WALL_OUTSET, false, List.of(), CityTerrain.coreTiles(mountain(), CityLayout.WALL_OUTSET));
+        }, 63, CityLayout.WALL_OUTSET, false, List.of(), mountain());
         CityTerrain.plan(site, (x, z) -> {
             square.add(((long) x << 32) | (z & 0xffffffffL));
             return 70;
@@ -229,7 +256,7 @@ class CityOutlineTest {
             int lx = x - site.originX();
             int lz = z - site.originZ();
             return lx < 8 * 16 && lz < 8 * 16 ? 130 : 70;
-        }, 63, CityLayout.WALL_OUTSET, false, List.of(), CityTerrain.coreTiles(s, CityLayout.WALL_OUTSET));
+        }, 63, CityLayout.WALL_OUTSET, false, List.of(), s);
         assertEquals(CityTerrain.Kind.PLATE, CityTerrain.column(plan, 400, 400, 70).kind(), "the city's own ground");
         assertEquals(70, CityTerrain.column(plan, 400, 400, 70).low());
         assertEquals(CityTerrain.Kind.NONE, CityTerrain.column(plan, 10, 10, 130).kind(), "the mountain's top, far from the city");

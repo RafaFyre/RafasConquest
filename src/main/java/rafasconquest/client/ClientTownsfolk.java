@@ -23,9 +23,9 @@ public final class ClientTownsfolk {
     /** Walking speed, blocks a tick (a stroll); each townsperson a little faster or slower. */
     private static final double SPEED = 0.045;
     /** Drawn within this many blocks. */
-    private static final double DRAWN_WITHIN = 128;
+    private static final double DRAWN_WITHIN = 1000;
     /** Drawn within this many blocks in the city manager. */
-    private static final double CITY_VIEW_WITHIN = 512;
+    private static final double CITY_VIEW_WITHIN = 1000;
     /** One walk cycle of the game's limb swing ({@code cos(swing * 0.6662)}), kept small for the shader's floats. */
     private static final double CYCLE = 2 * Math.PI / 0.6662;
     /** Townsfolk sharing each stretch the server sends, each in their own place across the road, to fill the streets. */
