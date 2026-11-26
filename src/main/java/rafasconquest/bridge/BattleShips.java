@@ -54,6 +54,11 @@ final class BattleShips {
     private static final Map<Integer, Double> decks = new HashMap<>();
     /** Each ship's deck height above its keel, its card's. */
     private static final Map<Integer, Integer> deckHeights = new HashMap<>();
+    /** Each airship's lowest and highest block (world y) and its climb (blocks a second) this tick, by formation id. */
+    private record Air(double bottom, double top, double vy) {
+    }
+
+    private static final Map<Integer, Air> airs = new HashMap<>();
     /** Each ship's formation id this tick, by its Sable body's id. */
     private static final Map<java.util.UUID, Integer> formations = new HashMap<>();
 
@@ -127,6 +132,8 @@ final class BattleShips {
         decks.clear();
         deckHeights.clear();
         sides.clear();
+        airs.clear();
+        PASSING.lapse(level.getGameTime());
         List<SableLink.Helm> unbuilt = new ArrayList<>();
         for (SableLink.Helm h : helms) {
             wanted.add(key(h));
@@ -145,6 +152,11 @@ final class BattleShips {
                 RigidBodyHandle body = RigidBodyHandle.of(sub);
                 if (body != null && body.isValid()) {
                     sailing.put(h.id(), h);
+                    if (h.airship()) {
+                        BoundingBox3ic box = sub.getPlot().getBoundingBox();
+                        double bottom = middle(sub).y;
+                        airs.put(h.id(), new Air(bottom, bottom + box.maxY() - box.minY() + 1, body.getLinearVelocity(new Vector3d()).y));
+                    }
                 }
             }
         }
@@ -156,13 +168,14 @@ final class BattleShips {
             if (at != null && build(level, battle, h, at[0], at[1])) {
                 builtAt.put(key(h), level.getGameTime());
                 hulls.put(h.id(), footprint(h, at[0], at[1])); // so none built after it this tick lies on it
+                break; // one hull a tick: several assembled at once were 334–520 ms ticks (Spark HKT8MgOFMu); the rest next second
             }
         }
         hulls.keySet().retainAll(sailingHulls.keySet()); // a ship just built is measured from next tick
         List<SableLink.Ram> rams = new ArrayList<>();
         for (SableLink.Helm a : sailing.values()) {
             for (SableLink.Helm b : sailing.values()) {
-                if (a.side() == b.side() || a.lashed().contains(b.id()) || a.hooked().contains(b.id()) || b.hooked().contains(a.id())) {
+                if (a.side() == b.side() || a.airship() || b.airship() || a.lashed().contains(b.id()) || a.hooked().contains(b.id()) || b.hooked().contains(a.id())) {
                     continue;
                 }
                 double closing = Ramming.closing(hulls.get(a.id()), hulls.get(b.id()));
@@ -175,6 +188,9 @@ final class BattleShips {
         for (SableLink.Helm h : sailing.values()) {
             steer(ships.get(key(h)), h, sailing, level.getGameTime());
         }
+        CHASES.keySet().retainAll(sailing.keySet());
+        FLOWN.keySet().retainAll(sailing.keySet());
+        RETURNING.retainAll(sailing.keySet());
         for (Map.Entry<String, ServerSubLevel> e : new HashMap<>(ships).entrySet()) {
             if (!wanted.contains(e.getKey())) {
                 ships.remove(e.getKey());
@@ -187,11 +203,17 @@ final class BattleShips {
         return rams;
     }
 
-    /** Where formation {@code id}'s ship is, which way its bow points and its deck's height: {x, z, dirX, dirZ, deckY}; null with no ship sailing. */
+    /**
+     * Where formation {@code id}'s ship is, which way its bow points, its deck's height and an airship's keel height:
+     * {x, z, dirX, dirZ, deckY, keelY} (keelY NaN at sea); null with no ship sailing.
+     */
     @org.jetbrains.annotations.Nullable
     static double[] where(int id) {
         Ramming.Hull h = hulls.get(id);
-        return h == null ? null : new double[]{h.x(), h.z(), h.dirX(), h.dirZ(), decks.getOrDefault(id, Double.NaN)};
+        Air air = airs.get(id);
+        ServerSubLevel sub = air == null ? null : ships.get("battle-" + id);
+        double keel = sub == null ? Double.NaN : air.bottom() + sub.getUserDataTag().getDouble("keel");
+        return h == null ? null : new double[]{h.x(), h.z(), h.dirX(), h.dirZ(), decks.getOrDefault(id, Double.NaN), keel};
     }
 
     /** When each ship was built, by its key; a ship loaded back from a save has none, and counts as long settled. */
@@ -438,6 +460,7 @@ final class BattleShips {
             double y = pose.position().y() + h.air() - (middle.y + rafasconquest.style.AirBalloons.below(style));
             CompoundTag held = sub.getUserDataTag().copy();
             held.putDouble("y", y);
+            held.putDouble("keel", rafasconquest.style.AirBalloons.below(style)); // its keel over its lowest block
             sub.setUserDataTag(held);
             Vector3d to = new Vector3d(hull.x() - (ox * cos + oz * sin), y, hull.z() - (oz * cos - ox * sin));
             Quaterniond turned = new Quaterniond().rotationY(hull.yaw());
@@ -503,12 +526,22 @@ final class BattleShips {
         Vector3d spin = body.getAngularVelocity(new Vector3d());
         Ramming.Hull me = hulls.get(h.id());
         double heading = Math.atan2(me.dirX(), me.dirZ());
+        net.minecraft.world.phys.Vec3 chase = h.airship() ? chase((ServerLevel) sub.getLevel(), sub, h, time) : null;
+        if (RETURNING.contains(h.id()) && Math.hypot(me.x() - h.x(), me.z() - h.z()) <= SNAP) {
+            RETURNING.remove(h.id()); // back on station: free to peel off again
+        }
         // Floats on the swell: up and down with it, pulled back to it, and rolling and pitching with it. Grappled ships
         // ride it as one: each on the water under the middle of all those lashed together.
         double waterline;
         double[] slope;
-        if (h.airship()) { // held level at its height: no swell in the air
+        if (chase != null) { // up or down after the missile, as fast as it can climb
+            waterline = Math.max(-h.speed(), Math.min(h.speed(), (chase.y - pose.position().y()) * PULL));
+            slope = new double[]{0, 0};
+        } else if (h.airship()) { // held level at its height: no swell in the air
             waterline = (y - pose.position().y()) * PULL;
+            if (RETURNING.contains(h.id())) { // back up or down from a chase no faster than it chased
+                waterline = Math.max(-h.speed(), Math.min(h.speed(), waterline));
+            }
             slope = new double[]{0, 0};
         } else {
             double[] on = grappledMiddle(h, sailing);
@@ -521,15 +554,20 @@ final class BattleShips {
             body.addLinearAndAngularVelocity(new Vector3d(0, waterline, 0).sub(velocity), SableShips.spinToward(pose, heading, spin, slope));
             return;
         }
-        if (Math.hypot(me.x() - h.x(), me.z() - h.z()) > SNAP && clearAt(h, h.x(), h.z())) {
+        if (chase == null && !RETURNING.contains(h.id()) && Math.hypot(me.x() - h.x(), me.z() - h.z()) > SNAP && clearAt(h, h.x(), h.z())) {
             // Moved as it lies, so the middle of its hull is where its formation is.
-            Vector3d to = new Vector3d(pose.position().x() + h.x() - me.x(), y, pose.position().z() + h.z() - me.z());
+            Vector3d to = new Vector3d(pose.position().x() + h.x() - me.x(), h.airship() ? pose.position().y() : y, pose.position().z() + h.z() - me.z());
             if (h.airship()) {
                 AirTurrets.follow((ServerLevel) sub.getLevel(), sub, to, new Quaterniond(pose.orientation()));
                 MissileRacks.follow((ServerLevel) sub.getLevel(), sub, to, new Quaterniond(pose.orientation()));
             }
             body.teleport(to, new Quaterniond(pose.orientation()));
             body.addLinearAndAngularVelocity(velocity.negate(), spin.negate());
+            FLOWN.remove(h.id());
+            return;
+        }
+        if (h.airship()) {
+            steerAir(sub, h, body, pose, me, velocity, spin, chase, sailing, time);
             return;
         }
         // Every other real ship but those it is grappled to or hooking: room to turn; those of its own side: to sail round.
@@ -544,11 +582,12 @@ final class BattleShips {
                 }
             }
         }
-        double dx = h.toX() - me.x();
-        double dz = h.toZ() - me.z();
+        double toX = chase != null ? chase.x : h.toX(), toZ = chase != null ? chase.z : h.toZ();
+        double dx = toX - me.x();
+        double dz = toZ - me.z();
         double d = Math.hypot(dx, dz);
-        boolean there = d <= FieldBattle.AT_PLACE;
-        double[] round = there ? null : Ramming.detour(me, h.toX(), h.toZ(), allies);
+        boolean there = chase == null && d <= FieldBattle.AT_PLACE;
+        double[] round = there ? null : Ramming.detour(me, toX, toZ, allies);
         if (round != null) { // one of its own side across its way: it makes for a point off that ship's side
             dx = round[0] - me.x();
             dz = round[1] - me.z();
@@ -594,6 +633,112 @@ final class BattleShips {
             want.add(dx / d * haul, 0, dz / d * haul);
         }
         body.addLinearAndAngularVelocity(want.sub(velocity), SableShips.spinToward(pose, heading + turn, spin, slope));
+    }
+
+    /** Airships' agreements over who passes over whom ({@link rafasconquest.battle.AirPassing}), shared by every battle ship. */
+    private static final rafasconquest.battle.AirPassing PASSING = new rafasconquest.battle.AirPassing();
+    /** The velocity each airship was last flown at (its momentum, so gravity never builds up), by formation id. */
+    private static final Map<Integer, double[]> FLOWN = new HashMap<>();
+    /** Below this (blocks a second across) an airship isn't under way, and lies as its helm wants rather than along its course. */
+    private static final double UNDER_WAY = 2;
+
+    /**
+     * Flies airship {@code h} in 3D (the user's, 2026-11-26), as a levitite hull flies: any way at once, no turning circle,
+     * its velocity changed only as fast as its card's acceleration. It makes for where its admiral sends it, at the height
+     * he wants it (or after the missile it chases), easing in to stop there, never nearer the ground than its clearance.
+     * Every ship it would foul, of either side, it passes over or under as agreed with it ({@link rafasconquest.battle.AirPassing});
+     * it never backs away. Its bow turns to its course while under way, else as its helm wants it to lie.
+     */
+    private static void steerAir(ServerSubLevel sub, SableLink.Helm h, RigidBodyHandle body, Pose3dc pose, Ramming.Hull me, Vector3d velocity,
+                                 Vector3d spin, @org.jetbrains.annotations.Nullable net.minecraft.world.phys.Vec3 chase,
+                                 Map<Integer, SableLink.Helm> sailing, long time) {
+        rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(h.hull().id);
+        Air mine = airs.get(h.id());
+        double keelOff = sub.getUserDataTag().getDouble("keel");
+        double climb = chase != null ? h.speed() : card == null ? 9 : card.climb;
+        double accel = card == null ? 0 : card.accel;
+        double gx = chase != null ? chase.x : h.toX(), gz = chase != null ? chase.z : h.toZ();
+        // Where its lowest block makes for: its keel at the wanted height, or the missile at its middle.
+        double goal = chase != null ? chase.y - (mine.top() - mine.bottom()) / 2 : (Double.isNaN(h.toAir()) ? h.air() : h.toAir()) - keelOff;
+        double dx = gx - me.x(), dz = gz - me.z(), far = Math.hypot(dx, dz);
+        boolean there = chase == null && far <= FieldBattle.AT_PLACE;
+        double pace = there ? 0 : arrive(h.speed(), accel, far);
+        double vx = far < 1e-6 ? 0 : dx / far * pace, vz = far < 1e-6 ? 0 : dz / far * pace;
+        List<rafasconquest.battle.AirPassing.Flier> others = new ArrayList<>();
+        for (SableLink.Helm o : sailing.values()) {
+            Air air = airs.get(o.id());
+            Ramming.Hull hull = hulls.get(o.id());
+            if (o.id() != h.id() && air != null && hull != null) {
+                others.add(flier(o.id(), hull, air));
+            }
+        }
+        rafasconquest.battle.AirPassing.Way way = PASSING.pass(flier(h.id(), me, mine), vx, vz, climb, others, time);
+        double floor = Airships.ground((ServerLevel) sub.getLevel(), me.x(), me.z()) + (card == null ? 12 : card.clearance) - keelOff;
+        double bottom = Math.max(floor, Math.min(way.high(), Math.max(way.low(), goal)));
+        double rise = bottom - mine.bottom();
+        double vy = Math.signum(rise) * arrive(climb, accel, Math.abs(rise));
+        double[] took = rafasconquest.battle.AirHelm.steer(accel, FLOWN.getOrDefault(h.id(), new double[]{velocity.x, velocity.y, velocity.z}),
+                new double[]{way.vx(), vy, way.vz()}, 1 / 20.0);
+        FLOWN.put(h.id(), took);
+        double heading = Math.atan2(me.dirX(), me.dirZ());
+        double yaw = Math.hypot(took[0], took[2]) > UNDER_WAY ? Math.atan2(took[0], took[2])
+                : there ? Math.atan2(h.faceX(), h.faceZ()) : heading;
+        double turn = Math.max(-FieldBattle.TURN_RATE, Math.min(FieldBattle.TURN_RATE, wrap(yaw - heading))) / SableShips.TURN;
+        body.addLinearAndAngularVelocity(new Vector3d(took[0], took[1], took[2]).sub(velocity),
+                SableShips.spinToward(pose, heading + turn, spin, new double[]{0, 0}));
+    }
+
+    /** The speed (at most {@code top}) to close {@code far} blocks and stop there with {@code accel} to brake (0: at once). */
+    private static double arrive(double top, double accel, double far) {
+        double pace = Math.min(top, far * rafasconquest.battle.AirHelm.CATCH_UP);
+        return accel > 0 ? Math.min(pace, Math.sqrt(accel * far)) : pace;
+    }
+
+    private static rafasconquest.battle.AirPassing.Flier flier(int id, Ramming.Hull hull, Air air) {
+        return new rafasconquest.battle.AirPassing.Flier(id, hull.x(), hull.z(), hull.vx(), hull.vz(), air.bottom(), air.top(),
+                Math.hypot(hull.halfLength(), hull.halfBeam()));
+    }
+
+    /** A light ship's chase: the missile it peeled off after, and the tick it gives up and makes back for its place. */
+    private record Chase(rafasconquest.battle.Missiles.Missile missile, long until) {
+    }
+
+    /** Light ships chasing a missile, by formation; and those making back for their place since, not to peel off again till there. */
+    private static final Map<Integer, Chase> CHASES = new HashMap<>();
+    private static final Set<Integer> RETURNING = new HashSet<>();
+    /** How far off (blocks) a light ship sees a missile to peel off after; and the shortest and longest chase, in seconds, each as likely. */
+    private static final double CHASE_REACH = 300;
+    private static final int CHASE_LEAST = 9, CHASE_MOST = 15;
+
+    /**
+     * Where light airship {@code h} makes for after an enemy missile (the user's, 2026-11-26): it peels off after the
+     * nearest heat-seeker within {@link #CHASE_REACH} and chases it for {@link #CHASE_LEAST} to {@link #CHASE_MOST}
+     * seconds, or until it is down, then makes back for its place (the ship it was fighting) before it peels off again.
+     * Null when it isn't chasing. shortcut: flies straight at the missile, no lead; lead it if they never meet.
+     */
+    @org.jetbrains.annotations.Nullable
+    private static net.minecraft.world.phys.Vec3 chase(ServerLevel level, ServerSubLevel sub, SableLink.Helm h, long time) {
+        Chase c = CHASES.get(h.id());
+        if (c != null && (time >= c.until() || !LevititeMissiles.flying(c.missile()))) {
+            CHASES.remove(h.id());
+            RETURNING.add(h.id());
+            c = null;
+        }
+        if (c == null) {
+            rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(h.hull().id);
+            if (RETURNING.contains(h.id()) || card == null || !card.light()) {
+                return null;
+            }
+            var at = sub.logicalPose().position();
+            rafasconquest.battle.Missiles.Missile m = LevititeMissiles.nearestEnemyMissile(sub.getUniqueId(),
+                    new net.minecraft.world.phys.Vec3(at.x(), at.y(), at.z()), CHASE_REACH);
+            if (m == null) {
+                return null;
+            }
+            c = new Chase(m, time + 20L * (CHASE_LEAST + level.random.nextInt(CHASE_MOST - CHASE_LEAST + 1)));
+            CHASES.put(h.id(), c);
+        }
+        return new net.minecraft.world.phys.Vec3(c.missile().x, c.missile().y, c.missile().z);
     }
 
     /**

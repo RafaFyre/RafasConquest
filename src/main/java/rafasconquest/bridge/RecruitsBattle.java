@@ -283,7 +283,7 @@ public final class RecruitsBattle {
 
     /**
      * The height ships' decks are measured from: the sea's, or in an air battle a line {@link rafasconquest.battle.Sky#ABOVE_GROUND}
-     * over the ground at the battle's middle (one height for all: the air battle is fought flat, as at sea).
+     * over the ground at the battle's middle: the height each airship's own is measured from.
      */
     private double seaLine() {
         if (field.type() != BattleType.AIR) {
@@ -304,7 +304,10 @@ public final class RecruitsBattle {
 
     /** Formation {@code block}'s own line: the battle's, raised in an air battle by its ship's layer ({@link rafasconquest.battle.AirGuns#layer}). */
     private double seaLine(FieldBlock block) {
-        return seaLine() + (field.type() == BattleType.AIR && block.hull() != null ? rafasconquest.battle.AirGuns.layer(block.hull().id, block.shipId()) : 0);
+        if (field.type() != BattleType.AIR || block.hull() == null) {
+            return seaLine();
+        }
+        return seaLine() + (Double.isNaN(block.shelfY()) ? rafasconquest.battle.AirGuns.layer(block.hull().id, block.shipId()) : block.shelfY());
     }
     /** The battle's name: of the province it is fought in, and the land at its middle. */
     private String name = "The Battle";
@@ -611,6 +614,11 @@ public final class RecruitsBattle {
         return running() && current.field != null && current.field.type() == BattleType.AIR;
     }
 
+    /** A sea or air battle is being fought: everyone aboard ships. */
+    public static boolean fleetsFighting() {
+        return running() && current.field != null && current.field.type().fleets();
+    }
+
     /** A battle, running or over but not yet cleared: it still sails its ships and keeps its engines. */
     public static boolean exists() {
         return current != null;
@@ -775,6 +783,7 @@ public final class RecruitsBattle {
                 // In the Levitite Age, every airship a levitite one (the user's, 2026-11-26).
                 field.restyleAirships(s, airStyle != null ? airStyle : rafasconquest.core.WorldFeatures.ages().has(rafasconquest.core.Age.LEVITITE)
                         ? "levitite" : rafasconquest.battle.AirGuns.styleOf(sides[s].faction.id()));
+                field.shelveAirships(s);
             }
         }
         equipTrains(field, sides, survey == null ? null : survey.plan().engines());
@@ -2521,7 +2530,8 @@ public final class RecruitsBattle {
                 double faceZ = real ? block.settleZ() : block.facingZ();
                 afloat.add(new Afloat(new SableLink.Helm(block.shipId(), side, at.x(), at.z(), to.x(), to.z(), faceX, faceZ,
                         real ? FieldBattle.shipSpeed(block) : 2 * FieldBattle.shipSpeed(block), block.hull(), lashed, hooked, flag.base(),
-                        flag.layers().isEmpty() ? flag.base() : flag.layers().get(0).color(), sides[side].faction.id(), field.wind(), airKeel(block)), near - keep, boarded));
+                        flag.layers().isEmpty() ? flag.base() : flag.layers().get(0).color(), sides[side].faction.id(), field.wind(), airKeel(block),
+                        real && field.type() == BattleType.AIR && !Double.isNaN(block.shelfY()) ? seaLine() + block.aimY() - 1 : airKeel(block)), near - keep, boarded));
             }
         }
         // Sable floats every real ship block by block (about 0.8 ms a tick each): only the nearest few are real, the rest
@@ -2567,6 +2577,10 @@ public final class RecruitsBattle {
             double[] ship = SableLink.shipAt(l.block.shipId());
             if (ship != null) {
                 l.block.steered(ship[2], ship[3]); // a real formation lies as its real ship does
+                if (field.type() == BattleType.AIR && ship.length > 5 && !Double.isNaN(l.block.shelfY())) {
+                    field.holder(l.block).flownAt(ship[5] + 1 - seaLine()); // and flies as high (airKeel's inverse)
+                    l.block.flownAt(ship[5] + 1 - seaLine());
+                }
             }
             if (level.getGameTime() % DECK_TICKS == 0) {
                 keepDeck(l);

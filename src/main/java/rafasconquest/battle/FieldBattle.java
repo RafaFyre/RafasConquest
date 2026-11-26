@@ -282,6 +282,8 @@ public final class FieldBattle {
                 c.deployed = h.deployed;
                 c.prey = h.prey;
                 c.charged = h.charged;
+                c.airY = h.airY;
+                c.aimY = h.aimY;
             }
         }
     }
@@ -430,6 +432,57 @@ public final class FieldBattle {
         return fleet.stream().anyMatch(FieldBattle::airship) ? 2 : 1;
     }
 
+    /** Ships flying further apart than this in height (blocks) pass over or under each other: the numbers never make them make way. */
+    static final double AIR_CLEAR = 30;
+
+    /** Whether ships {@code a} and {@code b} fly far enough apart in height to pass clear of each other. */
+    private static boolean passClear(FieldBlock a, FieldBlock b) {
+        return Math.abs(a.shelfY() - b.shelfY()) > AIR_CLEAR; // NaN (at sea): never
+    }
+
+    /**
+     * An air admiral's orders in height (the user's, 2026-11-26): a ship in the line keeps its shelf; one gone for its
+     * prey fights from the prey's weaker side ({@link AirHelm#duelHeight}), else level with it. A ship that is only
+     * numbers climbs or sinks toward that at its card's climb; a real one's height is its real ship's ({@link FieldBlock#flownAt}).
+     */
+    private void aimAirships() {
+        for (FieldArmy army : armies) {
+            for (FieldBlock b : army.blocks) {
+                AirCard card = b.alive == 0 || !b.afloat || b != holder(b) || Double.isNaN(b.shelfY) ? null : AirCard.byId(b.hull.id);
+                if (card == null) {
+                    continue;
+                }
+                FieldBlock prey = b.charged && b.duty != Duty.FLEEING && hunted(b.prey) && !Double.isNaN(b.prey.shelfY) ? b.prey : null;
+                double aim = prey == null ? b.shelfY : duelAim(b, card, prey);
+                // Below the bottom shelf too, down to 40 blocks over the ground at the middle: no floor at the line.
+                b.aimY = Math.clamp(aim, 40 - Sky.ABOVE_GROUND, (SHELVES + 1) * SHELF); // the top shelf over the highest layer
+                if (!b.live) {
+                    double now = b.shelfY();
+                    b.airY = now + Math.clamp(b.aimY - now, -card.climb, card.climb);
+                }
+            }
+        }
+    }
+
+    /**
+     * The height {@code b} fights its prey from, in 3D (the user's, 2026-11-26, lifting the old "fight flat" rule): never
+     * level with the prey, which made hunter and prey chase each other's height into one plane. A ship with no duel gap
+     * keeps its own height; one with a gap takes the prey's weaker side, unless the prey is after it the same way, when
+     * each keeps the side it is on now (else both race under each other to the floor).
+     */
+    private double duelAim(FieldBlock b, AirCard card, FieldBlock prey) {
+        AirCard foe = AirCard.byId(prey.hull.id);
+        double me = b.shelfY(), it = prey.shelfY();
+        if (card.duelGap <= 0 || foe == null) {
+            return me;
+        }
+        if (foe.duelGap > 0 && prey.charged && prey.prey != null && holder(prey.prey) == b) {
+            boolean above = me > it || me == it && b.shipId < prey.shipId;
+            return above ? it + card.duelGap : it - card.duelGap;
+        }
+        return AirHelm.duelHeight(card, foe, it);
+    }
+
     /** Whether {@code b} sails an airship (its hull an air card's). */
     public static boolean airship(FieldBlock b) {
         return AirCard.byId(b.hull.id) != null;
@@ -437,7 +490,9 @@ public final class FieldBattle {
 
     /** How far a ship's gun {@code m} reaches: an airship's twice as far, so air fleets fight further apart (the user's, 2026-11-25). */
     static double reach(FieldBlock b, Machine m) {
-        return airship(b) ? 2 * m.reach : m.reach;
+        AirCard card = AirCard.byId(b.hull.id);
+        // A levitite ship's reach three times again (the user's, 2026-11-26).
+        return card == null ? m.reach : card.levitite() ? 6 * m.reach : 2 * m.reach;
     }
 
     /**
@@ -869,6 +924,14 @@ public final class FieldBattle {
                     continue;
                 }
                 b.prey = null;
+                if (ordered == null && airship(b) && band(b) == CARRIERS) {
+                    // A carrier stays back where it deployed, launching its fighters (the user's, 2026-11-26): it had a
+                    // battle line's or the support's part, and sailed to the front with them.
+                    b.line = b.deployed != null ? b.deployed : b.pos;
+                    b.settleX = armies[side].facingX;
+                    b.settleZ = armies[side].facingZ;
+                    continue;
+                }
                 if (ordered == null && b.role == FieldBlock.FleetRole.LINE) {
                     sailInLine(b, lines.getOrDefault(b.battleLine, List.of(b)), enemy); // the admiral's ship too
                     continue;
@@ -1068,7 +1131,7 @@ public final class FieldBattle {
                 for (int j = i + 1; j < fleet.size(); j++) {
                     FieldBlock a = fleet.get(i);
                     FieldBlock b = fleet.get(j);
-                    if (a.live && b.live || !Ramming.overlap(footprint(a), footprint(b), 1)) {
+                    if (a.live && b.live || passClear(a, b) || !Ramming.overlap(footprint(a), footprint(b), 1)) {
                         continue;
                     }
                     double ax = a.pos.x() - b.pos.x();
@@ -1714,6 +1777,133 @@ public final class FieldBattle {
         }
     }
 
+    /**
+     * Shelves in an air fleet's stack at most, and blocks between one shelf's keel and the next, the same between two
+     * columns' middles (the user's, 2026-11-26: tripled from 30, across as up).
+     */
+    static final int SHELVES = 6;
+    static final double SHELF = 90;
+    /** Air fleets deploy this many times as far apart as sea fleets do (the user's, 2026-11-26). */
+    static final double AIR_FLEETS_APART = 3;
+
+    /** An air fleet's bands, front to back (the user's, 2026-11-26), {@link #SHELF} apart. */
+    static final int SKIRMISH = 0, BOMBARD = 1, BATTLESHIPS = 2, CARRIERS = 3;
+
+    /** Airship {@code b}'s band by its card: light ships skirmish, medium and missile ships bombard, large ones are battleships. */
+    static int band(FieldBlock b) {
+        AirCard card = AirCard.byId(b.hull.id);
+        if (card == null) {
+            return BATTLESHIPS;
+        }
+        if (card.kind == AirCard.Kind.CARRIER) {
+            return CARRIERS;
+        }
+        if (card.light()) {
+            return SKIRMISH;
+        }
+        return card.missiles >= Sky.SUPPORT_MISSILES || card.hull.startsWith("medium") ? BOMBARD : BATTLESHIPS;
+    }
+
+    /**
+     * Side {@code side}'s airships deploy in bands, front to back, each a few columns abreast of up to {@link #SHELVES}
+     * ships stacked like shelves (the user's, 2026-11-26): the skirmish shelf of light ships, the bombard shelf of medium
+     * and missile ships, the battleships, then the carriers with a light ship by each as its emergency escort. A Frontal
+     * Assault admiral puts the battleships in front instead, light columns between theirs to meet the missile barrages.
+     * An empty band leaves no gap. Their parts in the fleet's formation are kept. After {@link #restyleAirships}.
+     */
+    public void shelveAirships(int side) {
+        FieldArmy army = army(side);
+        List<List<FieldBlock>> bands = new ArrayList<>();
+        for (int i = 0; i <= CARRIERS; i++) {
+            bands.add(new ArrayList<>());
+        }
+        fleet(army).stream().filter(FieldBattle::airship).forEach(b -> bands.get(band(b)).add(b));
+        List<FieldBlock> lights = bands.get(SKIRMISH);
+        List<FieldBlock> escorts = new ArrayList<>(lights.subList(Math.max(0, lights.size() - bands.get(CARRIERS).size()), lights.size()));
+        lights.removeAll(escorts);
+        List<List<List<FieldBlock>>> rows = new ArrayList<>(); // each band's columns, front first
+        if (army.plan.has(Formation.FRONTAL_ASSAULT)) {
+            rows.add(interleave(stacks(bands.get(BATTLESHIPS)), stacks(lights)));
+        } else {
+            rows.add(stacks(lights));
+        }
+        rows.add(stacks(bands.get(BOMBARD)));
+        if (!army.plan.has(Formation.FRONTAL_ASSAULT)) {
+            rows.add(stacks(bands.get(BATTLESHIPS)));
+        }
+        rows.add(interleave(stacks(bands.get(CARRIERS)), stacks(escorts)));
+        rows.removeIf(List::isEmpty);
+        // The front band from the battle's middle: its army's front, then back to a sea fleet's line, all tripled.
+        double front = AIR_FLEETS_APART * (BattlePlan.DEPLOY_DISTANCE + fleetBack() + fleetsApart() / 2) - BattlePlan.DEPLOY_DISTANCE;
+        java.util.Map<Integer, Double> shelves = new java.util.HashMap<>();
+        double back = front, deep = 0;
+        for (int r = 0; r < rows.size(); r++) {
+            List<List<FieldBlock>> columns = rows.get(r);
+            // SHELF of open air between one band's sterns and the next band's bows (the user's, 2026-11-26), not between middles.
+            double half = halfDeep(columns);
+            back += r == 0 ? 0 : deep + SHELF + half;
+            deep = half;
+            for (int c = 0; c < columns.size(); c++) {
+                // Each column off the line by its bottom ship's layer (AirGuns.layer): else a small fleet, one shelf a
+                // band, deployed flat on the line, every ship at one height (the user's, 2026-11-26: fight in 3D).
+                FieldBlock bottom = columns.get(c).get(0);
+                double base = AirGuns.layer(bottom.hull.id, bottom.shipId);
+                for (int s = 0; s < columns.get(c).size(); s++) {
+                    FieldBlock b = columns.get(c).get(s);
+                    place(army, b, (c - (columns.size() - 1) / 2.0) * SHELF + (side == 1 ? SHELF / 2 : 0), back);
+                    b.shelfY = base + s * SHELF;
+                    shelves.put(b.shipId, b.shelfY);
+                }
+            }
+        }
+        if (shelves.isEmpty()) {
+            return;
+        }
+        army.blocks.forEach(b -> b.shelfY = shelves.getOrDefault(b.shipId, Double.NaN)); // the crews ride their ship's shelf
+        syncCrews();
+    }
+
+    /** Half the length of the longest hull in a band's {@code columns}: how far its ships reach fore and aft of its line. */
+    static double halfDeep(List<List<FieldBlock>> columns) {
+        return columns.stream().flatMap(List::stream).mapToDouble(b -> b.hull.length / 2.0).max().orElse(0);
+    }
+
+    /** A band spreads at least this many columns across for each shelf high: wide like a land line, not tall (the user's, 2026-11-26). */
+    static final double WIDE = 3;
+
+    /**
+     * {@code ships} in columns of up to {@link #SHELVES}, bottom shelf first, the low kinds low (as {@link AirGuns#layer}
+     * orders them); as few shelves as keep the band {@link #WIDE} times as wide as tall.
+     */
+    private static List<List<FieldBlock>> stacks(List<FieldBlock> ships) {
+        List<FieldBlock> order = new ArrayList<>(ships);
+        order.sort(Comparator.comparingDouble((FieldBlock b) -> AirGuns.layer(b.hull.id, 0)).thenComparingInt(b -> b.shipId));
+        int shelves = Math.clamp((int) Math.sqrt(order.size() / WIDE), 1, SHELVES);
+        int n = (order.size() + shelves - 1) / shelves;
+        List<List<FieldBlock>> columns = new ArrayList<>();
+        for (int c = 0; c < n; c++) {
+            columns.add(new ArrayList<>());
+        }
+        for (int i = 0; i < order.size(); i++) {
+            columns.get(i % n).add(order.get(i));
+        }
+        return columns;
+    }
+
+    /** Columns {@code a} and {@code b} alternating across, {@code a}'s first; the longer list's rest after. */
+    private static List<List<FieldBlock>> interleave(List<List<FieldBlock>> a, List<List<FieldBlock>> b) {
+        List<List<FieldBlock>> out = new ArrayList<>();
+        for (int i = 0; i < Math.max(a.size(), b.size()); i++) {
+            if (i < a.size()) {
+                out.add(a.get(i));
+            }
+            if (i < b.size()) {
+                out.add(b.get(i));
+            }
+        }
+        return out;
+    }
+
     public FieldArmy army(int side) {
         return armies[side];
     }
@@ -1879,6 +2069,7 @@ public final class FieldBattle {
         if (type == BattleType.AMPHIBIOUS) {
             harbourFleet();
         }
+        aimAirships();
         for (FieldArmy army : armies) {
             move(army);
         }
@@ -3946,7 +4137,7 @@ public final class FieldBattle {
         List<Ramming.Hull> others = new ArrayList<>();
         List<Ramming.Hull> allies = new ArrayList<>();
         for (FieldBlock o : ships) {
-            if (o != b && !b.lashed.contains(o) && o != b.hookedTo && o != b.prey) {
+            if (o != b && !b.lashed.contains(o) && o != b.hookedTo && o != b.prey && !passClear(o, b)) {
                 others.add(footprint(o));
                 if (o.side == b.side) {
                     allies.add(footprint(o));

@@ -81,7 +81,9 @@ final class LevititeMissiles {
             Vector3d at = real != null ? nose(real, m) : new Vector3d(m.x, m.y, m.z);
             switch (e.what()) {
                 case "hit" -> {
-                    level.explode(null, at.x, at.y, at.z, real != null ? MISSILE_BLAST : BLAST, Level.ExplosionInteraction.BLOCK);
+                    if (level.hasChunkAt(BlockPos.containing(at.x, at.y, at.z))) { // a blast over unloaded land would load its chunks
+                        level.explode(null, at.x, at.y, at.z, real != null ? MISSILE_BLAST : BLAST, Level.ExplosionInteraction.BLOCK);
+                    }
                     CarrierWings.burst(level, new Vec3(at.x, at.y, at.z), BLAST_REACH, BLAST_DAMAGE);
                 }
                 case "shot down", "burst" -> {
@@ -240,6 +242,13 @@ final class LevititeMissiles {
     /** The nearest heat-seeker within {@code reach} of {@code from} fired by a side other than {@code ship}'s: {where, velocity a tick}; null if none. */
     @org.jetbrains.annotations.Nullable
     static Vec3[] enemyMissile(UUID ship, Vec3 from, double reach) {
+        Missiles.Missile best = nearestEnemyMissile(ship, from, reach);
+        return best == null ? null : new Vec3[]{new Vec3(best.x, best.y, best.z), new Vec3(best.vx / 20, best.vy / 20, best.vz / 20)};
+    }
+
+    /** The nearest heat-seeker within {@code reach} of {@code from} fired by a side other than {@code ship}'s, itself; null if none. */
+    @org.jetbrains.annotations.Nullable
+    static Missiles.Missile nearestEnemyMissile(UUID ship, Vec3 from, double reach) {
         Missiles.Missile best = null;
         double near = reach * reach;
         for (Missiles.Missile m : MISSILES.flying()) {
@@ -251,7 +260,12 @@ final class LevititeMissiles {
                 }
             }
         }
-        return best == null ? null : new Vec3[]{new Vec3(best.x, best.y, best.z), new Vec3(best.vx / 20, best.vy / 20, best.vz / 20)};
+        return best;
+    }
+
+    /** Whether missile {@code m} still flies. */
+    static boolean flying(Missiles.Missile m) {
+        return MISSILES.flying().contains(m);
     }
 
     /** The real missile whose body is {@code body}, shot down by a round; true if it was one. */
@@ -307,6 +321,14 @@ final class LevititeMissiles {
                 continue;
             }
             Vector3d middle = sub.logicalPose().transformPosition(MissileRacks.middle(sub), new Vector3d());
+            if (!level.isPositionEntityTicking(BlockPos.containing(middle.x, middle.y, middle.z))
+                    || !level.isPositionEntityTicking(BlockPos.containing(m.x + m.vx * 0.5, m.y, m.z + m.vz * 0.5))) {
+                // Leaving the loaded land: its body goes (Sable would load every chunk on its way, ChunkGuard) and it
+                // flies on as numbers, as a far missile does (the user's, 2026-11-26).
+                SubLevelContainer.getContainer(level).removeSubLevel(sub, SubLevelRemovalReason.REMOVED);
+                REAL.remove(m);
+                continue;
+            }
             double s = Math.max(1e-6, m.speed());
             Vector3d dir = new Vector3d(m.vx / s, m.vy / s, m.vz / s);
             Vector3d tip = new Vector3d(middle).fma(1.5, dir);
@@ -344,8 +366,9 @@ final class LevititeMissiles {
         }
         for (double d = 0; d <= ahead + 0.01; d += 0.5) {
             Vector3d p = new Vector3d(tip).fma(d, dir);
-            if (!level.getBlockState(BlockPos.containing(p.x, p.y, p.z)).isAir()) {
-                return true; // the ground, or anything standing in the world
+            BlockPos world = BlockPos.containing(p.x, p.y, p.z);
+            if (level.hasChunkAt(world) && !level.getBlockState(world).isAir()) {
+                return true; // the ground, or anything standing in the world (unloaded land read as air: reading it would load it)
             }
             for (AirshipLink.Craft c : AirshipLink.crafts.values()) {
                 if (c.id.equals(m.shooter) || c.last == null || c.last.distanceToSqr(p.x, p.y, p.z) > 120 * 120) {

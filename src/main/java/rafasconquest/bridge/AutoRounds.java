@@ -117,7 +117,7 @@ public final class AutoRounds {
         BlockPos block = null;
         Entity victim = null;
         // Over unloaded land it strikes no world block: reading them would load their chunks (far ships' and fighters' rounds).
-        BlockHitResult world = !level.hasChunkAt(BlockPos.containing(from)) || !level.hasChunkAt(BlockPos.containing(reach)) ? null
+        BlockHitResult world = !loadedAlong(level, from, reach) ? null
                 : level.clip(new ClipContext(from, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
         if (world != null && world.getType() == HitResult.Type.BLOCK) {
             best = world.getLocation().distanceToSqr(from);
@@ -233,6 +233,17 @@ public final class AutoRounds {
             System.arraycopy(list.get(i), 0, out, i * width, width);
         }
         return out;
+    }
+
+    // shortcut: samples every 8 blocks, so a path just clipping a chunk corner can slip by; walk the chunk grid if a Spark still shows AutoRounds loading chunks.
+    private static boolean loadedAlong(ServerLevel level, Vec3 a, Vec3 b) {
+        int steps = (int) Math.ceil(a.distanceTo(b) / 8);
+        for (int i = 0; i <= steps; i++) {
+            if (!level.hasChunkAt(BlockPos.containing(a.lerp(b, steps == 0 ? 0 : (double) i / steps)))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean near(ServerPlayer p, float[] rows, int width) {

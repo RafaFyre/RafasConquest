@@ -356,6 +356,26 @@ public final class FieldBlock {
         return role;
     }
 
+    /** In an air battle, how high (blocks) over the battle's line its ship's shelf is ({@link FieldBattle#shelveAirships}); NaN: none. */
+    double shelfY = Double.NaN;
+    /** How high over the line its ship flies now, and where its admiral wants it ({@link FieldBattle#aimAirships}); NaN: its shelf. */
+    double airY = Double.NaN, aimY = Double.NaN;
+
+    /** How high (blocks) over the battle's line its ship flies now: where it was last flown, else its shelf; NaN: no shelf. */
+    public double shelfY() {
+        return Double.isNaN(airY) ? shelfY : airY;
+    }
+
+    /** How high over the line its admiral wants its ship. */
+    public double aimY() {
+        return Double.isNaN(aimY) ? shelfY() : aimY;
+    }
+
+    /** Its real ship flies {@code y} blocks over the battle's line now. */
+    public void flownAt(double y) {
+        airY = y;
+    }
+
     /** The ship it rides at sea, shared by its unit's blocks ({@link FieldBattle#crew}). */
     public int shipId() {
         return shipId;

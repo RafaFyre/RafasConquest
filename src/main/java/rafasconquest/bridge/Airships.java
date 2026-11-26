@@ -310,7 +310,7 @@ final class Airships {
     }
 
     /** The ground's height at (x, z); far below the world where that chunk isn't loaded, so it never holds a ship up. */
-    private static double ground(ServerLevel level, double x, double z) {
+    static double ground(ServerLevel level, double x, double z) {
         BlockPos at = BlockPos.containing(x, 0, z);
         return level.hasChunkAt(at) ? level.getHeight(Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ()) : Double.NEGATIVE_INFINITY;
     }

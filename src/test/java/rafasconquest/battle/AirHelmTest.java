@@ -29,7 +29,7 @@ class AirHelmTest {
     void keepsClearOfRisingGroundAndUnderItsCeiling() {
         double[] hill = AirHelm.want(SHIP, 0, 100, 0, new double[]{500, 90, 0}, 70, 110);
         assertTrue(hill[1] > 0, "climbs for the hill ahead though the goal is lower");
-        double[] high = AirHelm.want(SHIP, 0, SHIP.ceiling, 0, new double[]{0, 400, 0}, 60, 60);
+        double[] high = AirHelm.want(SHIP, 0, SHIP.ceiling, 0, new double[]{0, SHIP.ceiling + 100, 0}, 60, 60);
         assertEquals(0, high[1], 1e-9, "never above its ceiling");
         double[] hover = AirHelm.want(SHIP, 0, 75, 0, null, 70, 70);
         assertTrue(hover[1] > 0, "hovering too low, it rises to its clearance");

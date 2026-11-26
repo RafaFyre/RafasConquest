@@ -9,7 +9,7 @@ public enum BattleType {
     LAND("Battle", 1.15),
     SIEGE("Siege", 2.0),
     AMPHIBIOUS("Amphibious assault", 2.4),
-    /** Airship fleets at a height over the land, fought as a sea battle is (flat: every airship at one height). */
+    /** Airship fleets at a height over the land, fought in 3D: each airship at its own height. */
     AIR("Air battle", 1.0);
 
     private final String title;

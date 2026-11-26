@@ -54,24 +54,73 @@ public final class LevititeCues {
         }
     }
 
-    /** Each tick, a missile leaves smoke behind it, a heat-seeker a flame, one lured by flares only smoke. */
+    /** The missiles last flown from, the ticks since, and each missile's velocity (blocks a tick, x y z; NaN: new). */
+    private static float[] seen = new float[0];
+    private static int sinceSeen;
+    private static double[] velocity = new double[0];
+    /** Further than this (blocks a tick) from any missile before it, a missile is a new one: no streak back to another. */
+    private static final double MAX_STEP = 12;
+
+    /**
+     * Each tick, a flying missile lays a white air streak behind it from where it was (the user's, 2026-11-26), and its
+     * velocity is kept for its glow ({@link #glowMissiles}).
+     */
     @SubscribeEvent
     public static void onTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
         var level = Minecraft.getInstance().level;
         if (level == null || net.minecraft.Util.getMillis() - missilesAt > STALE) {
+            seen = new float[0];
+            velocity = new double[0];
             return;
         }
+        sinceSeen++;
         float[] m = missiles.missiles();
+        if (m == seen) {
+            return; // the server sends every other tick
+        }
+        double[] v = new double[m.length / 5 * 3];
         for (int i = 0; i + 4 < m.length; i += 5) {
+            int k = i / 5 * 3;
+            v[k] = Double.NaN;
             if (m[i + 4] == 2) {
                 continue; // still on its rail
             }
-            level.addParticle(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, m[i], m[i + 1], m[i + 2], 0, 0.01, 0);
-            if (m[i + 4] == 0) {
-                level.addParticle(m[i + 3] == 1 ? net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK
-                        : net.minecraft.core.particles.ParticleTypes.FLAME, m[i], m[i + 1], m[i + 2], 0, 0, 0);
+            // shortcut: matched to the nearest missile last sent, not by id; send ids if crossing missiles swap streaks.
+            int best = -1;
+            double near = sq(MAX_STEP * sinceSeen);
+            for (int j = 0; j + 4 < seen.length; j += 5) {
+                double d = sq(m[i] - seen[j]) + sq(m[i + 1] - seen[j + 1]) + sq(m[i + 2] - seen[j + 2]);
+                if (d < near) {
+                    near = d;
+                    best = j;
+                }
+            }
+            if (best >= 0) {
+                v[k] = (m[i] - seen[best]) / (double) sinceSeen;
+                v[k + 1] = (m[i + 1] - seen[best + 1]) / (double) sinceSeen;
+                v[k + 2] = (m[i + 2] - seen[best + 2]) / (double) sinceSeen;
+                FarSmoke.airStreak(seen[best], seen[best + 1], seen[best + 2], m[i], m[i + 1], m[i + 2]);
             }
         }
+        seen = m;
+        velocity = v;
+        sinceSeen = 0;
+    }
+
+    /** Each frame, every flying missile burns as a big shell does, white-hot in an orange halo, lighting hulls near it. */
+    static void glowMissiles(float partialTick) {
+        float[] m = seen;
+        double[] v = velocity;
+        float ahead = sinceSeen + partialTick;
+        for (int i = 0, k = 0; i + 4 < m.length && k + 2 < v.length; i += 5, k += 3) {
+            if (!Double.isNaN(v[k])) {
+                FarSmoke.glowShell(m[i] + v[k] * ahead, m[i + 1] + v[k + 1] * ahead, m[i + 2] + v[k + 2] * ahead, v[k], v[k + 1], v[k + 2]);
+            }
+        }
+    }
+
+    private static double sq(double d) {
+        return d * d;
     }
 
     /** The cued ships, five floats each, or none when stale. */

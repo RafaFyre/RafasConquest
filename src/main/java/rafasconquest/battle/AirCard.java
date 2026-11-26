@@ -42,16 +42,16 @@ public final class AirCard {
     public String name;
     public Kind kind = Kind.AIRSHIP;
     /** Top speed, its fastest climb or sink, and its fastest turn. */
-    public double speed = 8, climb = 3, turn = 10;
+    public double speed = 8, climb = 9, turn = 10;
     /** Highest it flies (world y), and the least height it keeps over the ground below and ahead. */
-    public double ceiling = 400, clearance = 12;
+    public double ceiling = 5000, clearance = 12;
     public double hits = 400;
     /**
      * Its guns, fought as numbers in {@link Sky}: how many fire together, their reach (blocks), damage a hit, reload
      * (seconds), the share that hit at point blank, and the arc they bear on (degrees about its course; 360 all round).
      */
     public int guns = 4;
-    public double gunRange = 180, gunDamage = 10, reload = 4, accuracy = 0.4, arc = 360;
+    public double gunRange = 540, gunDamage = 10, reload = 4, accuracy = 0.4, arc = 360;
     /** Its turrets: fastest turn, and their guns' lowest and highest elevation (degrees). */
     public double turretTurn = 30, minElevation = -10, maxElevation = 60;
     /**
@@ -89,6 +89,11 @@ public final class AirCard {
     public Calibre bigCalibre = Calibre.MEDIUM;
     /** Heat-seeking (anti-ship) missiles, anti-air missiles and flares it carries into a fight. */
     public int missiles = 0, aaMissiles = 0, flares = 0;
+
+    /** Whether it is a light ship (a light airship or corvette, not a missile boat): the skirmish shelf's, its guns on missiles first. */
+    public boolean light() {
+        return kind == Kind.AIRSHIP && missiles < Sky.SUPPORT_MISSILES && (id.startsWith("light") || hull.startsWith("light"));
+    }
 
     /** Whether it is a Levitite Age gunship (levitite cores, no balloon). */
     public boolean levitite() {

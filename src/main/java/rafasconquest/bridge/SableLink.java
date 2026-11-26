@@ -28,8 +28,8 @@ public final class SableLink {
      */
     public record Helm(int id, int side, double x, double z, double toX, double toZ, double faceX, double faceZ, double speed,
                        rafasconquest.core.SeaLanes.Size hull, java.util.Set<Integer> lashed, java.util.Set<Integer> hooked,
-                       int sail, int stripe, java.util.UUID nation, double wind, double air) {
-        /** Whether it is an airship, flown with its keel at {@link #air}; NaN: a ship on the sea. */
+                       int sail, int stripe, java.util.UUID nation, double wind, double air, double toAir) {
+        /** Whether it is an airship, its keel at {@link #air} now and wanted at {@link #toAir}; NaN: a ship on the sea. */
         boolean airship() {
             return !Double.isNaN(air);
         }
@@ -342,7 +342,16 @@ public final class SableLink {
                     continue;
                 }
                 net.minecraft.world.phys.Vec3 a = pose.transformPositionInverse(from), b = pose.transformPositionInverse(to);
-                net.minecraft.world.phys.BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(a, b,
+                // Trace only inside the ship's own blocks: past them lie unloaded plot chunks, and reading those loads them
+                // on the server thread (12.9 s of a two-minute air battle on 2026-11-26).
+                var pb = sub.getPlot().getBoundingBox();
+                var box = new net.minecraft.world.phys.AABB(pb.minX(), pb.minY(), pb.minZ(), pb.maxX() + 1, pb.maxY() + 1, pb.maxZ() + 1);
+                net.minecraft.world.phys.Vec3 in = box.contains(a) ? a : box.clip(a, b).orElse(null);
+                if (in == null) {
+                    continue;
+                }
+                net.minecraft.world.phys.Vec3 out = box.contains(b) ? b : box.clip(b, a).orElse(b);
+                net.minecraft.world.phys.BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(in, out,
                         net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
                         net.minecraft.world.phys.shapes.CollisionContext.empty()));
                 if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {

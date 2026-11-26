@@ -55,6 +55,11 @@ public final class SeaLanes {
     public static final class Size {
         private static final List<Size> ALL = new ArrayList<>();
         private static Size[] array = new Size[0];
+        /** {@link #pick}'s cards that sail the lanes, most common first, their weights' sum, and each card's weight then. */
+        private record Sailing(List<Size> sizes, int total, int[] weights) {
+        }
+
+        private static volatile Sailing sailing = new Sailing(List.of(), 0, new int[0]);
 
         public static final Size SMALL = builtIn("small");
         public static final Size MEDIUM = builtIn("medium");
@@ -234,9 +239,22 @@ public final class SeaLanes {
 
         /** A card by its lane weight, the most common first, so the built-ins' 40, 30, 20, 10 in 100 fall as they always did. */
         static Size pick(long hash) {
-            List<Size> sailing = ALL.stream().filter(s -> s.lanes > 0)
-                    .sorted(java.util.Comparator.comparingInt((Size s) -> -s.lanes)).toList();
-            int total = sailing.stream().mapToInt(s -> s.lanes).sum();
+            // Every lane ship asks every tick: sort the cards again only when their lane weights changed (a reload).
+            Size[] all = array;
+            Sailing cached = Size.sailing;
+            boolean same = cached.weights().length == all.length;
+            for (int i = 0; same && i < all.length; i++) {
+                same = cached.weights()[i] == all[i].lanes;
+            }
+            if (!same) {
+                List<Size> sizes = java.util.Arrays.stream(all).filter(s -> s.lanes > 0)
+                        .sorted(java.util.Comparator.comparingInt((Size s) -> -s.lanes)).toList();
+                cached = new Sailing(sizes, sizes.stream().mapToInt(s -> s.lanes).sum(),
+                        java.util.Arrays.stream(all).mapToInt(s -> s.lanes).toArray());
+                Size.sailing = cached;
+            }
+            List<Size> sailing = cached.sizes();
+            int total = cached.total();
             if (total == 0) {
                 return MEDIUM;
             }

@@ -8,6 +8,7 @@ import net.minecraft.nbt.Tag;
 import rafasconquest.battle.Doctrine;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import java.util.EnumMap;
@@ -129,6 +130,9 @@ public class Faction {
                 } catch (IllegalArgumentException ignored) {
                     // a doctrine since removed
                 }
+            }
+            if (faction.doctrines.stream().noneMatch(Doctrine::air)) { // a save from before the air doctrines: every faction follows all
+                Arrays.stream(Doctrine.values()).filter(Doctrine::air).forEach(faction.doctrines::add);
             }
         }
         return faction;

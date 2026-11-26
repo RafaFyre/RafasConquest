@@ -350,6 +350,8 @@ public final class ArrowVolleys {
             org.joml.Matrix3f turn = new org.joml.Matrix3f().rotation(new org.joml.Quaternionf().rotationTo(0, 1, 0, along.x, along.y, along.z));
             OarFigures.figure(CbcEffects.shell(), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z), turn,
                     FigureBatches.lightColour(lightAt(mc, pos.set(x, y, z))));
+            double perTick = 1 / (a.seconds() * 20); // along is per whole flight: a tick's share of it
+            FarSmoke.glowShell(x, y, z, along.x * perTick, along.y * perTick, along.z * perTick); // burning, as real shells do
             long[] last = TRAILED.computeIfAbsent(a, k -> new long[1]);
             if (now - last[0] >= 50) { // a puff a tick's worth, however fast the frames
                 last[0] = now;

@@ -40,15 +40,21 @@ public record GameCharacter(String name, Role role, List<Doctrine> doctrines, Do
 
     /** The same, for a general already named: one of the nation's own characters. */
     public static GameCharacter general(List<Doctrine> factionDoctrines, Random random, String name) {
-        List<Doctrine> pool = new ArrayList<>(factionDoctrines);
+        List<Doctrine> pool = new ArrayList<>(factionDoctrines.stream().filter(d -> !d.air()).toList());
         List<Doctrine> chosen = new ArrayList<>();
         while (chosen.size() < 2 && !pool.isEmpty()) {
             chosen.add(pool.remove(random.nextInt(pool.size())));
         }
-        chosen.sort(null);
         Doctrine.Distribution[] spreads = Doctrine.Distribution.values();
         Doctrine.Distribution spread = spreads[random.nextInt(spreads.length)];
         double share = STACK_LEAST + random.nextDouble() * (STACK_MOST - STACK_LEAST);
+        // As an admiral aloft: one of the faction's air doctrines, or none (the standard bands), each as likely.
+        List<Doctrine> air = factionDoctrines.stream().filter(Doctrine::air).toList();
+        int pick = air.isEmpty() ? 0 : random.nextInt(air.size() + 1);
+        if (pick < air.size()) {
+            chosen.add(air.get(pick));
+        }
+        chosen.sort(null);
         return new GameCharacter(name, Role.GENERAL, List.copyOf(chosen), spread, share);
     }
 

@@ -36,7 +36,8 @@ import java.util.UUID;
 final class CarrierWings {
     /** Fighters a carrier carries, in squads of {@link #SQUAD}; ticks between launches in a squad, and between squads. */
     static final int FIGHTERS = 6, SQUAD = 3, LAUNCH_EVERY = 10, SQUAD_EVERY = 60;
-    static final double FOE_REACH = 700;
+    /** A carrier's range: how far off it finds a foe to send its fighters at (the user's, 2026-11-26); a fighter's dogfight reach. */
+    static final double FOE_REACH = 7000, DOGFIGHT_REACH = 700;
     /** Seconds rising off the deck, then running ahead before it turns for anything. */
     private static final double RISE = 0.5, RUN = 2;
     /**
@@ -83,6 +84,9 @@ final class CarrierWings {
     private static final List<Jet> jets = new ArrayList<>();
     private static final Map<UUID, Long> nextLaunch = new HashMap<>();
     private static final Map<UUID, Integer> launched = new HashMap<>();
+    /** Ticks between any two launches of every carrier together (each body built is a lag spike), and the next tick one may go. */
+    private static final int STAGGER = 5;
+    private static long nextAny;
 
     private CarrierWings() {
     }
@@ -100,8 +104,9 @@ final class CarrierWings {
         for (AirshipLink.Craft c : AirshipLink.crafts.values()) {
             // A battle's carrier launches as the battle begins (the user's, 2026-11-26); any other once it has a foe.
             boolean go = c.passive ? RecruitsBattle.fighting() : foe(c) != null;
-            if (c.card.kind == AirCard.Kind.CARRIER && c.last != null && go && now >= nextLaunch.getOrDefault(c.id, 0L)) {
+            if (c.card.kind == AirCard.Kind.CARRIER && c.last != null && go && now >= nextLaunch.getOrDefault(c.id, 0L) && (now >= nextAny || nextAny - now > STAGGER)) { // the second: the game's clock went back (another world)
                 int n = launch(level, c);
+                nextAny = now + STAGGER;
                 nextLaunch.put(c.id, now + (n % SQUAD == 0 ? SQUAD_EVERY : LAUNCH_EVERY)); // a squad close together, then a pause
             }
         }
@@ -402,7 +407,7 @@ final class CarrierWings {
                         lead.z + lead.vz * 0.3 - fx * side + fz * back);
                 speed = Math.min(card.speed * 1.15, speed + card.speed * dt); // a little faster, to keep up
                 j.mark = lead.mark; // its guns on its leader's mark
-            } else if ((enemy = enemyJet(j.carrier, new Vector3d(j.x, j.y, j.z), FOE_REACH)) != null) {
+            } else if ((enemy = enemyJet(j.carrier, new Vector3d(j.x, j.y, j.z), DOGFIGHT_REACH)) != null) {
                 // A dogfight: after the nearest enemy fighter, aimed where it will be; breaking off only short of ramming it.
                 double lead2 = Math.min(1, new Vector3d(enemy.x, enemy.y, enemy.z).distance(j.x, j.y, j.z) / Math.max(1, speed));
                 aim = new Vector3d(enemy.x + enemy.vx * lead2, enemy.y + enemy.vy * lead2, enemy.z + enemy.vz * lead2);

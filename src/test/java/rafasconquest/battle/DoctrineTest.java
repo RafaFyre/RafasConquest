@@ -43,15 +43,20 @@ class DoctrineTest {
     @Test
     void aGeneralFollowsTwoOfTheirFactionsDoctrinesAndPlansWithEverythingInThem() {
         Set<List<Doctrine>> seen = new HashSet<>();
+        int frontal = 0;
         Random random = new Random(1);
         for (int i = 0; i < 60; i++) {
             GameCharacter general = GameCharacter.general(List.of(Doctrine.values()), random);
             assertEquals(GameCharacter.Role.GENERAL, general.role());
-            assertEquals(2, general.doctrines().size());
-            assertEquals(2, new HashSet<>(general.doctrines()).size());
-            seen.add(general.doctrines());
+            List<Doctrine> land = general.doctrines().stream().filter(d -> !d.air()).toList();
+            assertEquals(2, land.size());
+            assertEquals(2, new HashSet<>(land).size());
+            assertTrue(general.doctrines().size() - land.size() <= 1, "one air doctrine at most");
+            frontal += general.doctrines().contains(Doctrine.FRONTAL_ASSAULT) ? 1 : 0;
+            seen.add(land);
         }
-        assertEquals(3, seen.size(), "every pair of the three doctrines comes up");
+        assertEquals(3, seen.size(), "every pair of the three land doctrines comes up");
+        assertTrue(frontal > 10 && frontal < 50, "Frontal Assault as often as not, about: " + frontal);
 
         WarPlan plan = WarPlan.of(SPEAR_BAIT);
         assertEquals(Set.of(Formation.GREAT_SPEAR, Formation.GREAT_SHIELD), plan.formations());

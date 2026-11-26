@@ -185,6 +185,24 @@ public final class FarSmoke {
         }
     }
 
+    /** Blocks between a missile's air-streak puffs, and how long (ticks) the streak hangs. */
+    private static final double STREAK_STEP = 2;
+    private static final int STREAK_TICKS = 50;
+
+    /**
+     * A missile's air streak from (x0, y0, z0) to (x1, y1, z1): a thin white vapour line, near or far (our missiles
+     * have no vanilla particles), that widens and thins out as it hangs.
+     */
+    static void airStreak(double x0, double y0, double z0, double x1, double y1, double z1) {
+        double dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+        int n = Math.max(1, (int) Math.ceil(Math.sqrt(sq(dx, dy, dz)) / STREAK_STEP));
+        for (int k = 0; k < n; k++) {
+            double t = k / (double) n;
+            puff(x0 + dx * t, y0 + dy * t, z0 + dz * t, 0.004, TRAIL, 0.5F, 2.2F, STREAK_TICKS - RANDOM.nextInt(8),
+                    0xC0F4F6FA, 0x00E4E8EE, 0.002F);
+        }
+    }
+
     private static void puff(double x, double y, double z, double spread, int s, float from, float to, int ticks, int c0, int c1, float up) {
         if (puffs >= MAX_PUFFS) {
             return;
@@ -360,10 +378,28 @@ public final class FarSmoke {
                 heads.add(new double[]{p.x, p.y, p.z, scale});
             }
         }
+        LevititeCues.glowMissiles(partialTick);
+        for (double[] s : SPRITE_SHELLS) {
+            if (g + 2 * TRACER_DOTS <= MAX_PUFFS) {
+                g = streak(g, eye, s[0], s[1], s[2], s[3], s[4], s[5], SHELL_GLOW);
+                heads.add(new double[]{s[0], s[1], s[2], SHELL_GLOW});
+            }
+        }
+        SPRITE_SHELLS.clear();
         if (g > 0) {
             draw(pose.last().pose(), camera, atlas.getId(), g, true);
         }
         RoundLights.update(eye, heads);
+    }
+
+    /** Far airships' sprite shells this frame ({@link ArrowVolleys#shells}), {x y z vx vy vz} each, glowing with the rest. */
+    private static final List<double[]> SPRITE_SHELLS = new ArrayList<>();
+
+    /** A far airship's sprite shell at (x, y, z) moving (vx, vy, vz) a tick: glows as a real one, drawn this frame or the next. */
+    static void glowShell(double x, double y, double z, double vx, double vy, double vz) {
+        if (SPRITE_SHELLS.size() < MAX_PUFFS / (2 * TRACER_DOTS)) {
+            SPRITE_SHELLS.add(new double[]{x, y, z, vx, vy, vz});
+        }
     }
 
     /** Whether {@code e} is a Big Cannons shell (no autocannon round: those are ours, AutoRounds). */

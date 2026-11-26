@@ -15,7 +15,11 @@ public enum Doctrine {
             List.of(Strategy.UNRELENTING_CHARGE, Strategy.PRECISION_STRIKES, Strategy.DECAPITATING_CHARGE)),
     BAIT_AND_PINCER("Bait and Pincer",
             List.of(),
-            List.of(Strategy.BAIT, Strategy.PINCER));
+            List.of(Strategy.BAIT, Strategy.PINCER)),
+    /** A sky admiral's (the user's, 2026-11-26): an air fleet deploys its heavy ships to the front ({@link Formation#FRONTAL_ASSAULT}). */
+    FRONTAL_ASSAULT("Frontal Assault",
+            List.of(Formation.FRONTAL_ASSAULT),
+            List.of());
 
     private final String title;
     private final List<Formation> formations;
@@ -39,6 +43,11 @@ public enum Doctrine {
         return strategies;
     }
 
+    /** Whether it is a sky admiral's doctrine, drawn apart from the land ones (a general holds two of those and one of these, or none). */
+    public boolean air() {
+        return this == FRONTAL_ASSAULT;
+    }
+
     /** How an army stands. */
     public enum Formation {
         /**
@@ -50,7 +59,12 @@ public enum Doctrine {
          * The front line's infantry bear shields, and each front file is three blocks deep, each block re-formed
          * {@link BattlePlan#SHIELD_FILES} wide and five deep: fifteen ranks.
          */
-        GREAT_SHIELD("Great Shield");
+        GREAT_SHIELD("Great Shield"),
+        /**
+         * An air fleet's heavy ships deploy in front, light ones in columns between them to meet the missile barrages;
+         * else the fleet deploys skirmish, bombard, battleship and carrier bands ({@link FieldBattle#shelveAirships}).
+         */
+        FRONTAL_ASSAULT("Frontal Assault");
 
         private final String title;
 

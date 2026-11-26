@@ -13,6 +13,17 @@ class LevititeAirBattleTest {
         assertEquals("levitite_corvette", AirGuns.styled("light_turreted", "levitite"));
     }
 
+    /** Light ships, whose guns go for missiles first: light airships and corvettes, never a missile boat on a light hull. */
+    @Test
+    void lightShipsAreTheLightGunshipsOnly() {
+        for (String id : new String[]{"levitite_corvette", "light_turreted", "light_broadside", "light_airship"}) {
+            org.junit.jupiter.api.Assertions.assertTrue(AirCard.byId(id).light(), id);
+        }
+        for (String id : new String[]{"levitite_missile_boat", "levitite_frigate", "levitite_cruiser", "levitite_carrier", "medium_turreted", "fighter"}) {
+            org.junit.jupiter.api.Assertions.assertFalse(AirCard.byId(id).light(), id);
+        }
+    }
+
     /** A Levitite fleet in layers by kind, three deep within one; anything else on the battle's line. */
     @Test
     void levititeShipsFlyInLayers() {
@@ -20,6 +31,131 @@ class LevititeAirBattleTest {
         assertEquals(40 + 16, AirGuns.layer("levitite_cruiser", 4));
         assertEquals(135 + 32, AirGuns.layer("levitite_carrier", -1), "a negative id still lands in one of the three");
         assertEquals(0, AirGuns.layer("large_turreted", 7));
+    }
+
+    /**
+     * An air fleet deploys in bands, front to back: light ships skirmish, medium and missile ships bombard, then the
+     * large ones, then the carriers with a light ship by each; a Frontal Assault puts the large ones in front among the
+     * lights. In each band, columns of ships stacked like shelves, the low kinds low.
+     */
+    @Test
+    void airshipsDeployInBandsStackedLikeShelves() {
+        try {
+            rafasconquest.core.WorldFeatures.setStage(rafasconquest.core.Age.LEVITITE);
+            double front = FieldBattle.AIR_FLEETS_APART * (BattlePlan.DEPLOY_DISTANCE + FieldBattle.fleetBack() + FieldBattle.fleetsApart() / 2);
+            shelves(WarPlan.NONE, front, java.util.List.of(java.util.List.of("levitite_corvette"),
+                    java.util.List.of("levitite_frigate", "levitite_missile_boat"), java.util.List.of("levitite_cruiser"),
+                    java.util.List.of("levitite_carrier", "levitite_corvette")));
+            shelves(WarPlan.of(java.util.List.of(Doctrine.FRONTAL_ASSAULT)), front, java.util.List.of(
+                    java.util.List.of("levitite_corvette", "levitite_cruiser"), java.util.List.of("levitite_frigate", "levitite_missile_boat"),
+                    java.util.List.of("levitite_carrier", "levitite_corvette")));
+        } finally {
+            rafasconquest.core.WorldFeatures.setStage(null);
+        }
+    }
+
+    /**
+     * Both fleets under {@code plan}: the first of {@code bands} (the kinds in each, front to back; the last a carrier's
+     * with its escort corvette) at {@code front} from the middle, then each {@link FieldBattle#SHELF} of open air behind
+     * the one before, measured stern to bow.
+     */
+    private static void shelves(WarPlan plan, double front, java.util.List<java.util.List<String>> bands) {
+        int[] mix = BattlePlan.airMix(14);
+        FieldBattle battle = new FieldBattle(0, 0, new BattlePlan.Point(0, 0), 1, 0, 5, FieldRules.RATES, plan, plan, mix, mix);
+        battle.setType(BattleType.AIR);
+        for (int side = 0; side < 2; side++) {
+            battle.restyleAirships(side, "levitite");
+            battle.shelveAirships(side);
+            java.util.Map<String, Double> half = new java.util.HashMap<>();
+            battle.army(side).blocks().forEach(b -> half.put(b.hull.id, b.hull.length / 2.0));
+            java.util.Map<String, Double> at = new java.util.HashMap<>();
+            double back = front, deep = 0, escorts = 0;
+            for (int r = 0; r < bands.size(); r++) {
+                double d = bands.get(r).stream().mapToDouble(half::get).max().orElse(0);
+                back += r == 0 ? 0 : deep + FieldBattle.SHELF + d;
+                deep = d;
+                for (String kind : bands.get(r)) {
+                    at.putIfAbsent(kind, back);
+                }
+                escorts = back;
+            }
+            java.util.Map<String, java.util.List<FieldBlock>> columns = new java.util.HashMap<>();
+            int carriers = 0, escorting = 0;
+            for (FieldBlock b : battle.army(side).blocks()) {
+                if (b.shipId() == b.id() && FieldBattle.airship(b)) {
+                    columns.computeIfAbsent(Math.round(b.pos().x()) + "," + Math.round(b.pos().z()), k -> new java.util.ArrayList<>()).add(b);
+                    double d = Math.abs(b.pos().x());
+                    carriers += b.hull.id.equals("levitite_carrier") ? 1 : 0;
+                    if (b.hull.id.equals("levitite_corvette") && Math.abs(d - escorts) < 1e-6) {
+                        escorting++;
+                    } else {
+                        assertEquals(at.get(b.hull.id), d, 1e-6, "a " + b.hull.id + "'s band, " + plan);
+                    }
+                }
+            }
+            org.junit.jupiter.api.Assertions.assertTrue(carriers > 0, "no carriers to test");
+            assertEquals(carriers, escorting, "a light ship by each carrier");
+            java.util.Map<Long, Integer> across = new java.util.HashMap<>(), high = new java.util.HashMap<>(); // per band
+            for (java.util.List<FieldBlock> column : columns.values()) {
+                long band = Math.round(Math.abs(column.get(0).pos().x()));
+                across.merge(band, 1, Integer::sum);
+                high.merge(band, column.size(), Math::max);
+            }
+            across.forEach((band, wide) -> org.junit.jupiter.api.Assertions.assertTrue(wide >= high.get(band), "a band taller than wide at " + band));
+            for (java.util.List<FieldBlock> column : columns.values()) {
+                org.junit.jupiter.api.Assertions.assertTrue(column.size() <= FieldBattle.SHELVES, "a column over its shelves");
+                column.sort(java.util.Comparator.comparingDouble(FieldBlock::shelfY));
+                for (int i = 0; i < column.size(); i++) {
+                    FieldBlock bottom = column.get(0);
+                    assertEquals(AirGuns.layer(bottom.hull.id, bottom.shipId()) + i * FieldBattle.SHELF, column.get(i).shelfY(), 1e-9, "a shelf missing or shared");
+                    if (i > 0) {
+                        org.junit.jupiter.api.Assertions.assertTrue(AirGuns.layer(column.get(i - 1).hull.id, 0) <= AirGuns.layer(column.get(i).hull.id, 0),
+                                "a higher kind below a lower one");
+                    }
+                }
+            }
+            for (FieldBlock b : battle.army(side).blocks()) {
+                assertEquals(battle.holder(b).shelfY(), b.shelfY(), 1e-9, "a crew off its ship's shelf");
+            }
+        }
+    }
+
+    /**
+     * Fought in 3D (the user's, 2026-11-26): engaged ships never close onto one height (hunter and prey used to chase
+     * each other's height into a plane), and the carriers stay where they deployed, launching fighters, not at the front.
+     */
+    @Test
+    void levititeShipsKeepTheirHeightsAndCarriersStayBack() {
+        try {
+            rafasconquest.core.WorldFeatures.setStage(rafasconquest.core.Age.LEVITITE);
+            int[] mix = BattlePlan.airMix(14);
+            FieldBattle battle = new FieldBattle(0, 0, new BattlePlan.Point(0, 0), 1, 0, 5, FieldRules.RATES, WarPlan.NONE, WarPlan.NONE, mix, mix);
+            battle.setType(BattleType.AIR);
+            for (int side = 0; side < 2; side++) {
+                battle.restyleAirships(side, "levitite");
+                battle.shelveAirships(side);
+            }
+            battle.formed();
+            for (int s = 0; s < 240; s++) {
+                battle.second();
+            }
+            java.util.Set<Long> heights = new java.util.HashSet<>();
+            for (int side = 0; side < 2; side++) {
+                for (FieldBlock b : battle.army(side).blocks()) {
+                    if (b.alive() == 0 || !b.afloat() || b != battle.holder(b) || !FieldBattle.airship(b)) {
+                        continue;
+                    }
+                    heights.add(Math.round(b.shelfY() / 10));
+                    if (FieldBattle.band(b) == FieldBattle.CARRIERS) {
+                        org.junit.jupiter.api.Assertions.assertTrue(b.pos().distanceTo(b.deployed) < 1e-6 || b.line.distanceTo(b.deployed) < 1e-6,
+                                "a carrier left the back for the front");
+                    }
+                }
+            }
+            org.junit.jupiter.api.Assertions.assertTrue(heights.size() > 2, "the fleets closed onto one height: " + heights);
+        } finally {
+            rafasconquest.core.WorldFeatures.setStage(null);
+        }
     }
 
     /** A Levitite air army: a carrier and a missile boat for every six gunships, one of each at least; none outside the age. */

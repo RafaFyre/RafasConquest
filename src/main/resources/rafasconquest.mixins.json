@@ -10,11 +10,14 @@
     "CityVegetationMixin",
     "TrackedEntityCameraMixin",
     "RecruitsArrowCleanerMixin",
+    "RecruitsFleeFireMixin",
     "EpicKnightsTwoHandedMixin",
     "EpicKnightsSlownessMixin",
     "EpicKnightsJoustingMixin",
     "BetterCombatOneHandMixin",
-    "SablePhysicsTimingMixin"
+    "SablePhysicsTimingMixin",
+    "SableInhabitChunkMixin",
+    "SableStorageSyncMixin"
   ],
   "client": [
     "ClientChunkWindowMixin",
