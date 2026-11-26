@@ -329,6 +329,9 @@ public final class SableLink {
         if (size == null) {
             return List.of();
         }
+        if (card.kind == rafasconquest.battle.AirCard.Kind.FIGHTER) {
+            return rafasconquest.style.FighterHull.of(sail, stripe);
+        }
         List<rafasconquest.battle.AirGuns.Gun> guns = rafasconquest.battle.AirGuns.of(card);
         if (card.style.isEmpty()) {
             guns = guns.stream().filter(rafasconquest.battle.AirGuns.Gun::big).toList();
@@ -336,7 +339,33 @@ public final class SableLink {
         List<rafasconquest.battle.AirGuns.Turret> turrets = rafasconquest.battle.AirGuns.turrets(card);
         List<ShipHulls.Part> parts = new java.util.ArrayList<>(outfit(size, guns, turrets, card.balloon, sail, stripe));
         turrets.forEach(t -> parts.addAll(turret(t))); // a battle's craft's turrets stand fast, part of it
+        if (rafasconquest.style.AirBalloons.style(card.balloon) == rafasconquest.style.AirBalloons.Style.LEVITITE) {
+            encase(parts);
+        }
         return refit(parts, card.bigCalibre);
+    }
+
+    /**
+     * A levitite gunship's armour (the user's, 2026-11-25): every wooden hull block on its outside (a face open to air)
+     * made iron; its guns, glass, rails and side-colour wool stay as they are.
+     */
+    static void encase(List<ShipHulls.Part> parts) {
+        Set<Long> at = new HashSet<>();
+        parts.forEach(p -> at.add(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())));
+        var iron = net.minecraft.world.level.block.Blocks.IRON_BLOCK.defaultBlockState();
+        parts.replaceAll(p -> {
+            String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(p.state().getBlock()).getPath();
+            boolean wood = id.endsWith("_planks") || id.endsWith("_log"); // by name, not tag: tags aren't bound in unit tests
+            if (!wood) {
+                return p;
+            }
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                if (!at.contains(net.minecraft.core.BlockPos.asLong(p.x() + d.getStepX(), p.y() + d.getStepY(), p.z() + d.getStepZ()))) {
+                    return new ShipHulls.Part(p.x(), p.y(), p.z(), iron);
+                }
+            }
+            return p;
+        });
     }
 
     /**

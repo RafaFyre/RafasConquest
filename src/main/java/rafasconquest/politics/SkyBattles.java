@@ -218,6 +218,8 @@ public final class SkyBattles {
      */
     static final double REAL = 400;
     static final int REAL_MOST = 30;
+    /** Of those, fighters at most, so a swarm near a player doesn't take the airships' places (a guess, as above). */
+    static final int REAL_FIGHTERS = 12;
     /** Whether any craft flew real last tick, so the last are taken away once their battles are over. */
     private static boolean flew;
 
@@ -242,10 +244,17 @@ public final class SkyBattles {
         }
         near.sort(java.util.Comparator.comparingDouble(n -> n[0]));
         List<rafasconquest.bridge.SableLink.Flyer> flyers = new ArrayList<>();
-        for (double[] n : near.subList(0, Math.min(REAL_MOST, near.size()))) {
+        int fighters = 0;
+        for (double[] n : near) {
+            if (flyers.size() >= REAL_MOST) {
+                break;
+            }
             Live l = live.get((int) n[1]);
             int i = (int) n[2], side = l.sky().side(i);
             Sky s = l.sky();
+            if (s.card(i).kind == rafasconquest.battle.AirCard.Kind.FIGHTER && fighters++ >= REAL_FIGHTERS) {
+                continue; // drawn as a figure instead
+            }
             l.real().set(i);
             flyers.add(new rafasconquest.bridge.SableLink.Flyer("sky" + l.id() + "-" + i, s.x(i), s.y(i), s.z(i), s.vx(i), s.vy(i), s.vz(i),
                     s.card(i).hull, l.dyes()[side * 2], l.dyes()[side * 2 + 1], s.card(i).id));

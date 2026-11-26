@@ -246,10 +246,10 @@ public final class ShipHulls {
      */
     private static void fitAirship(SeaLanes.Size size) {
         rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(size.id);
-        if (card == null || card.hull.isEmpty()) {
-            return;
+        if (card == null || card.hull.isEmpty() || card.kind == rafasconquest.battle.AirCard.Kind.FIGHTER) {
+            return; // a fighter's guns are FighterHull's, never crewed
         }
-        String gun = rafasconquest.battle.Machine.MEDIUM_CANNON.id;
+        String gun =rafasconquest.battle.Machine.MEDIUM_CANNON.id;
         List<String> right = new ArrayList<>(), left = new ArrayList<>(), bow = new ArrayList<>();
         List<SeaLanes.Size.Post> posts = new ArrayList<>();
         boolean styled = !card.style.isEmpty(); // a broadside's or turreted ship's autocannons are built and crewed too

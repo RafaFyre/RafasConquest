@@ -94,6 +94,8 @@ public final class SeaLanes {
         public static final Size LARGE_TURRETED = builtIn("large_turreted");
         public static final Size MEDIUM_TURRETED = builtIn("medium_turreted");
         public static final Size LIGHT_TURRETED = builtIn("light_turreted");
+        /** A sky battle's fighter flown real near players (its blocks are style.FighterHull's, not this size's hull). Never on the lanes. */
+        public static final Size FIGHTER = builtIn("fighter");
 
         public final String id;
         private int ordinal;
