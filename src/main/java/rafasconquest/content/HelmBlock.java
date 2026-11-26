@@ -57,6 +57,21 @@ public class HelmBlock extends HorizontalDirectionalBlock {
         return Blocks.LECTERN.defaultBlockState().setValue(LecternBlock.FACING, front(state).getOpposite());
     }
 
+    /** On a Sable airship: take its helm and fly it (or let go). */
+    @Override
+    protected net.minecraft.world.InteractionResult useWithoutItem(BlockState state, net.minecraft.world.level.Level level, BlockPos pos,
+                                                                  net.minecraft.world.entity.player.Player player,
+                                                                  net.minecraft.world.phys.BlockHitResult hit) {
+        if (level instanceof net.minecraft.server.level.ServerLevel server && player instanceof net.minecraft.server.level.ServerPlayer p) {
+            String said = rafasconquest.bridge.AirshipLink.helm(server, pos, state, p);
+            if (said == null) {
+                return net.minecraft.world.InteractionResult.PASS;
+            }
+            p.displayClientMessage(net.minecraft.network.chat.Component.literal(said), true);
+        }
+        return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return lectern(state).getShape(level, pos, context);

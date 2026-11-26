@@ -47,6 +47,19 @@ final class Airships {
         return new Vec3(p.x, p.y, p.z);
     }
 
+    /** Body {@code id}'s velocity, blocks a second; null when it is gone. */
+    static Vec3 velocity(ServerLevel level, java.util.UUID id) {
+        if (!(SubLevelContainer.getContainer(level).getSubLevel(id) instanceof ServerSubLevel sub) || sub.isRemoved()) {
+            return null;
+        }
+        RigidBodyHandle body = RigidBodyHandle.of(sub);
+        if (body == null || !body.isValid()) {
+            return null;
+        }
+        Vector3d v = body.getLinearVelocity(new Vector3d());
+        return new Vec3(v.x, v.y, v.z);
+    }
+
     /** Which way body {@code id}'s bow points across the ground (unit; built bow to +z); null when it is gone. */
     static Vec3 bow(ServerLevel level, java.util.UUID id) {
         if (!(SubLevelContainer.getContainer(level).getSubLevel(id) instanceof ServerSubLevel sub) || sub.isRemoved()) {
@@ -121,6 +134,16 @@ final class Airships {
         Pose3dc pose = sub.logicalPose();
         Vector3d at = new Vector3d(pose.position());
         Vector3d velocity = body.getLinearVelocity(new Vector3d());
+        if (c.pilot != null) {
+            net.minecraft.world.entity.player.Player p = level.getPlayerByUUID(c.pilot);
+            if (p == null || p.isRemoved() || p.distanceToSqr(at.x, at.y, at.z) > PILOT_REACH * PILOT_REACH) {
+                c.pilot = null; // left the helm (or the ship)
+                c.keys = 0;
+            } else {
+                piloted(level, c, body, pose, at, velocity);
+                return true;
+            }
+        }
         double[] want = AirHelm.want(c.card, at.x, at.y, at.z, c.goal, ground(level, at.x, at.z),
                 ground(level, at.x + velocity.x * AirHelm.LOOK_AHEAD, at.z + velocity.z * AirHelm.LOOK_AHEAD));
         // A broadside ship with a foe and no other course circles it, one side in, as a naval gunship lies off and fires.
@@ -157,6 +180,12 @@ final class Airships {
             Vector3d bow = new Quaterniond(pose.orientation()).transform(new Vector3d(Math.sin(c.bowYaw), 0, Math.cos(c.bowYaw)));
             yaw = Math.atan2(bow.x, bow.z);
         }
+        apply(body, pose, c, want, yaw, velocity);
+        return true;
+    }
+
+    /** Sets the body's velocity to {@code want} and turns its bow toward {@code yaw} at its card's pace, kept level. */
+    private static void apply(RigidBodyHandle body, Pose3dc pose, AirshipLink.Craft c, double[] want, double yaw, Vector3d velocity) {
         Vector3d spin = body.getAngularVelocity(new Vector3d());
         Vector3d turn = SableShips.spinToward(pose, yaw - c.bowYaw, spin, new double[]{0, 0}).add(spin);
         double most = Math.toRadians(c.card.turn);
@@ -164,7 +193,66 @@ final class Airships {
             turn.normalize(most);
         }
         body.addLinearAndAngularVelocity(new Vector3d(want[0], want[1], want[2]).sub(velocity), turn.sub(spin));
-        return true;
+    }
+
+    /** How far (blocks) a pilot may stray from the ship's middle before letting go of its helm. */
+    private static final double PILOT_REACH = 40;
+    /** With its engines cut out, a levitite hull floats and slows: this share of its speed lost a second. */
+    private static final double DRIFT_LOSS = 0.25;
+
+    /**
+     * One tick of a player flying airship {@code c} from its helm ({@link LevititeHelm}): their keys give the velocity
+     * and turn it wants, its momentum carries it there; the afterburner heats the engines, and overheated they cut out
+     * and it only drifts. Never below half its clearance over the ground, nor above its ceiling.
+     */
+    private static void piloted(ServerLevel level, AirshipLink.Craft c, RigidBodyHandle body, Pose3dc pose, Vector3d at, Vector3d velocity) {
+        Vector3d bow = new Quaterniond(pose.orientation()).transform(new Vector3d(Math.sin(c.bowYaw), 0, Math.cos(c.bowYaw)));
+        double yawNow = Math.atan2(bow.x, bow.z);
+        c.engine.tick(1 / 20.0, c.engine.burning(c.keys));
+        double[] h = rafasconquest.battle.LevititeHelm.want(c.card, yawNow, c.keys, c.engine);
+        if (h[1] < 0 && at.y < ground(level, at.x, at.z) + c.card.clearance * 0.5 || h[1] > 0 && at.y > c.card.ceiling) {
+            h[1] = 0;
+        }
+        double[] have = {velocity.x, velocity.y, velocity.z};
+        double[] want;
+        if (c.engine.running()) {
+            want = AirHelm.steer(rafasconquest.battle.LevititeHelm.accel(c.card, c.keys, c.engine), have, new double[]{h[0], h[1], h[2]}, 1 / 20.0);
+        } else {
+            double keep = 1 - DRIFT_LOSS / 20.0;
+            want = new double[]{have[0] * keep, have[1] * keep, have[2] * keep};
+        }
+        apply(body, pose, c, want, yawNow + h[3] * 0.25, velocity);
+    }
+
+    /**
+     * A player at a ship's Helm (in its plot, facing its bow): takes the helm, or lets it go if it is theirs. A body not
+     * yet flown is taken as a levitite corvette, its bow the way the Helm faces. A message for the player, or null when
+     * the Helm isn't on a Sable body.
+     */
+    static String helm(ServerLevel level, BlockPos pos, net.minecraft.world.level.block.state.BlockState state, java.util.UUID player) {
+        if (!(Sable.HELPER.getContaining(level, pos) instanceof ServerSubLevel sub) || sub.isRemoved()) {
+            return null;
+        }
+        AirshipLink.Craft c = null;
+        for (AirshipLink.Craft each : AirshipLink.crafts.values()) {
+            if (each.body.equals(sub.getUniqueId())) {
+                c = each;
+            }
+        }
+        if (c == null) {
+            net.minecraft.core.Direction front = rafasconquest.content.HelmBlock.front(state);
+            c = new AirshipLink.Craft(sub.getUniqueId(), AirCard.LEVITITE_CORVETTE, Math.atan2(front.getStepX(), front.getStepZ()));
+            AirshipLink.crafts.put(sub.getUniqueId(), c);
+            SubLevelContainer.getContainer(level).addForceLoadTicket(sub, SubLevelLoadingTicketType.COMMAND_FORCED, net.minecraft.util.Unit.INSTANCE);
+        }
+        if (player.equals(c.pilot)) {
+            c.pilot = null;
+            c.keys = 0;
+            return "You let go of the helm of the " + c.card.name;
+        }
+        c.pilot = player;
+        c.goal = null;
+        return "You take the helm of the " + c.card.name + ": W/S ahead and astern, A/D turn, Space/Shift climb and sink, Ctrl afterburner, B fire suppression";
     }
 
     /** The ground's height at (x, z); far below the world where that chunk isn't loaded, so it never holds a ship up. */

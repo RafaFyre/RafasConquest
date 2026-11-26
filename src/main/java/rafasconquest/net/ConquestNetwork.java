@@ -39,6 +39,7 @@ public final class ConquestNetwork {
     }
 
     static {
+        LevititeNet.register(CHANNEL);
         CHANNEL.messageBuilder(RequestFactionInfo.class, 0, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((msg, buf) -> {
                 })

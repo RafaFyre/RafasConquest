@@ -59,11 +59,16 @@ public final class AirHelm {
      * most its card's {@link AirCard#accel} × {@code dt}: a levitite hull's momentum. A card with no accel takes want.
      */
     public static double[] steer(AirCard card, double[] have, double[] want, double dt) {
-        if (card.accel <= 0) {
+        return steer(card.accel, have, want, dt);
+    }
+
+    /** As above with an acceleration of its own (a player's afterburner raises it); 0 takes want at once. */
+    public static double[] steer(double accel, double[] have, double[] want, double dt) {
+        if (accel <= 0) {
             return want;
         }
         double dx = want[0] - have[0], dy = want[1] - have[1], dz = want[2] - have[2];
-        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), most = card.accel * dt;
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), most = accel * dt;
         if (d <= most) {
             return want;
         }

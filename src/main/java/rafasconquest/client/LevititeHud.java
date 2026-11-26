@@ -1,0 +1,104 @@
+package rafasconquest.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import rafasconquest.RafasConquest;
+import rafasconquest.battle.LevititeHelm;
+import rafasconquest.net.LevititeNet;
+
+/**
+ * A player at a levitite gunship's helm: their movement keys fly the ship instead of walking them (W/S ahead and astern,
+ * A/D turn, Space/Shift climb and sink, Ctrl the afterburner, B a fire-suppression charge), and the helm's readout.
+ */
+@EventBusSubscriber(modid = RafasConquest.MOD_ID, value = Dist.CLIENT)
+public final class LevititeHud {
+    /** The helm's last readout from the server; NONE when not flying. */
+    static volatile LevititeNet.HelmState helm = LevititeNet.HelmState.NONE;
+    private static int sentKeys = -1;
+    private static int sinceSent;
+    private static boolean suppressHeld;
+
+    private LevititeHud() {
+    }
+
+    public static void helm(LevititeNet.HelmState state) {
+        helm = state;
+        if (!state.flying()) {
+            sentKeys = -1;
+        }
+    }
+
+    public static boolean flying() {
+        return helm.flying();
+    }
+
+    /** At the helm the movement keys are the ship's: read them, send them on change (and every second), and stand still. */
+    @SubscribeEvent
+    public static void onMovementInput(MovementInputUpdateEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!flying() || event.getEntity() != mc.player) {
+            return;
+        }
+        var in = event.getInput();
+        int keys = 0;
+        if (mc.screen == null) {
+            keys |= in.up ? LevititeHelm.FORWARD : 0;
+            keys |= in.down ? LevititeHelm.BACK : 0;
+            keys |= in.left ? LevititeHelm.LEFT : 0;
+            keys |= in.right ? LevititeHelm.RIGHT : 0;
+            keys |= in.jumping ? LevititeHelm.UP : 0;
+            keys |= in.shiftKeyDown ? LevititeHelm.DOWN : 0;
+            keys |= mc.options.keySprint.isDown() ? LevititeHelm.BURNER : 0;
+            boolean b = InputConstants.isKeyDown(mc.getWindow().getWindow(), org.lwjgl.glfw.GLFW.GLFW_KEY_B);
+            if (b && !suppressHeld) {
+                keys |= LevititeHelm.SUPPRESS; // once a press
+            }
+            suppressHeld = b;
+        }
+        if (keys != sentKeys || ++sinceSent >= 20) {
+            LevititeNet.helmKeys(keys);
+            sentKeys = keys & ~LevititeHelm.SUPPRESS;
+            sinceSent = 0;
+        }
+        in.up = in.down = in.left = in.right = in.jumping = in.shiftKeyDown = false;
+        in.forwardImpulse = 0;
+        in.leftImpulse = 0;
+        mc.player.setSprinting(false);
+    }
+
+    @SubscribeEvent
+    public static void onRenderGui(RenderGuiEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || mc.player == null) {
+            return;
+        }
+        if (flying()) {
+            readout(event.getGuiGraphics(), mc.font, helm);
+        }
+    }
+
+    /** The helm's readout, low on the left: altitude, climb, speed, engine heat, and fire-suppression charges. */
+    static void readout(GuiGraphics g, Font font, LevititeNet.HelmState h) {
+        int amber = 0xFFE8B048, x = 12, y = g.guiHeight() - 78;
+        g.drawString(font, h.ship(), x, y, amber);
+        g.drawString(font, String.format("ALT %4.0f   M/S %+5.1f   SPD %4.1f", h.y(), h.climb(), h.speed()), x, y + 12, amber);
+        int w = 90;
+        g.drawString(font, "ENG", x, y + 26, amber);
+        g.fill(x + 24, y + 26, x + 24 + w, y + 33, 0x80301808);
+        int hot = h.heat() > 0.8f ? 0xFFE04020 : h.heat() > 0.5f ? 0xFFE8A030 : 0xFF80C060;
+        g.fill(x + 24, y + 26, x + 24 + (int) (w * h.heat()), y + 33, hot);
+        if (h.cutoff() > 0) {
+            g.drawString(font, String.format("OVERHEAT — ENGINES OFF %.0fs", h.cutoff()), x, y + 38, 0xFFE04020);
+        } else if (h.burner()) {
+            g.drawString(font, "AFTERBURNER", x, y + 38, 0xFFF0C040);
+        }
+        g.drawString(font, "SUPPRESSION ×" + h.charges() + "  [B]", x, y + 50, h.charges() > 0 ? amber : 0xFF805030);
+    }
+}

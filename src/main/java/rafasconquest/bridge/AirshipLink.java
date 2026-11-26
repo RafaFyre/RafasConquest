@@ -40,6 +40,10 @@ public final class AirshipLink {
         int side;
         /** Its deck's height over the lowest of its blocks: a riding balloon's under it. */
         int deckAbove = rafasconquest.style.ShipHulls.DECK + 1;
+        /** The player flying it from its helm (null: its captain's AI), the keys they hold ({@code LevititeHelm} bits), and its engines. */
+        UUID pilot;
+        int keys;
+        final rafasconquest.battle.LevititeHelm.Engine engine = new rafasconquest.battle.LevititeHelm.Engine();
 
         Craft(UUID body, AirCard card, double bowYaw) {
             this.id = body;
@@ -367,9 +371,78 @@ public final class AirshipLink {
         try {
             crafts.values().removeIf(c -> !Airships.fly(level, c));
             AirTurrets.tick(level); // a battle's turrets too, and a last ship's, which go with it
+            if (level.getGameTime() % 2 == 0) {
+                helmStates(level);
+            }
         } catch (LinkageError e) {
             crafts.clear();
             RafasConquest.LOGGER.warn("Sable's API doesn't match; airships let go", e);
+        }
+    }
+
+    /** A player used a Helm: takes or lets go of that ship's helm. A message for them, or null when it isn't on a Sable body. */
+    @org.jetbrains.annotations.Nullable
+    public static String helm(ServerLevel level, BlockPos pos, net.minecraft.world.level.block.state.BlockState state,
+                              net.minecraft.server.level.ServerPlayer player) {
+        if (!available()) {
+            return null;
+        }
+        try {
+            // a player flies one ship at a time
+            for (Craft c : crafts.values()) {
+                if (player.getUUID().equals(c.pilot) && !c.body.equals(bodyAt(level, pos))) {
+                    c.pilot = null;
+                    c.keys = 0;
+                }
+            }
+            String said = Airships.helm(level, pos, state, player.getUUID());
+            if (said != null && pilotOf(player.getUUID()) == null) {
+                rafasconquest.net.LevititeNet.helmState(player, rafasconquest.net.LevititeNet.HelmState.NONE);
+            }
+            return said;
+        } catch (LinkageError e) {
+            return null;
+        }
+    }
+
+    private static UUID bodyAt(ServerLevel level, BlockPos pos) {
+        return dev.ryanhcode.sable.Sable.HELPER.getContaining(level, pos) instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel sub
+                ? sub.getUniqueId() : null;
+    }
+
+    /** The ship {@code player} flies, or null. */
+    @org.jetbrains.annotations.Nullable
+    static Craft pilotOf(UUID player) {
+        for (Craft c : crafts.values()) {
+            if (player.equals(c.pilot)) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    /** A pilot's keys ({@code LevititeHelm} bits); a fire-suppression press spends a charge at once. */
+    public static void helmKeys(net.minecraft.server.level.ServerPlayer player, int keys) {
+        Craft c = pilotOf(player.getUUID());
+        if (c == null) {
+            return;
+        }
+        if ((keys & rafasconquest.battle.LevititeHelm.SUPPRESS) != 0 && c.engine.suppress()) {
+            FireSuppression.douse(player.serverLevel(), c);
+        }
+        c.keys = keys & ~rafasconquest.battle.LevititeHelm.SUPPRESS;
+    }
+
+    /** Tells each pilot their ship's engines, height and speed (the helm's readout). */
+    private static void helmStates(ServerLevel level) {
+        for (Craft c : crafts.values()) {
+            if (c.pilot == null || !(level.getPlayerByUUID(c.pilot) instanceof net.minecraft.server.level.ServerPlayer p)) {
+                continue;
+            }
+            Vec3 v = Airships.velocity(level, c.body);
+            rafasconquest.net.LevititeNet.helmState(p, new rafasconquest.net.LevititeNet.HelmState(true, c.card.name,
+                    (float) c.engine.heat, (float) c.engine.cutoff, c.engine.charges, c.last == null ? 0 : (float) c.last.y,
+                    v == null ? 0 : (float) v.y, v == null ? 0 : (float) Math.hypot(v.x, v.z), c.engine.burning(c.keys)));
         }
     }
 }
