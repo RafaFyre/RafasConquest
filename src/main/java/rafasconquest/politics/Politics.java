@@ -1370,6 +1370,11 @@ public final class Politics {
     static final double DEEP_ACROSS = 60, DEEP_UP = 16;
     /** A parked fighter's height over its carrier's row (its keel's): the carrier's deck over its levitite cores, and one more. */
     static final double ON_DECK = rafasconquest.style.CarrierDeck.Y + 2;
+    /** The order kinds are added in: as their index; a Levitite fleet's carriers before the fighters parked on them. */
+    static final int[] KIND_ORDER = {0, 1, 2, 3, 4, 5, 6}, DEEP_ORDER = {AirFleet.LARGE, AirFleet.MEDIUM, AirFleet.LIGHT,
+            AirFleet.CARRIERS, AirFleet.MISSILE_BOATS, AirFleet.BOMBERS, AirFleet.FIGHTERS};
+    /** Seconds into a battle a carrier's first squad launches, and between its squads. */
+    static final double LAUNCH_FIRST = 2, SQUAD_GAP = 3;
 
     /** As above, each of an air fleet's kinds flying as {@code cards} says (a test battle's broadside ships, say). */
     public static rafasconquest.battle.Sky sky(AirFleet a, AirFleet d, double altitude, long seed, double x, double z,
@@ -1379,7 +1384,8 @@ public final class Politics {
         for (int s = 0; s < 2; s++) {
             AirFleet f = s == 0 ? a : d;
             int row = 0;
-            for (int k = 0; k < AirFleet.KINDS; k++) {
+            List<Integer> carrierRows = new ArrayList<>(); // its carriers' places in the battle, added before their fighters
+            for (int k : deep ? DEEP_ORDER : KIND_ORDER) {
                 if (deep && k == AirFleet.FIGHTERS && f.has[AirFleet.CARRIERS] > 0) {
                     // Its fighters start on its carriers' decks (the user's, 2026-11-26), six to a carrier at their parking
                     // places, and launch from there: real near players, as the carrier's own fighters are.
@@ -1391,7 +1397,10 @@ public final class Politics {
                         int[] slot = rafasconquest.style.CarrierDeck.SLOTS[c % rafasconquest.style.CarrierDeck.SLOTS.length];
                         double across = (on / 3 - (carriers - 1) / 3 / 2.0) * DEEP_ACROSS + slot[0];
                         double deck = altitude + at[1] + (on % 3) * DEEP_UP + ON_DECK;
-                        sky.add(s, cards[k], x - facing * (400 + at[0]) + facing * slot[1], deck, z + across, facing, 0);
+                        int i = sky.add(s, cards[k], x - facing * (400 + at[0]) + facing * slot[1], deck, z + across, facing, 0);
+                        if (on < carrierRows.size()) { // parked on it until its squad launches, three at a time
+                            sky.park(i, carrierRows.get(on), LAUNCH_FIRST + (c % AirFleet.FIGHTERS_A_CARRIER) / 3 * SQUAD_GAP);
+                        }
                     }
                     continue;
                 }
@@ -1399,7 +1408,10 @@ public final class Politics {
                     for (int c = 0; c < f.has[k]; c++) {
                         double[] at = DEEP[k];
                         double across = (c / 3 - (f.has[k] - 1) / 3 / 2.0) * DEEP_ACROSS, up = (c % 3) * DEEP_UP;
-                        sky.add(s, cards[k], x + (s == 0 ? -1 : 1) * (400 + at[0]), altitude + at[1] + up, z + across, s == 0 ? 1 : -1, 0);
+                        int i = sky.add(s, cards[k], x + (s == 0 ? -1 : 1) * (400 + at[0]), altitude + at[1] + up, z + across, s == 0 ? 1 : -1, 0);
+                        if (k == AirFleet.CARRIERS) {
+                            carrierRows.add(i);
+                        }
                     }
                     continue;
                 }

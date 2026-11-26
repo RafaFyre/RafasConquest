@@ -44,9 +44,11 @@ public final class SableLink {
 
     /**
      * A sky craft made real ({@link SkyShips}): its key, where its row is and its velocity (blocks a second), its ship
-     * card's hull, its side's sail and stripe dyes, and its air card (for its balloon and guns).
+     * card's hull, its side's sail and stripe dyes, and its air card (for its balloon and guns); a fighter parked on a
+     * carrier, that carrier's key (it is built only once its carrier is, on its deck), else null.
      */
-    public record Flyer(String key, double x, double y, double z, double vx, double vy, double vz, String hull, int sail, int stripe, String card) {
+    public record Flyer(String key, double x, double y, double z, double vx, double vy, double vz, String hull, int sail, int stripe, String card,
+                        @org.jetbrains.annotations.Nullable String parent) {
     }
 
     /** Each tick: a real craft for each of these, flying as its row does; every other sky craft is taken away. */

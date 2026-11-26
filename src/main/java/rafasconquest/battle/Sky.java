@@ -82,7 +82,47 @@ public final class Sky {
         this.missilesLeft[i] = card.missiles;
         this.aaLeft[i] = card.aaMissiles;
         this.nextMissile[i] = random.nextDouble() * MISSILE_EVERY;
+        this.parkedOn[i] = -1;
         return i;
+    }
+
+    // ---- fighters parked on their carriers until they launch (the user's, 2026-11-26: the carrier first, then its fighters on top) ----
+
+    private int[] parkedOn = new int[64];
+    private double[] launchAt = new double[64], offX = new double[64], offY = new double[64], offZ = new double[64];
+
+    /** Craft {@code i} (a fighter) rides parked on carrier {@code carrier} where it is now, until {@code at} seconds in, then launches. */
+    public void park(int i, int carrier, double at) {
+        parkedOn[i] = carrier;
+        launchAt[i] = at;
+        offX[i] = x[i] - x[carrier];
+        offY[i] = y[i] - y[carrier];
+        offZ[i] = z[i] - z[carrier];
+    }
+
+    /** The carrier craft {@code i} is parked on now, or -1 (launched, or never parked). */
+    public int parkedOn(int i) {
+        return parkedOn[i] >= 0 && time < launchAt[i] ? parkedOn[i] : -1;
+    }
+
+    /** A parked fighter this step: on its carrier's deck, moving with it; gone with it if it falls first; true while parked. */
+    private boolean parked(int i) {
+        int c = parkedOn(i);
+        if (c < 0) {
+            parkedOn[i] = -1;
+            return false;
+        }
+        if (!in(c)) {
+            out[i] = 1; // lost with its carrier
+            return true;
+        }
+        x[i] = x[c] + offX[i];
+        y[i] = y[c] + offY[i];
+        z[i] = z[c] + offZ[i];
+        vx[i] = vx[c];
+        vy[i] = vy[c];
+        vz[i] = vz[c];
+        return true;
     }
 
     /** Puts every craft added into squadrons: each side's fighters and its airships in threes, in the order added. */
@@ -150,12 +190,12 @@ public final class Sky {
         }
         buildGrid();
         for (int i = 0; i < n; i++) {
-            if (in(i)) {
+            if (in(i) && !parked(i)) {
                 fly(i, dt);
             }
         }
         for (int i = 0; i < n; i++) {
-            if (in(i)) {
+            if (in(i) && parkedOn(i) < 0) {
                 fire(i, dt);
                 missilesAndAa(i);
             }
@@ -783,6 +823,11 @@ public final class Sky {
         order = Arrays.copyOf(order, size);
         cellX = Arrays.copyOf(cellX, size);
         cellZ = Arrays.copyOf(cellZ, size);
+        parkedOn = Arrays.copyOf(parkedOn, size);
+        launchAt = Arrays.copyOf(launchAt, size);
+        offX = Arrays.copyOf(offX, size);
+        offY = Arrays.copyOf(offY, size);
+        offZ = Arrays.copyOf(offZ, size);
     }
 
     /** A levitite hull's armour, in damage taken off each hit, times its card's armour value. shortcut: a guess. */

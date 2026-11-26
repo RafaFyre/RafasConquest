@@ -280,7 +280,8 @@ public final class SkyBattles {
             }
             l.real().set(i);
             flyers.add(new rafasconquest.bridge.SableLink.Flyer("sky" + l.id() + "-" + i, s.x(i), s.y(i), s.z(i), s.vx(i), s.vy(i), s.vz(i),
-                    s.card(i).hull, l.dyes()[side * 2], l.dyes()[side * 2 + 1], s.card(i).id));
+                    s.card(i).hull, l.dyes()[side * 2], l.dyes()[side * 2 + 1], s.card(i).id,
+                    s.parkedOn(i) < 0 ? null : "sky" + l.id() + "-" + s.parkedOn(i)));
             if (s.card(i).kind == rafasconquest.battle.AirCard.Kind.FIGHTER && level.getGameTime() % FIGHTER_BURST_EVERY == 0 && bears(s, i)) {
                 // A real fighter fires real rounds at its foe as it bears (the numbers still decide the fight).
                 rafasconquest.bridge.SableLink.fighterFire(level, s.x(i), s.y(i), s.z(i), s.vx(i), s.vy(i), s.vz(i));

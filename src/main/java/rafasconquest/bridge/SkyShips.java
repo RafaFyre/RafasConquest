@@ -61,7 +61,8 @@ final class SkyShips {
             wanted.add(f.key());
             ServerSubLevel sub = craft.get(f.key());
             if (sub == null) {
-                if (builds < BUILDS_A_TICK && build(level, f)) {
+                // A parked fighter waits for its carrier: the carrier is built first, then its fighters on top of it.
+                if (builds < BUILDS_A_TICK && (f.parent() == null || craft.containsKey(f.parent())) && build(level, f)) {
                     builds++;
                 }
             } else {
