@@ -23,7 +23,16 @@ public final class LevititeHud {
     static volatile LevititeNet.HelmState helm = LevititeNet.HelmState.NONE;
     private static int sentKeys = -1;
     private static int sinceSent;
-    private static boolean suppressHeld;
+    /** Which once-a-press keys (B, G, F, C) were down last tick. */
+    private static final boolean[] HELD = new boolean[4];
+
+    /** {@code bit} the tick key {@code key} goes down, else 0: acted on once a press. */
+    private static int press(Minecraft mc, int key, int slot, int bit) {
+        boolean down = InputConstants.isKeyDown(mc.getWindow().getWindow(), key);
+        boolean pressed = down && !HELD[slot];
+        HELD[slot] = down;
+        return pressed ? bit : 0;
+    }
 
     private LevititeHud() {
     }
@@ -80,15 +89,14 @@ public final class LevititeHud {
             keys |= in.jumping ? LevititeHelm.UP : 0;
             keys |= in.shiftKeyDown ? LevititeHelm.DOWN : 0;
             keys |= mc.options.keySprint.isDown() ? LevititeHelm.BURNER : 0;
-            boolean b = InputConstants.isKeyDown(mc.getWindow().getWindow(), org.lwjgl.glfw.GLFW.GLFW_KEY_B);
-            if (b && !suppressHeld) {
-                keys |= LevititeHelm.SUPPRESS; // once a press
-            }
-            suppressHeld = b;
+            keys |= press(mc, org.lwjgl.glfw.GLFW.GLFW_KEY_B, 0, LevititeHelm.SUPPRESS);
+            keys |= press(mc, org.lwjgl.glfw.GLFW.GLFW_KEY_G, 1, LevititeHelm.MISSILE);
+            keys |= press(mc, org.lwjgl.glfw.GLFW.GLFW_KEY_F, 2, LevititeHelm.FLARE);
+            keys |= press(mc, org.lwjgl.glfw.GLFW.GLFW_KEY_C, 3, LevititeHelm.AA);
         }
         if (keys != sentKeys || ++sinceSent >= 20) {
             LevititeNet.helmKeys(keys);
-            sentKeys = keys & ~LevititeHelm.SUPPRESS;
+            sentKeys = keys & ~LevititeHelm.PRESSES;
             sinceSent = 0;
         }
         in.up = in.down = in.left = in.right = in.jumping = in.shiftKeyDown = false;

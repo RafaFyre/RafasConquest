@@ -8,6 +8,10 @@ package rafasconquest.battle;
  */
 public final class LevititeHelm {
     public static final int FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8, UP = 16, DOWN = 32, BURNER = 64, SUPPRESS = 128;
+    /** Once a press: a heat-seeking missile (G), flares (F), an anti-air missile (C). */
+    public static final int MISSILE = 256, FLARE = 512, AA = 1024;
+    /** The keys acted on once a press, not held. */
+    public static final int PRESSES = SUPPRESS | MISSILE | FLARE | AA;
     /** The afterburner's speed and acceleration, times the card's. */
     public static final double BURNER_SPEED = 1.6, BURNER_ACCEL = 1.5;
     /** Backing up is slower than going ahead. */

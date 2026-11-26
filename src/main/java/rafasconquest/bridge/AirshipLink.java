@@ -46,12 +46,18 @@ public final class AirshipLink {
         final rafasconquest.battle.LevititeHelm.Engine engine = new rafasconquest.battle.LevititeHelm.Engine();
         /** Fires burning aboard, as last counted ({@code HelmView}). */
         int fires;
+        /** Its missiles, anti-air missiles and flares left, and when (game ticks) its AI may next launch each. */
+        int missilesLeft, aaLeft, flaresLeft;
+        long nextMissile, nextAa;
 
         Craft(UUID body, AirCard card, double bowYaw) {
             this.id = body;
             this.body = body;
             this.card = card;
             this.bowYaw = bowYaw;
+            this.missilesLeft = card.missiles;
+            this.aaLeft = card.aaMissiles;
+            this.flaresLeft = card.flares;
         }
     }
 
@@ -378,6 +384,7 @@ public final class AirshipLink {
             }
             GunCues.tick(level);
             HelmView.tick(level);
+            LevititeMissiles.tick(level);
         } catch (LinkageError e) {
             crafts.clear();
             RafasConquest.LOGGER.warn("Sable's API doesn't match; airships let go", e);
@@ -434,7 +441,8 @@ public final class AirshipLink {
         if ((keys & rafasconquest.battle.LevititeHelm.SUPPRESS) != 0 && c.engine.suppress()) {
             FireSuppression.douse(player.serverLevel(), c);
         }
-        c.keys = keys & ~rafasconquest.battle.LevititeHelm.SUPPRESS;
+        LevititeMissiles.keys(player.serverLevel(), c, keys);
+        c.keys = keys & ~rafasconquest.battle.LevititeHelm.PRESSES;
     }
 
     /** Tells each pilot their ship's engines, height and speed (the helm's readout). */

@@ -132,7 +132,7 @@ final class LevititeScreens {
 
     /** Top left: the guns' cassette and the lamps (LOCK, FIRE, ENG), and the suppression charges. */
     private static void cassette(GuiGraphics g, Font font, int x, int y, LevititeNet.HelmState h, LevititeNet.HelmView v, int dim) {
-        glass(g, x, y, 128, 50, dim);
+        glass(g, x, y, 150, 64, dim);
         float loaded = ownLoaded();
         g.drawString(font, "CASSETTE", x + 5, y + 4, AMBER, false);
         g.fill(x + 5, y + 14, x + 85, y + 20, 0x60301808);
@@ -143,6 +143,8 @@ final class LevititeScreens {
         lamp(g, font, x + 45, y + 28, "FIRE", fire);
         lamp(g, font, x + 85, y + 28, "ENG", eng);
         g.drawString(font, "SUPP " + h.charges() + " [B]", x + 5, y + 40, h.charges() > 0 ? AMBER_DIM : RED, false);
+        LevititeNet.MissileView m = LevititeCues.missiles;
+        g.drawString(font, "MSL " + m.left() + "[G] AA " + m.aaLeft() + "[C] FLR " + m.flaresLeft() + "[F]", x + 5, y + 52, AMBER_DIM, false);
     }
 
     /** The share of the player's own ship's guns loaded: the cued ship nearest them. */

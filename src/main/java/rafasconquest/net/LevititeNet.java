@@ -58,8 +58,24 @@ public final class LevititeNet {
     public record GunFired(float x, float y, float z, int calibre) {
     }
 
+    /**
+     * Server → client: every missile near the player, five floats each (x, y, z, kind: 0 heat-seeker / 1 anti-air, state:
+     * 0 flying / 1 lured by flares / 2 on its rail); the nearest heat-seeker locked on the player's own ship (-1: none);
+     * and their ship's missiles, anti-air missiles and flares left.
+     */
+    public record MissileView(float[] missiles, float lockedAt, int left, int aaLeft, int flaresLeft) {
+    }
+
     static void register(SimpleChannel ch) {
         channel = ch;
+        ch.messageBuilder(MissileView.class, 135, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {
+                    floats(b, m.missiles());
+                    b.writeFloat(m.lockedAt()).writeVarInt(m.left()).writeVarInt(m.aaLeft()).writeVarInt(m.flaresLeft());
+                })
+                .decoder(b -> new MissileView(floats(b, 5 * 2000), b.readFloat(), b.readVarInt(), b.readVarInt(), b.readVarInt()))
+                .consumerMainThread((m, c) -> rafasconquest.client.LevititeCues.missiles(m))
+                .add();
         ch.messageBuilder(GunFired.class, 134, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> b.writeFloat(m.x()).writeFloat(m.y()).writeFloat(m.z()).writeByte(m.calibre()))
                 .decoder(b -> new GunFired(b.readFloat(), b.readFloat(), b.readFloat(), b.readByte()))
@@ -112,6 +128,10 @@ public final class LevititeNet {
 
     public static void helmState(ServerPlayer player, HelmState state) {
         channel.send(player, state);
+    }
+
+    public static void missiles(ServerPlayer player, MissileView view) {
+        channel.send(player, view);
     }
 
     public static void gunFired(ServerPlayer player, GunFired shot) {

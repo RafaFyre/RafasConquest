@@ -275,7 +275,7 @@ final class Airships {
         }
         c.pilot = player;
         c.goal = null;
-        return "You take the helm of the " + c.card.name + ": W/S ahead and astern, A/D turn, Space/Shift climb and sink, Ctrl afterburner, B fire suppression";
+        return "You take the helm of the " + c.card.name + ": W/S ahead and astern, A/D turn, Space/Shift climb and sink, Ctrl afterburner, B fire suppression, G missile, C anti-air, F flares";
     }
 
     /** The ground's height at (x, z); far below the world where that chunk isn't loaded, so it never holds a ship up. */

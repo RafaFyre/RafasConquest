@@ -40,6 +40,40 @@ public final class LevititeCues {
         at = net.minecraft.Util.getMillis();
     }
 
+    /** The last missiles sent, and when. */
+    static volatile LevititeNet.MissileView missiles = new LevititeNet.MissileView(new float[0], -1, 0, 0, 0);
+    private static volatile long missilesAt;
+
+    /** Missiles near the player: kept to draw their trails, and a lock on the player's own ship raises the alarm. */
+    public static void missiles(LevititeNet.MissileView m) {
+        missiles = m;
+        missilesAt = net.minecraft.Util.getMillis();
+        if (m.lockedAt() >= 0) {
+            LevititeHud.lock(600);
+            LevititeHud.missile(m.lockedAt());
+        }
+    }
+
+    /** Each tick, a missile leaves smoke behind it, a heat-seeker a flame, one lured by flares only smoke. */
+    @SubscribeEvent
+    public static void onTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || net.minecraft.Util.getMillis() - missilesAt > STALE) {
+            return;
+        }
+        float[] m = missiles.missiles();
+        for (int i = 0; i + 4 < m.length; i += 5) {
+            if (m[i + 4] == 2) {
+                continue; // still on its rail
+            }
+            level.addParticle(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE, m[i], m[i + 1], m[i + 2], 0, 0.01, 0);
+            if (m[i + 4] == 0) {
+                level.addParticle(m[i + 3] == 1 ? net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK
+                        : net.minecraft.core.particles.ParticleTypes.FLAME, m[i], m[i + 1], m[i + 2], 0, 0, 0);
+            }
+        }
+    }
+
     /** The cued ships, five floats each, or none when stale. */
     static float[] ships() {
         return fresh() ? cues.ships() : new float[0];

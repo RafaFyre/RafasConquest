@@ -83,6 +83,8 @@ public final class AirCard {
     public double armourTop = 1, armourBelly = 1, duelGap = 0;
     /** Its Big Cannons' calibre class ({@link Calibre}): medium unless the card says heavy or super_heavy. */
     public Calibre bigCalibre = Calibre.MEDIUM;
+    /** Heat-seeking (anti-ship) missiles, anti-air missiles and flares it carries into a fight. */
+    public int missiles = 0, aaMissiles = 0, flares = 0;
 
     /** Whether it is a Levitite Age gunship (levitite cores, no balloon). */
     public boolean levitite() {
