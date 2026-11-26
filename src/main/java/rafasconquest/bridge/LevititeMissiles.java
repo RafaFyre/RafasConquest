@@ -169,9 +169,16 @@ final class LevititeMissiles {
         return null;
     }
 
-    /** Whether a gun's owner is the missile's shooter: its own ship never shoots its missile down. */
-    private static boolean sameSide(Object owner, Object shooter) {
-        return owner.equals(shooter);
+    /**
+     * Whether two ships are one side, so neither shoots the other's missiles down (guns or shrapnel): the same ship, or
+     * both answering to one Strategy Board (as {@code AirshipLink.enemyNear} tells friend from foe), or one squadron's.
+     */
+    static boolean sameSide(Object owner, Object shooter) {
+        if (owner.equals(shooter)) {
+            return true;
+        }
+        AirshipLink.Craft a = AirshipLink.crafts.get(owner), b = AirshipLink.crafts.get(shooter);
+        return a != null && b != null && (a.board != null && a.board.equals(b.board) || a.leader != null && a.leader.equals(b.leader));
     }
 
     /** Ship {@code ship}'s point defence: its light guns (autocannons) and its heavier ones, manned. */

@@ -13,8 +13,8 @@ import java.util.function.Function;
  *   off, then climb to speed and steer for their target. Flares beat them, but only timed right: popped while the
  *   missile is {@link #FLARE_NEAR}–{@link #FLARE_FAR} blocks off, it turns for them; too soon and they burn out first,
  *   too late and it can't turn in time.</li>
- *   <li><b>Anti-air missiles</b> fly themselves at the nearest incoming missile or fighter and burst in a cone of
- *   shrapnel ({@link #SHRAPNEL} blocks) that takes everything small inside it, a fighter formation of three at once.</li>
+ *   <li><b>Anti-air missiles</b> fly themselves at the nearest incoming missile or fighter and burst in a ball of
+ *   shrapnel ({@link #SHRAPNEL} blocks) that takes every enemy missile inside it, a fighter formation of three at once.</li>
  *   <li><b>Interception</b>: a ship's point defence and proximity flak each have a chance a second to knock down a
  *   missile within reach (on its rail too), the light guns best.</li>
  * </ul>
@@ -163,12 +163,12 @@ public final class Missiles {
                 it.remove();
             }
         }
-        // an anti-air missile's shrapnel takes every missile in its cone
+        // an anti-air missile's shrapnel takes every enemy missile near its burst; its own side's fly through
         for (Missile aa : burst) {
             events.add(new Event(aa, "burst", aa.target));
             for (Iterator<Missile> it = flying.iterator(); it.hasNext(); ) {
                 Missile m = it.next();
-                if (m.distanceTo(new double[]{aa.x, aa.y, aa.z}) <= SHRAPNEL) {
+                if (!sameSide.test(aa.shooter, m.shooter) && m.distanceTo(new double[]{aa.x, aa.y, aa.z}) <= SHRAPNEL) {
                     events.add(new Event(m, "shot down", aa.shooter));
                     it.remove();
                 }

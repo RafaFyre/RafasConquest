@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -76,5 +77,26 @@ class MissilesTest {
         }
         assertTrue(all.stream().anyMatch(e -> e.what().equals("burst")));
         assertTrue(all.stream().filter(e -> e.what().equals("shot down")).count() >= 2, "both seekers in the cone");
+    }
+
+    /** Shrapnel takes the enemy's missile but not one of its own side's flying through the same burst. */
+    @Test
+    void shrapnelSparesItsOwnSidesMissiles() {
+        Missiles m = new Missiles();
+        Missiles.Missile foe = m.launch(Missiles.Kind.HEAT, "foe", "them", 100, 200, 0, -20, 0, 0);
+        foe.rail = 0;
+        Missiles.Missile ours = m.launch(Missiles.Kind.HEAT, "friend", "elsewhere", 103, 201, 2, -20, 0, 0);
+        ours.rail = 0;
+        Missiles.Missile aa = m.launch(Missiles.Kind.AA, "them", foe, 0, 202, 0, 0, 0, 0);
+        Map<Object, double[]> where = new java.util.HashMap<>(Map.of("them", new double[]{0, 200, 0}, "elsewhere", new double[]{-900, 200, 0}));
+        java.util.function.BiPredicate<Object, Object> sides = (x, y) -> x.equals(y) || Set.of(x, y).equals(Set.of("them", "friend"));
+        List<Missiles.Event> all = new ArrayList<>();
+        for (double t = 0; t < 5 && m.flying().contains(aa); t += 0.05) {
+            where.put(foe, new double[]{foe.x, foe.y, foe.z});
+            all.addAll(m.step(0.05, where::get, List.of(), sides, RANDOM));
+        }
+        assertTrue(all.stream().anyMatch(e -> e.what().equals("burst")));
+        assertTrue(all.stream().noneMatch(e -> e.missile() == ours), "our own missile flew on through");
+        assertTrue(m.flying().contains(ours));
     }
 }
