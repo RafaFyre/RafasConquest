@@ -8,7 +8,9 @@ public enum Age {
     BRONZE("Bronze", "The Age of Bronze"),
     STEEL("Steel", "The Age of Steel"),
     GUNPOWDER("Gunpowder", "The Age of Gunpowder"),
-    STEAM("Steam", "The Age of Steam");
+    STEAM("Steam", "The Age of Steam"),
+    /** A side-grade after Steam: levitite-hulled gunships, fighters and missiles (HighFleet-style air combat). */
+    LEVITITE("Levitite", "The Levitite Age");
 
     public final String shortName;
     public final String title;

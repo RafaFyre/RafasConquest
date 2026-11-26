@@ -21,6 +21,9 @@ public final class ConquestWorldgen {
     /** The roads, built into each chunk ({@link RoadFeature}). */
     public static final DeferredHolder<net.minecraft.world.level.levelgen.feature.Feature<?>, RoadFeature> ROADS = FEATURES.register("roads",
             () -> new RoadFeature(net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration.CODEC));
+    /** Each province's levitite vein, near bedrock ({@link LevititeVeinFeature}). */
+    public static final DeferredHolder<net.minecraft.world.level.levelgen.feature.Feature<?>, LevititeVeinFeature> LEVITITE_VEINS = FEATURES.register("levitite_veins",
+            () -> new LevititeVeinFeature(net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration.CODEC));
 
     public static final DeferredHolder<StructureType<?>, StructureType<FarmStructure>> FARM_STRUCTURE = STRUCTURE_TYPES.register("farm", () -> () -> FarmStructure.CODEC);
     public static final DeferredHolder<StructureType<?>, StructureType<CityStructure>> CITY_STRUCTURE = STRUCTURE_TYPES.register("city", () -> () -> CityStructure.CODEC);

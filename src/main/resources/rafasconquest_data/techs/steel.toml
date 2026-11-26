@@ -4,7 +4,7 @@
 #   name   shown when hovered
 #   x, y   where in the age's column: 0 to 100 across, 0 to 100 down
 #   needs  ids of techs that must be known first, from this age or an earlier one; each draws an arrow
-# This file is named after its age (bronze, steel, gunpowder, steam); a file of your own replaces the mod's.
+# This file is named after its age (bronze, steel, gunpowder, steam, levitite); a file of your own replaces the mod's.
 
 [[tech]]
 id = "steel_1"

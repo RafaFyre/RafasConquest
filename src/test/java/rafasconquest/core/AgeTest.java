@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static rafasconquest.core.Age.BRONZE;
 import static rafasconquest.core.Age.GUNPOWDER;
+import static rafasconquest.core.Age.LEVITITE;
 import static rafasconquest.core.Age.STEAM;
 import static rafasconquest.core.Age.STEEL;
 
@@ -29,6 +30,14 @@ class AgeTest {
         Range late = new Range(GUNPOWDER, STEAM);
         assertFalse(late.canToggle(BRONZE)); // Bronze and Gunpowder without Steel
         assertEquals(late, late.toggle(BRONZE));
+    }
+
+    @Test
+    void levititeIsOffByDefaultAndJoinsAfterSteam() {
+        assertFalse(Range.DEFAULT.has(LEVITITE));
+        assertTrue(Range.DEFAULT.canToggle(LEVITITE));
+        assertEquals(new Range(STEEL, LEVITITE), Range.DEFAULT.toggle(LEVITITE));
+        assertFalse(new Range(STEEL, GUNPOWDER).canToggle(LEVITITE)); // not without Steam
     }
 
     @Test

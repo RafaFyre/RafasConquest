@@ -12,7 +12,7 @@ import java.util.Map;
 
 /**
  * The techs nations research, from {@code mods/RafasConquest/techs}: one file per age (bronze.toml, steel.toml,
- * gunpowder.toml, steam.toml), each tech placed by hand in its age's column. A file of the player's own replaces the
+ * gunpowder.toml, steam.toml, levitite.toml), each tech placed by hand in its age's column. A file of the player's own replaces the
  * mod's for that age.
  */
 public final class TechTree {
@@ -34,7 +34,7 @@ public final class TechTree {
         DataFiles.each(FOLDER, (file, c) -> {
             Age age = Age.parse(file, null);
             if (age == null) {
-                RafasConquest.LOGGER.warn("[techs] {}.toml isn't named after an age (bronze, steel, gunpowder, steam); skipped", file);
+                RafasConquest.LOGGER.warn("[techs] {}.toml isn't named after an age (bronze, steel, gunpowder, steam, levitite); skipped", file);
                 return;
             }
             List<Tech> techs = new ArrayList<>();

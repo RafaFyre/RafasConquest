@@ -49,6 +49,14 @@ public final class ConquestContent {
             () -> new AirfieldBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK)));
     public static final DeferredHolder<Item, Item> AIRFIELD_ITEM = ITEMS.register("airfield",
             () -> new BlockItem(AIRFIELD.get(), new Item.Properties()));
+    /** Levitite ore: one mega vein per province near bedrock; purity 1–4 is the raw levitite a block gives. */
+    public static final DeferredHolder<Block, Block> LEVITITE_ORE = BLOCKS.register("levitite_ore",
+            () -> new LevititeOreBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE).lightLevel(s -> 3)));
+    public static final DeferredHolder<Item, Item> LEVITITE_ORE_ITEM = ITEMS.register("levitite_ore",
+            () -> new BlockItem(LEVITITE_ORE.get(), new Item.Properties()));
+    /** Raw levitite, mined from the ore; Create crushes it to dust, which mixes into Aeronautics' levitite blend. */
+    public static final DeferredHolder<Item, Item> RAW_LEVITITE = ITEMS.register("raw_levitite", () -> new Item(new Item.Properties()));
+    public static final DeferredHolder<Item, Item> LEVITITE_DUST = ITEMS.register("levitite_dust", () -> new Item(new Item.Properties()));
     /** The Grand Strategy table: the player's fief over the world map. */
     public static final DeferredHolder<Block, Block> GRAND_STRATEGY = BLOCKS.register("grand_strategy",
             () -> new GrandStrategyBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CARTOGRAPHY_TABLE)));
@@ -227,6 +235,9 @@ public final class ConquestContent {
                 output.accept(QUEST_BOARD_ITEM.get());
                 output.accept(FIRST_STONE_ITEM.get());
                 output.accept(AIRFIELD_ITEM.get());
+                output.accept(LEVITITE_ORE_ITEM.get());
+                output.accept(RAW_LEVITITE.get());
+                output.accept(LEVITITE_DUST.get());
                 output.accept(GRAND_STRATEGY_ITEM.get());
                 output.accept(STRATEGY_BOARD_ITEM.get());
                 output.accept(GRAVEL_SLAB_ITEM.get());

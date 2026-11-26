@@ -258,6 +258,10 @@ public final class PveCommands {
                         .then(Commands.literal("cityterrain").executes(PveCommands::cityTerrain))
                         // A castle 35 blocks ahead, its gate toward you.
                         .then(Commands.literal("castle").executes(PveCommands::castle))
+                        // The levitite vein of the province you stand in: where, how big, how pure; "go" takes you there.
+                        .then(Commands.literal("levitite")
+                                .executes(ctx -> levitite(ctx, false))
+                                .then(Commands.literal("go").executes(ctx -> levitite(ctx, true))))
                         // The Big Cannons mount you look at (on land or aboard a ship): what it reads, laid to land its
                         // shell on a point (low shot, or lob), or fired.
                         .then(Commands.literal("cannon")
@@ -985,6 +989,24 @@ public final class PveCommands {
     }
 
     /** Replies with a line (or several). */
+    private static int levitite(CommandContext<CommandSourceStack> ctx, boolean go) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        net.minecraft.server.level.ServerPlayer player = ctx.getSource().getPlayerOrException();
+        rafasconquest.map.BaseMap map = rafasconquest.worldgen.ConquestRuntime.map();
+        if (map == null) {
+            return say(ctx, "No world map yet");
+        }
+        rafasconquest.core.ProvinceMap.Centre c = map.provinceAt(player.getBlockX(), player.getBlockZ());
+        if (c == null) {
+            return say(ctx, "Not in a province");
+        }
+        rafasconquest.core.LevititeVeins.Vein v = rafasconquest.core.LevititeVeins.of(player.serverLevel().getSeed(), c.x(), c.z());
+        if (go) {
+            player.teleportTo(v.x() + 0.5, v.y() + v.ry() + 2, v.z() + 0.5);
+        }
+        return say(ctx, String.format("Levitite vein: middle %d %d %d, %d×%d×%d, purity %d, ~%d ore blocks, ~%d raw levitite",
+                v.x(), v.y(), v.z(), v.rx() * 2 + 1, v.ry() * 2 + 1, v.rz() * 2 + 1, v.purity(), v.blocks(), v.richness()));
+    }
+
     private static int cannon(CommandContext<CommandSourceStack> ctx, Vec3 target, boolean lob, boolean fire) {
         if (!rafasconquest.bridge.CannonLink.available()) {
             return say(ctx, "Create Big Cannons isn't installed");

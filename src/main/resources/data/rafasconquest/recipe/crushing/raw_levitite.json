@@ -1,0 +1,24 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "create"
+    }
+  ],
+  "type": "create:crushing",
+  "ingredients": [
+    {
+      "item": "rafasconquest:raw_levitite"
+    }
+  ],
+  "processing_time": 250,
+  "results": [
+    {
+      "id": "rafasconquest:levitite_dust"
+    },
+    {
+      "id": "rafasconquest:levitite_dust",
+      "chance": 0.5
+    }
+  ]
+}

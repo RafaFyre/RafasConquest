@@ -275,7 +275,13 @@ public final class MapLands implements Lands {
 
     @Override
     public boolean steamAge() {
-        return rafasconquest.core.WorldFeatures.ages().has(rafasconquest.core.Age.STEAM);
+        // the Levitite Age is a side-grade after Steam: its air fleets fly the same way
+        return rafasconquest.core.WorldFeatures.ages().has(rafasconquest.core.Age.STEAM) || levititeAge();
+    }
+
+    @Override
+    public boolean levititeAge() {
+        return rafasconquest.core.WorldFeatures.ages().has(rafasconquest.core.Age.LEVITITE);
     }
 
     @Override

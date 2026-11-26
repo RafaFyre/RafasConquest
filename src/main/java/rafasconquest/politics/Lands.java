@@ -99,8 +99,13 @@ public interface Lands {
         return null;
     }
 
-    /** Whether the world's ages take in the Steam age: cities may have airfields, and air fleets fly. */
+    /** Whether the world's ages take in the Steam (or Levitite) age: cities may have airfields, and air fleets fly. */
     default boolean steamAge() {
+        return false;
+    }
+
+    /** Whether the world's ages take in the Levitite Age: levitite gunships fly, and levitite veins are worth fighting for. */
+    default boolean levititeAge() {
         return false;
     }
 

@@ -1,0 +1,63 @@
+# The Levitite Age's techs: placeholders until the real list is written. See steel.toml for what each field means.
+# A side-grade after Steam: levitite hulls, calibre guns, missiles, fighters and carriers.
+
+[[tech]]
+id = "levitite_refining"
+name = "Levitite Refining"
+x = 10
+y = 10
+
+[[tech]]
+id = "levitite_hulls"
+name = "Levitite Hulls"
+x = 35
+y = 14
+needs = ["levitite_refining"]
+
+[[tech]]
+id = "calibre_guns"
+name = "Calibre Guns"
+x = 62
+y = 10
+
+[[tech]]
+id = "volley_cassettes"
+name = "Volley Cassettes"
+x = 85
+y = 16
+needs = ["calibre_guns"]
+
+[[tech]]
+id = "heat_seekers"
+name = "Heat-Seeking Missiles"
+x = 20
+y = 42
+needs = ["levitite_hulls"]
+
+[[tech]]
+id = "proximity_flak"
+name = "Proximity Flak"
+x = 55
+y = 40
+needs = ["calibre_guns"]
+
+[[tech]]
+id = "fire_control_radar"
+name = "Fire-Control Radar"
+x = 80
+y = 46
+needs = ["proximity_flak"]
+
+[[tech]]
+id = "jet_fighters"
+name = "Jet Fighters"
+x = 30
+y = 72
+needs = ["heat_seekers"]
+
+[[tech]]
+id = "carriers"
+name = "Levitite Carriers"
+x = 60
+y = 76
+needs = ["jet_fighters", "levitite_hulls"]

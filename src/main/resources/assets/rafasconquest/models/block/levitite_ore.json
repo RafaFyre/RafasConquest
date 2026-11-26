@@ -1,0 +1,88 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "minecraft:block/deepslate",
+    "base": "minecraft:block/deepslate",
+    "flecks": "rafasconquest:block/levitite_ore_flecks"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#base",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#base",
+          "cullface": "south"
+        },
+        "east": {
+          "texture": "#base",
+          "cullface": "east"
+        },
+        "west": {
+          "texture": "#base",
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#base",
+          "cullface": "up"
+        },
+        "down": {
+          "texture": "#base",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "shade": false,
+      "faces": {
+        "north": {
+          "texture": "#flecks",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#flecks",
+          "cullface": "south"
+        },
+        "east": {
+          "texture": "#flecks",
+          "cullface": "east"
+        },
+        "west": {
+          "texture": "#flecks",
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#flecks",
+          "cullface": "up"
+        },
+        "down": {
+          "texture": "#flecks",
+          "cullface": "down"
+        }
+      }
+    }
+  ]
+}

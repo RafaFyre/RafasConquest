@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "purity=1": {
+      "model": "rafasconquest:block/levitite_ore"
+    },
+    "purity=2": {
+      "model": "rafasconquest:block/levitite_ore"
+    },
+    "purity=3": {
+      "model": "rafasconquest:block/levitite_ore"
+    },
+    "purity=4": {
+      "model": "rafasconquest:block/levitite_ore"
+    }
+  }
+}
