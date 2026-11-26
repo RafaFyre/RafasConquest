@@ -168,6 +168,19 @@ public final class CannonLink {
     }
 
     /** Whether {@code e} is a Big Cannons autocannon round made a tracer. */
+    /** An autocannon or machine-gun round's numbers (CannonMounts.autoRoundProps); null for anything else, or without Big Cannons. */
+    static double[] autoRoundProps(net.minecraft.world.entity.Entity e) {
+        if (!enabled) {
+            return null;
+        }
+        try {
+            return CannonMounts.autoRoundProps(e);
+        } catch (LinkageError err) {
+            disable(err);
+            return null;
+        }
+    }
+
     static boolean isTracer(net.minecraft.world.entity.Entity e) {
         return "true".equals(tracer(e));
     }

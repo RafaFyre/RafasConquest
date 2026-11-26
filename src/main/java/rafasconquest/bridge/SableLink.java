@@ -275,6 +275,75 @@ public final class SableLink {
      * Where {@code at} lies in the world: a point in a ship's plot (Sable's far-off home for a ship's blocks) as that ship
      * lies now; any other point is {@code at} itself, the same object.
      */
+    /**
+     * A round fired at {@code at} moving {@code v} (blocks a tick), as it lies in the world: out of a ship's plot if it was
+     * fired there (turned as the ship is, with the ship's way on), else as it is. {pos, velocity}, and the ship whose plot
+     * it was fired in (its own guns never hit it), or null.
+     */
+    public static Object[] roundOut(net.minecraft.world.level.Level level, net.minecraft.world.phys.Vec3 at, net.minecraft.world.phys.Vec3 v) {
+        if (!enabled) {
+            return new Object[]{at, v, null};
+        }
+        try {
+            if (!(dev.ryanhcode.sable.Sable.HELPER.getContaining(level, at) instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel sub)) {
+                return new Object[]{at, v, null};
+            }
+            var pose = sub.logicalPose();
+            org.joml.Vector3d turned = new org.joml.Quaterniond(pose.orientation()).transform(new org.joml.Vector3d(v.x, v.y, v.z));
+            var handle = dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(sub);
+            if (handle != null && handle.isValid()) {
+                turned.add(handle.getLinearVelocity(new org.joml.Vector3d()).mul(1 / 20.0));
+            }
+            return new Object[]{pose.transformPosition(at), new net.minecraft.world.phys.Vec3(turned.x, turned.y, turned.z), sub.getUniqueId()};
+        } catch (LinkageError err) {
+            return new Object[]{at, v, null};
+        }
+    }
+
+    /**
+     * The first ship block a straight flight from {@code from} to {@code to} (world points) meets, ship {@code skip}'s
+     * aside: {its plot's block pos, the world point}; null if none. Ships whose middle is further than {@code reach} from
+     * {@code from} aren't looked at.
+     */
+    @org.jetbrains.annotations.Nullable
+    public static Object[] clipShips(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 to,
+                                     @org.jetbrains.annotations.Nullable java.util.UUID skip, double reach) {
+        if (!enabled) {
+            return null;
+        }
+        try {
+            var container = dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);
+            if (container == null) {
+                return null;
+            }
+            Object[] best = null;
+            double bestD = Double.MAX_VALUE;
+            for (var each : container.getAllSubLevels()) {
+                if (!(each instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel sub) || sub.isRemoved() || sub.getUniqueId().equals(skip)) {
+                    continue;
+                }
+                var pose = sub.logicalPose();
+                if (pose.position().distanceSquared(from.x, from.y, from.z) > reach * reach) {
+                    continue;
+                }
+                net.minecraft.world.phys.Vec3 a = pose.transformPositionInverse(from), b = pose.transformPositionInverse(to);
+                net.minecraft.world.phys.BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(a, b,
+                        net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
+                        net.minecraft.world.phys.shapes.CollisionContext.empty()));
+                if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                    double d = hit.getLocation().distanceToSqr(a);
+                    if (d < bestD) {
+                        bestD = d;
+                        best = new Object[]{hit.getBlockPos(), pose.transformPosition(hit.getLocation())};
+                    }
+                }
+            }
+            return best;
+        } catch (LinkageError err) {
+            return null;
+        }
+    }
+
     public static net.minecraft.world.phys.Vec3 outOfPlot(net.minecraft.world.level.Level level, net.minecraft.world.phys.Vec3 at) {
         if (!enabled) {
             return at;

@@ -122,6 +122,36 @@ public final class FarSmoke {
     }
 
     /**
+     * This tick's autocannon and machine-gun rounds from the server ({@code bridge.AutoRounds}: ours, not Big Cannons'
+     * entities): each fired flown here as a tracer streak, near or far; each ended taken out where it ended, a flak burst
+     * drawn as one ({@code fired} {x y z vx vy vz}, {@code ended} {x y z kind} each).
+     */
+    public static void rounds(float[] fired, float[] ended) {
+        for (int k = 0; k + 5 < fired.length; k += 6) {
+            shell(fired[k], fired[k + 1], fired[k + 2], fired[k + 3], fired[k + 4], fired[k + 5], true);
+        }
+        for (int k = 0; k + 3 < ended.length; k += 4) {
+            double x = ended[k], y = ended[k + 1], z = ended[k + 2];
+            double[] nearest = null;
+            double best = ROUND_END_REACH * ROUND_END_REACH;
+            for (double[] s : SHELLS) {
+                double d = sq(s[0] - x, s[1] - y, s[2] - z);
+                if (s[7] > 0 && d < best) {
+                    best = d;
+                    nearest = s;
+                }
+            }
+            SHELLS.remove(nearest);
+            if (ended[k + 3] == 1) {
+                blast(x, y, z, 1.5F, 1); // flak
+            }
+        }
+    }
+
+    /** How far (blocks) from where the server says a round ended this client's copy of it may be, to be taken out. */
+    private static final double ROUND_END_REACH = 8;
+
+    /**
      * A gun's flash and smoke as it fires from (x, y, z) along (dx, dy, dz), if past where Big Cannons' own plume shows:
      * a big gun's (a Big Cannon's), or an autocannon's, smaller.
      */

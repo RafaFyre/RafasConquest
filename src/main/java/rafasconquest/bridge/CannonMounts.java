@@ -474,6 +474,21 @@ final class CannonMounts {
     }
 
     /** The shell's flight: protected in Big Cannons, so read once found. */
+    /**
+     * An autocannon or machine-gun round's numbers, as Big Cannons gives them: {gravity, drag (a tick), entity damage,
+     * penetration, flak 1/0, tracer 1/0}; null for any other entity. shortcut: penetration by kind from Big Cannons'
+     * munition_properties (AP 2, flak and bullets 1), not read from its datapack.
+     */
+    static double[] autoRoundProps(net.minecraft.world.entity.Entity e) {
+        if (!(e instanceof rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile p)) {
+            return null;
+        }
+        BallisticPropertiesComponent f = flight(p);
+        String path = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath();
+        return new double[]{f == null ? -0.025 : f.gravity(), f == null ? 0.01 : f.drag(), p.getDamageProperties().entityDamage(),
+                path.startsWith("ap") ? 2 : 1, path.contains("flak") ? 1 : 0, p.isTracer() ? 1 : 0};
+    }
+
     private static BallisticPropertiesComponent flight(AbstractCannonProjectile shell) {
         try {
             if (ballistics == null) {

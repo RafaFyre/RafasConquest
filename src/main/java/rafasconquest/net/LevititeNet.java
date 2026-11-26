@@ -10,12 +10,12 @@ public final class LevititeNet {
     private LevititeNet() {
     }
 
-    /** Client → server: the keys a pilot holds ({@code battle.LevititeHelm} bits). */
+    /** Client â server: the keys a pilot holds ({@code battle.LevititeHelm} bits). */
     public record HelmKeys(int keys) {
     }
 
     /**
-     * Server → client: the ship a player flies (none: {@link #NONE}): its card's name, engine heat (0 to 1), seconds its
+     * Server â client: the ship a player flies (none: {@link #NONE}): its card's name, engine heat (0 to 1), seconds its
      * engines stay cut out, fire-suppression charges left, height, climb, speed, and whether the afterburner is lit.
      */
     public record HelmState(boolean flying, String ship, float heat, float cutoff, int charges, float y, float climb, float speed,
@@ -24,7 +24,7 @@ public final class LevititeNet {
     }
 
     /**
-     * Server → client: each ship's guns near the player, five floats a ship (x, y, z over it, the share of its guns
+     * Server â client: each ship's guns near the player, five floats a ship (x, y, z over it, the share of its guns
      * loaded, its top calibre's ordinal), and six a red aim beam (from a muzzle to its mark).
      */
     public record GunCues(float[] ships, float[] beams) {
@@ -46,27 +46,46 @@ public final class LevititeNet {
     }
 
     /**
-     * Server → client: a pilot's corner monitors: their ship and their target's from the side ({@code battle.Silhouette}
-     * cells, length × height, row by row from the top), each by its id (so damage shows against how it first was), and
+     * Server â client: a pilot's corner monitors: their ship and their target's from the side ({@code battle.Silhouette}
+     * cells, length Ã height, row by row from the top), each by its id (so damage shows against how it first was), and
      * the fires burning aboard their own.
      */
     public record HelmView(java.util.UUID own, int ownLength, int ownHeight, byte[] ownCells,
                            java.util.UUID foe, int foeLength, int foeHeight, byte[] foeCells, int fires) {
     }
 
-    /** Server → client: a gun of calibre {@code calibre} (Calibre's ordinal) fired at (x, y, z): heard near, or late as a rumble. */
+    /** Server â client: a gun of calibre {@code calibre} (Calibre's ordinal) fired at (x, y, z): heard near, or late as a rumble. */
     public record GunFired(float x, float y, float z, int calibre) {
     }
 
     /**
-     * Server → client: every missile near the player, five floats each (x, y, z, kind: 0 heat-seeker / 1 anti-air, state:
+     * Server â client: every missile near the player, five floats each (x, y, z, kind: 0 heat-seeker / 1 anti-air, state:
      * 0 flying / 1 lured by flares / 2 on its rail); the nearest heat-seeker locked on the player's own ship (-1: none);
      * and their ship's missiles, anti-air missiles and flares left.
      */
     public record MissileView(float[] missiles, float lockedAt, int left, int aaLeft, int flaresLeft) {
     }
 
+    /**
+     * Server → client: this tick's autocannon and machine-gun rounds (bridge.AutoRounds), {x y z vx vy vz} each fired
+     * (blocks, blocks a tick), {x y z kind} each ended (0 struck, 1 flak burst, 2 spent).
+     */
+    public record Rounds(float[] fired, float[] ended) {
+    }
+
+    public static void rounds(ServerPlayer player, Rounds rounds) {
+        channel.send(player, rounds);
+    }
+
     static void register(SimpleChannel ch) {
+        ch.messageBuilder(Rounds.class, 136, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {
+                    floats(b, m.fired());
+                    floats(b, m.ended());
+                })
+                .decoder(b -> new Rounds(floats(b, 6 * 20000), floats(b, 4 * 20000)))
+                .consumerMainThread((m, c) -> rafasconquest.client.FarSmoke.rounds(m.fired(), m.ended()))
+                .add();
         channel = ch;
         ch.messageBuilder(MissileView.class, 135, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {

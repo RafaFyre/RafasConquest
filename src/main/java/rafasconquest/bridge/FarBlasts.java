@@ -62,6 +62,11 @@ public final class FarBlasts {
                 || e instanceof net.minecraft.world.entity.item.ItemEntity) {
             return;
         }
+        // An autocannon or machine-gun round: ours from here (AutoRounds), Big Cannons' entity never joins.
+        if (!event.isCanceled() && AutoRounds.take(level, e)) {
+            event.setCanceled(true);
+            return;
+        }
         if (logged < 30) {
             logged++;
             RafasConquest.LOGGER.info("[guns] Big Cannons entity {} joined at {}{}, moving {}", path(e), e.blockPosition().toShortString(),
