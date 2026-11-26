@@ -51,6 +51,13 @@ public final class BigGuns {
         final boolean auto;
         /** Its calibre class, read from its blocks: how fast it is laid and reloaded, and the shell its crew loads. */
         rafasconquest.battle.Calibre calibre = rafasconquest.battle.Calibre.MEDIUM;
+        /**
+         * Its part in its ship's volley (levitite gunships): whether it bears on its mark and is laid and loaded, ticks it
+         * has held so, ticks left of its red aim warning before it fires (0: not warned), and where it is aimed.
+         */
+        boolean armed, ready;
+        int held, aim;
+        Vec3 mark;
         float yaw, pitch;
         /** The last aim solution (yaw, pitch), kept between {@link #AIM_EVERY} solves; null: nothing to lay on. */
         float[] want;
@@ -161,12 +168,33 @@ public final class BigGuns {
         return ids.stream().mapToInt(Integer::intValue).toArray();
     }
 
+    /** Each ship's guns bearing and, of those, laid and loaded, as they stood last tick: {ready, armed}. */
+    private static final Map<UUID, int[]> volleys = new HashMap<>();
+
     /** Each overworld tick. */
     public static void tick(ServerLevel level) {
         if (guns.isEmpty()) {
             return;
         }
+        volleys.clear();
+        for (Gun g : guns.values()) {
+            int[] v = volleys.computeIfAbsent(g.ship, k -> new int[2]);
+            v[0] += g.ready ? 1 : 0;
+            v[1] += g.armed ? 1 : 0;
+        }
         guns.values().removeIf(g -> !work(level, g));
+    }
+
+    /** Ship {@code ship}'s guns loaded, and all its guns: {loaded, guns}. */
+    static int[] loaded(UUID ship) {
+        int[] n = new int[2];
+        for (Gun g : guns.values()) {
+            if (g.ship.equals(ship)) {
+                n[0] += g.loaded && g.reload == 0 ? 1 : 0;
+                n[1]++;
+            }
+        }
+        return n;
     }
 
     /**
@@ -212,6 +240,7 @@ public final class BigGuns {
                 g.reload = RETRY;
             }
         }
+        g.armed = g.ready = false;
         if (gunner == null) {
             g.want = null;
             return true;
@@ -225,6 +254,7 @@ public final class BigGuns {
                 mark = t.position().add(0, t.getBbHeight() / 2, 0);
             }
             g.want = mark == null ? null : CannonLink.aimAt(level, g.mount, mark, Vec3.ZERO, false);
+            g.mark = mark;
         }
         float[] want = g.want;
         if (want == null || Math.abs(net.minecraft.util.Mth.wrapDegrees(want[0] - g.restYaw)) > ARC) {
@@ -239,13 +269,36 @@ public final class BigGuns {
             CannonLink.lay(level, g.mount, g.yaw, g.pitch);
         }
         boolean laid = Math.abs(net.minecraft.util.Mth.wrapDegrees(want[0] - g.yaw)) <= ON && Math.abs(want[1] - g.pitch) <= ON;
-        if (laid && g.loaded && g.reload == 0) {
+        g.armed = true;
+        g.ready = laid && g.loaded && g.reload == 0;
+        if (!g.ready) {
+            g.held = 0;
+            g.aim = 0;
+            return true;
+        }
+        if (g.card.levitite()) {
+            // HighFleet's rhythm: a dancer's guns wait for the full volley; every gun shows its red aim before it fires.
+            g.held++;
+            if (g.aim == 0) {
+                int[] v = volleys.getOrDefault(g.ship, new int[]{1, 1});
+                if (rafasconquest.battle.Temperament.of(g.ship).opens(v[0], v[1], g.held)) {
+                    g.aim = rafasconquest.battle.Temperament.WARNING;
+                }
+                return true;
+            }
+            if (--g.aim > 0) {
+                return true;
+            }
+        }
+        {
             String before = g.auto && roundsLogged < 20 ? CannonLink.state(level, g.mount) : null; // diagnostic
             CannonLink.fire(level, g.mount);
             if (g.auto) {
                 traceRound(level, g, before);
             }
             g.loaded = false;
+            g.ready = false;
+            g.held = 0;
             g.reload = g.auto ? AUTO_RELOAD : g.calibre.reload;
         }
         return true;

@@ -23,8 +23,38 @@ public final class LevititeNet {
         public static final HelmState NONE = new HelmState(false, "", 0, 0, 0, 0, 0, 0, false);
     }
 
+    /**
+     * Server → client: each ship's guns near the player, five floats a ship (x, y, z over it, the share of its guns
+     * loaded, its top calibre's ordinal), and six a red aim beam (from a muzzle to its mark).
+     */
+    public record GunCues(float[] ships, float[] beams) {
+    }
+
+    private static void floats(net.minecraft.network.RegistryFriendlyByteBuf b, float[] fs) {
+        b.writeVarInt(fs.length);
+        for (float f : fs) {
+            b.writeFloat(f);
+        }
+    }
+
+    private static float[] floats(net.minecraft.network.RegistryFriendlyByteBuf b, int most) {
+        float[] fs = new float[Math.min(most, b.readVarInt())];
+        for (int i = 0; i < fs.length; i++) {
+            fs[i] = b.readFloat();
+        }
+        return fs;
+    }
+
     static void register(SimpleChannel ch) {
         channel = ch;
+        ch.messageBuilder(GunCues.class, 132, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {
+                    floats(b, m.ships());
+                    floats(b, m.beams());
+                })
+                .decoder(b -> new GunCues(floats(b, 5 * 2000), floats(b, 6 * 4000)))
+                .consumerMainThread((m, c) -> rafasconquest.client.LevititeCues.cues(m))
+                .add();
         ch.messageBuilder(HelmKeys.class, 130, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> b.writeVarInt(m.keys()))
                 .decoder(b -> new HelmKeys(b.readVarInt()))
@@ -54,5 +84,9 @@ public final class LevititeNet {
 
     public static void helmState(ServerPlayer player, HelmState state) {
         channel.send(player, state);
+    }
+
+    public static void gunCues(ServerPlayer player, GunCues cues) {
+        channel.send(player, cues);
     }
 }

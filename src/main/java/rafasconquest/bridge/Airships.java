@@ -164,6 +164,14 @@ final class Airships {
             height = Math.min(c.card.ceiling, Math.max(height, ground(level, at.x, at.z) + c.card.clearance));
             want[1] = Math.clamp((height - at.y) * AirHelm.CATCH_UP, -c.card.climb, c.card.climb);
         }
+        // A volley dancer, its guns reloading after a full volley, jinks across its foe's line and bobs, HighFleet-style.
+        if (foe != null && c.goal == null && c.card.levitite()
+                && rafasconquest.battle.Temperament.of(c.id) == rafasconquest.battle.Temperament.VOLLEY_DANCER && BigGuns.reloading(c.id)) {
+            double[] dodge = jink(c, at.x, at.z, foe.x, foe.z, level.getGameTime());
+            want[0] += dodge[0];
+            want[1] += dodge[1];
+            want[2] += dodge[2];
+        }
         // Its momentum: a levitite hull changes its velocity only so fast.
         double[] took = AirHelm.steer(c.card, new double[]{velocity.x, velocity.y, velocity.z}, want, 1 / 20.0);
         want[0] = took[0];
@@ -182,6 +190,21 @@ final class Airships {
         }
         apply(body, pose, c, want, yaw, velocity);
         return true;
+    }
+
+    /** Ticks a dodge holds one way before it breaks the other. */
+    private static final int JINK_EVERY = 30;
+
+    /**
+     * A dodge, blocks a second: across the line to the foe at most of its speed, the side changed every {@link
+     * #JINK_EVERY} ticks (staggered by ship), and up or down at its climb, out of step with the side-step.
+     */
+    static double[] jink(AirshipLink.Craft c, double x, double z, double fx, double fz, long time) {
+        double dx = fx - x, dz = fz - z, d = Math.max(1e-6, Math.hypot(dx, dz));
+        long phase = (time + (c.id.hashCode() & 0xFF)) / JINK_EVERY;
+        double side = (phase & 1) == 0 ? 1 : -1, up = (phase / 2 & 1) == 0 ? 1 : -1;
+        double across = c.card.speed * 0.7 * side;
+        return new double[]{-dz / d * across, up * c.card.climb * 0.8, dx / d * across};
     }
 
     /** Sets the body's velocity to {@code want} and turns its bow toward {@code yaw} at its card's pace, kept level. */

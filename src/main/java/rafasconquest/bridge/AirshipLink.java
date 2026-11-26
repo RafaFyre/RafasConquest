@@ -374,6 +374,7 @@ public final class AirshipLink {
             if (level.getGameTime() % 2 == 0) {
                 helmStates(level);
             }
+            GunCues.tick(level);
         } catch (LinkageError e) {
             crafts.clear();
             RafasConquest.LOGGER.warn("Sable's API doesn't match; airships let go", e);
