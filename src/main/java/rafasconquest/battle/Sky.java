@@ -514,6 +514,9 @@ public final class Sky {
 
     /** Seconds between a ship's missiles; a missile's speed and damage (Missiles'). */
     static final double MISSILE_EVERY = 15, MISSILE_REACH = 700;
+    /** A missile boat (a card carrying this many or more): seconds between its missiles, as LevititeMissiles fires a real one's. */
+    static final int SUPPORT_MISSILES = 10;
+    static final double SUPPORT_EVERY = 6;
     /** How long a rocket run rattles a ship, and how much likelier it is hit meanwhile. */
     static final double RATTLE = 6, RATTLED = 1.5;
     /** How much faster the bait runs ahead of its squadron. */
@@ -583,7 +586,7 @@ public final class Sky {
         if (missilesLeft[i] > 0 && time >= nextMissile[i] && f >= 0 && prey(f) && Math.sqrt(sq(x[f] - x[i], y[f] - y[i], z[f] - z[i])) < MISSILE_REACH) {
             missiles.add(new double[]{i, f, x[i], y[i] + 2, z[i]});
             missilesLeft[i]--;
-            nextMissile[i] = time + MISSILE_EVERY;
+            nextMissile[i] = time + (card[i].missiles >= SUPPORT_MISSILES ? SUPPORT_EVERY : MISSILE_EVERY); // a missile boat fires through the battle
         }
         if (aaLeft[i] <= 0 || time < nextAa[i]) {
             return;

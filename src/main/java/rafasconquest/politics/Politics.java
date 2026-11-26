@@ -1316,11 +1316,12 @@ public final class Politics {
     static final double AIR_BATTLE_SECONDS = 600, AIR_STEP = 0.5;
     /** The card each of an air fleet's kinds flies as. */
     static final rafasconquest.battle.AirCard[] AIR_CARDS = {rafasconquest.battle.AirCard.LARGE, rafasconquest.battle.AirCard.MEDIUM,
-            rafasconquest.battle.AirCard.LIGHT, rafasconquest.battle.AirCard.FIGHTER, rafasconquest.battle.AirCard.BOMBER};
+            rafasconquest.battle.AirCard.LIGHT, rafasconquest.battle.AirCard.FIGHTER, rafasconquest.battle.AirCard.BOMBER,
+            rafasconquest.battle.AirCard.LEVITITE_MISSILE_BOAT, rafasconquest.battle.AirCard.LEVITITE_CARRIER}; // none of the last two outside a Levitite world (AirFleet.raise)
     /** In the Levitite Age an air fleet's airships are levitite gunships: cruiser, frigate, corvette. */
     static final rafasconquest.battle.AirCard[] LEVITITE_AIR_CARDS = {rafasconquest.battle.AirCard.LEVITITE_CRUISER,
             rafasconquest.battle.AirCard.LEVITITE_FRIGATE, rafasconquest.battle.AirCard.LEVITITE_CORVETTE, rafasconquest.battle.AirCard.FIGHTER,
-            rafasconquest.battle.AirCard.BOMBER};
+            rafasconquest.battle.AirCard.BOMBER, rafasconquest.battle.AirCard.LEVITITE_MISSILE_BOAT, rafasconquest.battle.AirCard.LEVITITE_CARRIER};
 
     /**
      * The cards an air fleet's kinds fly as: levitite gunships in a world with the Levitite Age, else Steam's airships.
@@ -1340,6 +1341,8 @@ public final class Politics {
             w.attackerAir.fleet().has[k] = sky.alive(0, airCards()[k]);
             w.defenderAir.fleet().has[k] = sky.alive(1, airCards()[k]);
         }
+        w.attackerAir.fleet().berthFighters(); // a lost carrier's fighters home only as there is room on the rest
+        w.defenderAir.fleet().berthFighters();
         log(day, say("battles.air_won", "w", lands.nationName(attackerWon ? w.attacker : w.defender),
                 "l", lands.nationName(attackerWon ? w.defender : w.attacker), "county", lands.titleName(new Goal(false, w.target))));
         land(w, !attackerWon);

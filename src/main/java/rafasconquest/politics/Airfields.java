@@ -48,7 +48,8 @@ public final class Airfields {
         data.setDirty();
         AirFleet f = data.politics.airfields().get(county);
         player.sendSystemMessage(Component.literal("Airfield built. Its air fleet: " + f.has[AirFleet.LARGE] + " large, " + f.has[AirFleet.MEDIUM]
-                + " medium and " + f.has[AirFleet.LIGHT] + " light airships, " + f.fighters() + " fighters and " + f.bombers() + " bombers."));
+                + " medium and " + f.has[AirFleet.LIGHT] + " light airships, " + f.fighters() + " fighters and " + f.bombers() + " bombers"
+                + (f.carriers() + f.missileBoats() > 0 ? ", " + f.carriers() + " carriers and " + f.missileBoats() + " missile boats." : ".")));
     }
 
     /** An Airfield block at {@code pos} was broken: its county's airfield is gone. */

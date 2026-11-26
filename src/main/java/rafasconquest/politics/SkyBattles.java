@@ -278,7 +278,7 @@ public final class SkyBattles {
                 at[n * 3 + 1] = (float) sky.y(i);
                 at[n * 3 + 2] = (float) sky.z(i);
                 kind[n] = (byte) (kindOf(sky.card(i)) | sky.side(i) << 2 | (l.real().get(i) ? 8 : 0)
-                        | ("broadside".equals(sky.card(i).style) ? 16 : 0) | (sky.card(i).levitite() ? 32 : 0));
+                        | ("broadside".equals(sky.card(i).style) ? 16 : 0) | (sky.card(i).levitite() ? 32 : 0) | (special(sky.card(i)) ? 64 : 0));
                 row[n] = (short) i;
                 n++;
             }
@@ -292,10 +292,15 @@ public final class SkyBattles {
         }
     }
 
-    /** A craft's shape as the client draws it: 0 large, 1 medium, 2 light airship, 3 fighter (with 16 for a broadside, 32 levitite: SkyFigures.card). */
+    /** A craft's shape as the client draws it: 0 large, 1 medium, 2 light airship, 3 fighter (with 16 for a broadside, 32 levitite, 64 a carrier (shape 0) or missile boat (2): SkyFigures.card). */
+    /** A levitite carrier or missile boat: drawn as itself, not as the cruiser or corvette of its size. */
+    static boolean special(AirCard card) {
+        return card == AirCard.LEVITITE_CARRIER || card == AirCard.LEVITITE_MISSILE_BOAT;
+    }
+
     static int kindOf(AirCard card) {
         if (card.levitite()) {
-            return card == AirCard.LEVITITE_CRUISER ? 0 : card == AirCard.LEVITITE_FRIGATE ? 1 : 2;
+            return card == AirCard.LEVITITE_CRUISER || card == AirCard.LEVITITE_CARRIER ? 0 : card == AirCard.LEVITITE_FRIGATE ? 1 : 2;
         }
         return card.kind == AirCard.Kind.FIGHTER || card.kind == AirCard.Kind.BOMBER ? 3
                 : card == AirCard.LARGE || card == AirCard.LARGE_BROADSIDE ? 0 : card == AirCard.MEDIUM || card == AirCard.MEDIUM_BROADSIDE ? 1 : 2;

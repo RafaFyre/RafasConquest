@@ -80,6 +80,9 @@ public final class SkyFigures {
     /** The card a craft of {@code kind} flies (0–2 airships, 16 a broadside), as the server sent it. */
     private static rafasconquest.battle.AirCard card(int kind) {
         boolean broadside = (kind & 16) != 0;
+        if ((kind & 64) != 0) { // a levitite carrier (large) or missile boat (light)
+            return (kind & 3) == 0 ? rafasconquest.battle.AirCard.LEVITITE_CARRIER : rafasconquest.battle.AirCard.LEVITITE_MISSILE_BOAT;
+        }
         if ((kind & 32) != 0) { // a levitite gunship
             return switch (kind & 3) {
                 case 0 -> rafasconquest.battle.AirCard.LEVITITE_CRUISER;
@@ -95,7 +98,7 @@ public final class SkyFigures {
     }
 
     private static Hull hull(int kind, byte sail, byte stripe) {
-        return HULLS.computeIfAbsent((kind & 51) | (sail & 0xFF) << 8 | (stripe & 0xFF) << 16, k -> {
+        return HULLS.computeIfAbsent((kind & 115) | (sail & 0xFF) << 8 | (stripe & 0xFF) << 16, k -> {
             List<ShipHulls.Part> parts = rafasconquest.bridge.SableLink.skyCraft(card(kind),
                     net.minecraft.world.item.DyeColor.byId(sail), net.minecraft.world.item.DyeColor.byId(stripe));
             return new Hull(parts, parts.stream().mapToInt(ShipHulls.Part::y).min().orElse(0));
