@@ -23,6 +23,20 @@ final class GunCues {
     private GunCues() {
     }
 
+    /** Gun {@code g} just fired: every player within earshot is told, to hear its calibre near or its rumble late. */
+    static void fired(ServerLevel level, BigGuns.Gun g) {
+        Vec3 at = SableLink.outOfPlot(level, Vec3.atCenterOf(g.mount).add(0, 2, 0));
+        LevititeNet.GunFired shot = new LevititeNet.GunFired((float) at.x, (float) at.y, (float) at.z, g.calibre.ordinal());
+        for (ServerPlayer p : level.players()) {
+            if (p.distanceToSqr(at) < EARSHOT * EARSHOT) {
+                LevititeNet.gunFired(p, shot);
+            }
+        }
+    }
+
+    /** How far (blocks) a gunshot carries. */
+    private static final double EARSHOT = 1500;
+
     static void tick(ServerLevel level) {
         if (level.getGameTime() % EVERY != 0 || BigGuns.guns.isEmpty()) {
             return;

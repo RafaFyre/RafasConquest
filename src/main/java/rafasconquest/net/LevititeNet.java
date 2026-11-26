@@ -54,8 +54,17 @@ public final class LevititeNet {
                            java.util.UUID foe, int foeLength, int foeHeight, byte[] foeCells, int fires) {
     }
 
+    /** Server → client: a gun of calibre {@code calibre} (Calibre's ordinal) fired at (x, y, z): heard near, or late as a rumble. */
+    public record GunFired(float x, float y, float z, int calibre) {
+    }
+
     static void register(SimpleChannel ch) {
         channel = ch;
+        ch.messageBuilder(GunFired.class, 134, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> b.writeFloat(m.x()).writeFloat(m.y()).writeFloat(m.z()).writeByte(m.calibre()))
+                .decoder(b -> new GunFired(b.readFloat(), b.readFloat(), b.readFloat(), b.readByte()))
+                .consumerMainThread((m, c) -> rafasconquest.client.LevititeSounds.fired(m.x(), m.y(), m.z(), m.calibre()))
+                .add();
         ch.messageBuilder(HelmView.class, 133, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {
                     b.writeUUID(m.own()).writeVarInt(m.ownLength()).writeVarInt(m.ownHeight()).writeByteArray(m.ownCells());
@@ -103,6 +112,10 @@ public final class LevititeNet {
 
     public static void helmState(ServerPlayer player, HelmState state) {
         channel.send(player, state);
+    }
+
+    public static void gunFired(ServerPlayer player, GunFired shot) {
+        channel.send(player, shot);
     }
 
     public static void helmView(ServerPlayer player, HelmView view) {

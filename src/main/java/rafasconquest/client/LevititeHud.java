@@ -50,6 +50,19 @@ public final class LevititeHud {
         return net.minecraft.Util.getMillis() < lockedUntil;
     }
 
+    /** The nearest enemy missile coming at the player's ship (blocks), and until when that holds; set by the missile cues. */
+    private static volatile double missileDistance = Double.MAX_VALUE;
+    private static volatile long missileUntil;
+
+    public static void missile(double distance) {
+        missileDistance = distance;
+        missileUntil = net.minecraft.Util.getMillis() + 500;
+    }
+
+    static double missileDistance() {
+        return net.minecraft.Util.getMillis() < missileUntil ? missileDistance : Double.MAX_VALUE;
+    }
+
     /** At the helm the movement keys are the ship's: read them, send them on change (and every second), and stand still. */
     @SubscribeEvent
     public static void onMovementInput(MovementInputUpdateEvent event) {

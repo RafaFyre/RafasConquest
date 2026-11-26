@@ -293,6 +293,7 @@ public final class BigGuns {
         {
             String before = g.auto && roundsLogged < 20 ? CannonLink.state(level, g.mount) : null; // diagnostic
             CannonLink.fire(level, g.mount);
+            GunCues.fired(level, g);
             if (g.auto) {
                 traceRound(level, g, before);
             }

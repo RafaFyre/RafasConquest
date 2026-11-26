@@ -75,5 +75,15 @@
   "horn.kraven.rallying": {
     "sounds": ["rafasconquest:horns/kraven/rallying/1", "rafasconquest:horns/kraven/rallying/2", "rafasconquest:horns/kraven/rallying/3",
       "rafasconquest:horns/kraven/rallying/4", "rafasconquest:horns/kraven/rallying/5"]
-  }
+  },
+  "levitite.gun.light": {"sounds": [{"name": "minecraft:fireworks/blast1", "pitch": 1.7, "volume": 1}, {"name": "minecraft:fireworks/blast1", "pitch": 1.9, "volume": 1}]},
+  "levitite.gun.medium": {"sounds": [{"name": "minecraft:random/explode1", "pitch": 1.35, "volume": 1}, {"name": "minecraft:random/explode2", "pitch": 1.4, "volume": 1}]},
+  "levitite.gun.heavy": {"sounds": [{"name": "minecraft:random/explode3", "pitch": 0.9, "volume": 1}, {"name": "minecraft:random/explode4", "pitch": 0.85, "volume": 1}]},
+  "levitite.gun.super_heavy": {"sounds": [{"name": "minecraft:random/explode1", "pitch": 0.6, "volume": 1}, {"name": "minecraft:random/explode2", "pitch": 0.55, "volume": 1}]},
+  "levitite.gun.rumble": {"sounds": [{"name": "minecraft:random/explode3", "pitch": 0.45, "volume": 0.6}, {"name": "minecraft:random/explode4", "pitch": 0.4, "volume": 0.6}]},
+  "levitite.cockpit.reload": {"sounds": [{"name": "minecraft:random/click", "pitch": 0.7, "volume": 1}]},
+  "levitite.cockpit.ready": {"sounds": [{"name": "minecraft:note/bell", "pitch": 1.5, "volume": 0.6}]},
+  "levitite.cockpit.lock": {"sounds": [{"name": "minecraft:note/pling", "pitch": 0.6, "volume": 0.7}]},
+  "levitite.cockpit.alarm": {"sounds": [{"name": "minecraft:note/bit", "pitch": 0.8, "volume": 0.7}]},
+  "levitite.cockpit.missile": {"sounds": [{"name": "minecraft:note/hat", "pitch": 1.2, "volume": 0.8}]}
 }

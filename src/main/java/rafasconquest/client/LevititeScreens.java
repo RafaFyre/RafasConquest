@@ -88,6 +88,7 @@ final class LevititeScreens {
                 v == null ? 0 : v.foeHeight(), v == null ? null : v.foeCells(), dim);
         overlay(g, font, w, ht, h, mc);
         warnings(g, font, w, h, v, now);
+        cockpitSounds(now, ownLoaded(), v);
         g.pose().popPose();
         // Storms and hits: static and torn lines across the screens.
         float tear = storm * 0.6f + glitch;
@@ -99,6 +100,33 @@ final class LevititeScreens {
         }
         if (blackout > 0.02f) {
             vignette(g, w, ht, blackout);
+        }
+    }
+
+    private static float heardLoaded = -1;
+    private static long nextAlarm, nextLock, nextMissile;
+
+    /**
+     * The cockpit's sounds: a clank as a gun is reloaded and a chime when the cassette is full; while locked on, the
+     * lock tone; a missile's beep quickening as it closes; and the fire alarm while fires burn aboard.
+     */
+    private static void cockpitSounds(long now, float loaded, LevititeNet.HelmView v) {
+        if (heardLoaded >= 0 && loaded > heardLoaded + 1e-3) {
+            LevititeSounds.cockpit(loaded >= 0.999f ? LevititeSounds.READY : LevititeSounds.RELOAD, 1);
+        }
+        heardLoaded = loaded;
+        if (LevititeHud.locked() && now >= nextLock) {
+            LevititeSounds.cockpit(LevititeSounds.LOCK, 1);
+            nextLock = now + 600;
+        }
+        double missile = LevititeHud.missileDistance();
+        if (missile < Double.MAX_VALUE && now >= nextMissile) {
+            LevititeSounds.cockpit(LevititeSounds.MISSILE, 1.2f);
+            nextMissile = now + (long) Math.max(80, Math.min(900, missile * 4)); // quicker as it closes
+        }
+        if (v != null && v.fires() > 0 && now >= nextAlarm) {
+            LevititeSounds.cockpit(LevititeSounds.ALARM, 1);
+            nextAlarm = now + 900;
         }
     }
 
