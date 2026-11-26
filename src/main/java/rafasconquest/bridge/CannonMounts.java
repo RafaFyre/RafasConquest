@@ -389,6 +389,30 @@ final class CannonMounts {
         return true;
     }
 
+    /** A fighter's guns' muzzle speed, blocks a tick. shortcut: a guess near a steel autocannon's, to tune in game. */
+    static final double FIGHTER_MUZZLE = 6;
+    /** Ticks a fighter's round flies before Big Cannons takes it away (some 300 blocks at its speed). */
+    private static final int FIGHTER_ROUND_LIFE = 50;
+
+    /** A real AP autocannon round, a tracer, at {@code from} moving {@code v} (blocks a tick); false if it couldn't be made. */
+    static boolean autocannonRound(ServerLevel level, Vec3 from, Vec3 v) {
+        net.minecraft.world.item.ItemStack round = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
+                .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("createbigcannons", "ap_autocannon_round")));
+        if (!(round.getItem() instanceof rbasamoyai.createbigcannons.munitions.autocannon.AutocannonAmmoItem ammo)) {
+            return false;
+        }
+        rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile p = ammo.getAutocannonProjectile(round, level);
+        if (p == null) {
+            return false;
+        }
+        p.setTracer(true);
+        p.setLifetime(FIGHTER_ROUND_LIFE);
+        p.setPos(from);
+        p.setDeltaMovement(v);
+        p.setOrientation(v.normalize());
+        return level.addFreshEntity(p);
+    }
+
     /** Muzzle speed (blocks a tick) of an airship's gun firing at the ground. shortcut: a guess, until airships carry real mounts. */
     private static final double AIR_GUN_SPEED = 3;
 

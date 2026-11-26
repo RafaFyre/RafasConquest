@@ -50,6 +50,19 @@ public final class SableLink {
     }
 
     /** Each tick: a real craft for each of these, flying as its row does; every other sky craft is taken away. */
+    /**
+     * A fighter flown real in a sky battle fires a burst of real Big Cannons autocannon rounds (CarrierWings.fire), its
+     * bow along its course: at (x, y, z) moving (vx, vy, vz) blocks a second.
+     */
+    public static void fighterFire(ServerLevel level, double x, double y, double z, double vx, double vy, double vz) {
+        if (!enabled) {
+            return;
+        }
+        double horiz = Math.hypot(vx, vz);
+        org.joml.Quaterniond bow = new org.joml.Quaterniond().rotationY(Math.atan2(vx, vz)).rotateX(-Math.atan2(vy, Math.max(1e-6, horiz)));
+        CarrierWings.fire(level, new org.joml.Vector3d(x, y, z), bow, new net.minecraft.world.phys.Vec3(vx, vy, vz));
+    }
+
     public static void flySky(ServerLevel level, List<Flyer> flyers) {
         if (!enabled) {
             return;

@@ -112,6 +112,24 @@ public final class CannonLink {
     }
 
     /**
+     * A fighter's burst (the user's, 2026-11-26): one Big Cannons AP autocannon round, a tracer, from each gun at
+     * {@code guns} along {@code dir}, moving at the fighter's {@code velocity} (blocks a second) plus its muzzle speed.
+     * Nothing without Big Cannons.
+     */
+    public static void fighterBurst(ServerLevel level, java.util.List<Vec3> guns, Vec3 dir, Vec3 velocity) {
+        if (!enabled) {
+            return;
+        }
+        try {
+            for (Vec3 at : guns) {
+                CannonMounts.autocannonRound(level, at, dir.scale(CannonMounts.FIGHTER_MUZZLE).add(velocity.scale(1 / 20.0)));
+            }
+        } catch (LinkageError e) {
+            disable(e);
+        }
+    }
+
+    /**
      * An air strike's real shells: {@code shells} HE shells from a craft at {@code from} moving at {@code velocity}
      * (blocks a second), dropped ({@code drop}, a bomber's) or fired at {@code target}. Nothing without Big Cannons.
      */

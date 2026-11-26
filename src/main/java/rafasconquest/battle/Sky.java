@@ -563,6 +563,11 @@ public final class Sky {
         return Job.values()[job[i]];
     }
 
+    /** Craft {@code i}'s foe now (its row), or -1 with none. */
+    public int foe(int i) {
+        return foe[i];
+    }
+
     /** Missiles in flight, for drawing or tests: {shooter, target, x, y, z} each. */
     public List<double[]> missiles() {
         return missiles;

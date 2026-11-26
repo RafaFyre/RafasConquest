@@ -258,11 +258,34 @@ public final class SkyBattles {
             l.real().set(i);
             flyers.add(new rafasconquest.bridge.SableLink.Flyer("sky" + l.id() + "-" + i, s.x(i), s.y(i), s.z(i), s.vx(i), s.vy(i), s.vz(i),
                     s.card(i).hull, l.dyes()[side * 2], l.dyes()[side * 2 + 1], s.card(i).id));
+            if (s.card(i).kind == rafasconquest.battle.AirCard.Kind.FIGHTER && level.getGameTime() % FIGHTER_BURST_EVERY == 0 && bears(s, i)) {
+                // A real fighter fires real rounds at its foe as it bears (the numbers still decide the fight).
+                rafasconquest.bridge.SableLink.fighterFire(level, s.x(i), s.y(i), s.z(i), s.vx(i), s.vy(i), s.vz(i));
+            }
         }
         if (!flyers.isEmpty() || flew) {
             rafasconquest.bridge.SableLink.flySky(level, flyers);
         }
         flew = !flyers.isEmpty();
+    }
+
+    /** Ticks between a real fighter's bursts (as a carrier's fighters fire); how near its foe must be and how nearly ahead (radians). */
+    static final int FIGHTER_BURST_EVERY = 5;
+    static final double FIGHTER_GUN_REACH = 100, FIGHTER_GUN_CONE = 0.25;
+
+    /** Whether fighter {@code i}'s foe lies ahead of it (along its course) within its guns' reach. */
+    static boolean bears(Sky s, int i) {
+        int f = s.foe(i);
+        if (f < 0 || !s.inFight(f)) {
+            return false;
+        }
+        double dx = s.x(f) - s.x(i), dy = s.y(f) - s.y(i), dz = s.z(f) - s.z(i), d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double v = Math.sqrt(s.vx(i) * s.vx(i) + s.vy(i) * s.vy(i) + s.vz(i) * s.vz(i));
+        if (d > FIGHTER_GUN_REACH || d < 1e-6 || v < 1e-6) {
+            return false;
+        }
+        double cos = (dx * s.vx(i) + dy * s.vy(i) + dz * s.vz(i)) / (d * v);
+        return Math.acos(Math.max(-1, Math.min(1, cos))) <= FIGHTER_GUN_CONE;
     }
 
     /** The battle's craft still in the fight to the players about it (none once it is over: they take it away). */

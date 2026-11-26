@@ -29,8 +29,8 @@ import java.util.UUID;
  * racked as its missiles are ({@link MissileRacks}); once it has a foe they launch one by one off its bow, rising off
  * the deck and running ahead, then make attack passes at its foe: in at it, guns firing when it lies ahead, past it and
  * away, then round again. With no foe they circle their carrier. Each a real Sable body flown, as a missile is, on its
- * own numbers here. shortcut: their guns are small bursts on the foe's blocks, not real rounds; nothing aims at them
- * but flak and missiles' shrapnel don't touch them yet; they never land.
+ * own numbers here, firing real Big Cannons autocannon rounds. shortcut: nothing aims at them but flak and
+ * missiles' shrapnel don't touch them yet; they never land.
  */
 final class CarrierWings {
     /** Fighters a carrier carries, ticks between launches, and how near (blocks) a foe must be to launch at it. */
@@ -40,9 +40,8 @@ final class CarrierWings {
     private static final double RISE = 0.5, RUN = 2;
     /** Passes: turning away inside {@link #BREAK} of the foe, flying on {@link #OUT} seconds, guns in {@link #GUN_REACH}. */
     private static final double BREAK = 25, OUT = 3, GUN_REACH = 60, GUN_CONE = 0.25;
-    /** A burst: every this many ticks, a blast this big where its guns meet the foe's blocks. */
-    private static final int BURST_EVERY = 10;
-    private static final float BURST = 1.2f;
+    /** Ticks between its bursts (a round from each gun): four a second. */
+    static final int BURST_EVERY = 5;
 
     private static final class Jet {
         final UUID carrier;
@@ -160,7 +159,7 @@ final class CarrierWings {
             }
             dir = turn(new Vector3d(j.vx, j.vy, j.vz), aim.sub(j.x, j.y, j.z), Math.toRadians(card.turn) * dt);
             if (foe != null && j.out <= 0 && level.getGameTime() % BURST_EVERY == 0) {
-                guns(level, j, heading, foe);
+                guns(level, j, sub, heading, foe);
             }
         }
         j.vx = dir.x * speed;
@@ -214,27 +213,33 @@ final class CarrierWings {
         level.sendParticles(ParticleTypes.SMALL_FLAME, tail.x, tail.y, tail.z, 2, 0.1, 0.1, 0.1, 0.01);
     }
 
-    /** A burst from its guns, if its foe lies ahead within reach: tracers along its line, a small blast where they meet the foe's blocks. */
-    private static void guns(ServerLevel level, Jet j, Vector3d heading, AirshipLink.Craft foe) {
+    /** A burst, if its foe lies ahead within reach: a Big Cannons AP autocannon round from each of its guns (fire). */
+    private static void guns(ServerLevel level, Jet j, ServerSubLevel sub, Vector3d heading, AirshipLink.Craft foe) {
         Vector3d to = new Vector3d(foe.last.x - j.x, foe.last.y - j.y, foe.last.z - j.z);
         if (to.length() > GUN_REACH + 40 || heading.angle(to) > GUN_CONE) {
             return;
         }
-        var container = SubLevelContainer.getContainer(level);
-        ServerSubLevel hull = container.getSubLevel(foe.body) instanceof ServerSubLevel h && !h.isRemoved() ? h : null;
-        level.playSound(null, j.x, j.y, j.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 0.6f, 2f);
-        for (double d = 3; d <= GUN_REACH; d += 1) {
-            Vector3d p = new Vector3d(j.x, j.y, j.z).fma(d, heading);
-            if ((int) d % 4 == 0) {
-                level.sendParticles(ParticleTypes.CRIT, p.x, p.y, p.z, 1, 0, 0, 0, 0);
-            }
-            if (hull != null) {
-                Vector3d in = hull.logicalPose().transformPositionInverse(p, new Vector3d());
-                if (!level.getBlockState(BlockPos.containing(in.x, in.y, in.z)).isAir()) {
-                    level.explode(null, p.x, p.y, p.z, BURST, Level.ExplosionInteraction.BLOCK);
-                    return;
-                }
-            }
+        fire(level, sub.logicalPose().transformPosition(MissileRacks.middle(sub), new Vector3d()), sub.logicalPose().orientation(),
+                new Vec3(j.vx, j.vy, j.vz));
+    }
+
+    /** Its two guns' muzzles in a fighter's frame from its middle: at the wing roots, out past its nose. */
+    private static final double GUN_SIDE = 2, GUN_AHEAD = 8;
+
+    /**
+     * A fighter's burst (the user's, 2026-11-26): one real AP autocannon round, a tracer, from each wing-root gun along
+     * its bow, with its own way on; a fighter in the middle {@code middle}, turned {@code orientation}, moving {@code
+     * velocity} (blocks a second). Fired out past its nose, so they never strike it.
+     */
+    static void fire(ServerLevel level, Vector3d middle, org.joml.Quaterniondc orientation, Vec3 velocity) {
+        Quaterniond q = new Quaterniond(orientation);
+        Vector3d bow = q.transform(new Vector3d(0, 0, 1)), across = q.transform(new Vector3d(1, 0, 0));
+        List<Vec3> muzzles = new ArrayList<>();
+        for (int s : new int[]{-1, 1}) {
+            Vector3d m = new Vector3d(middle).fma(GUN_AHEAD, bow).fma(s * GUN_SIDE, across);
+            muzzles.add(new Vec3(m.x, m.y, m.z));
         }
+        CannonLink.fighterBurst(level, muzzles, new Vec3(bow.x, bow.y, bow.z), velocity);
+        level.playSound(null, middle.x, middle.y, middle.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 0.5f, 2f);
     }
 }
