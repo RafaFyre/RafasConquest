@@ -26,6 +26,11 @@ import java.util.List;
 public final class FarBlasts {
     /** How far a blast or a shell is sent. */
     static final double FAR = 2048;
+    /** Big Cannons' own tag of the casings its guns eject. */
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> SPENT_CASINGS = net.minecraft.tags.ItemTags.create(
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("createbigcannons", "spent_autocannon_casings"));
+    /** Big Cannons entities logged spawning so far (diagnostic, 2026-11-25: flak unseen). shortcut: first 30; take out with BigGuns.traceRound. */
+    private static int logged;
 
     private FarBlasts() {
     }
@@ -48,15 +53,19 @@ public final class FarBlasts {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onJoin(EntityJoinLevelEvent event) {
         Entity e = event.getEntity();
-        // No spent casings: what Big Cannons throws out of a gun of ours as it fires never lands.
-        if (BigGuns.firing && e instanceof net.minecraft.world.entity.item.ItemEntity item
-                && BuiltInRegistries.ITEM.getKey(item.getItem().getItem()).getNamespace().equals("createbigcannons")) {
+        // No spent casings: the empty cartridges any autocannon or machine gun throws out never land.
+        if (e instanceof net.minecraft.world.entity.item.ItemEntity item && item.getItem().is(SPENT_CASINGS)) {
             event.setCanceled(true);
             return;
         }
         if (!(event.getLevel() instanceof ServerLevel level) || !BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("createbigcannons")
                 || e instanceof net.minecraft.world.entity.item.ItemEntity) {
             return;
+        }
+        if (logged < 30) {
+            logged++;
+            RafasConquest.LOGGER.info("[guns] Big Cannons entity {} joined at {}{}, moving {}", path(e), e.blockPosition().toShortString(),
+                    event.isCanceled() ? " (CANCELLED)" : "", e.getDeltaMovement());
         }
         // A big shell's trail, or an autocannon tracer's streak (a round that isn't a tracer shows nothing far off).
         boolean auto = path(e).contains("autocannon");

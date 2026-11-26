@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ArrowVolleys.java": {
-    "mtime": 1795653503.6582031,
-    "seen": 1795653602.185633,
-    "ast_hash": "9028e93016b1022d682c2740fe2f23ee",
+    "mtime": 1795660348.44189,
+    "seen": 1795660565.6616976,
+    "ast_hash": "4c428dec9b9f17624e6cd9e0ac69cc5f",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/BackBannerLayer.java": {
@@ -288,9 +288,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/DistantArmyRenderer.java": {
-    "mtime": 1795590818.469218,
-    "seen": 1795590908.958541,
-    "ast_hash": "d4d996797b34a1152a080ece99c3c599",
+    "mtime": 1795660326.724111,
+    "seen": 1795660565.6617465,
+    "ast_hash": "0413bfa26491421f2633d4f73b9c96f6",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/DistantHorizonsArmies.java": {
@@ -2268,9 +2268,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/DistantShips.java": {
-    "mtime": 1795594112.6617157,
-    "seen": 1795594385.903436,
-    "ast_hash": "201f118b203ea505eaf1fdd5d9ed31fe",
+    "mtime": 1795660291.284762,
+    "seen": 1795660565.661754,
+    "ast_hash": "2fcd9cf6e6d69ed391ea7ab4f020bba8",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/SeaLanes.java": {
@@ -3576,9 +3576,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/OarFigures.java": {
-    "mtime": 1795659279.238143,
-    "seen": 1795659361.7429156,
-    "ast_hash": "ff75364e516f82c4b933bba974486a37",
+    "mtime": 1795660326.637925,
+    "seen": 1795660565.6617901,
+    "ast_hash": "1c72f677f5544c0fe1e97ad29a459ff7",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/Sail.java": {
@@ -5148,15 +5148,15 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/CannonLink.java": {
-    "mtime": 1795660163.4311657,
-    "seen": 1795660206.1688678,
-    "ast_hash": "d062328f0a84f710194179b5c16c97ac",
+    "mtime": 1795660545.7204716,
+    "seen": 1795660565.6616468,
+    "ast_hash": "38ab23bed9b5fd0d8e19010c4a0022ca",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/CannonMounts.java": {
-    "mtime": 1795660170.118934,
-    "seen": 1795660206.1688693,
-    "ast_hash": "f54717cbcc97fa979b0b7ccab00a3e5d",
+    "mtime": 1795660545.814319,
+    "seen": 1795660565.6616483,
+    "ast_hash": "1773abef6548122b47f7effd55cee694",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/WalkerLink.java": {
@@ -5346,9 +5346,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/BigGuns.java": {
-    "mtime": 1795660159.3652105,
-    "seen": 1795660206.168862,
-    "ast_hash": "1d3aed811a85349be094bbe581c332c2",
+    "mtime": 1795660545.5782835,
+    "seen": 1795660565.661641,
+    "ast_hash": "71165a282789b54e30a1cb0801d5d4fa",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/style/AirBalloons.java": {
@@ -5514,15 +5514,15 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/FarBlasts.java": {
-    "mtime": 1795660159.7104664,
-    "seen": 1795660206.1688774,
-    "ast_hash": "f865cee81a3de0e68b2d8351cdcacb48",
+    "mtime": 1795660533.3640857,
+    "seen": 1795660565.6616561,
+    "ast_hash": "3b130e2904941ffcb61c7a702c18fa68",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/FarSmoke.java": {
-    "mtime": 1795659959.249483,
-    "seen": 1795660037.0836358,
-    "ast_hash": "99600bc04b32b373e6ec4b07843d98f6",
+    "mtime": 1795660501.933362,
+    "seen": 1795660565.661764,
+    "ast_hash": "de593e53b65fecf50af5e91fa87d5021",
     "semantic_hash": ""
   },
   "src/main/resources/data/sable/tags/entity_type/retain_in_sub_level.json": {

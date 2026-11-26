@@ -61,12 +61,13 @@ public final class FarSmoke {
     private static final int TRACER_DOTS = 8;
     private static final int TRACER_HEAD = 0xFFFFE070, TRACER_TAIL = 0x40FF6020;
 
-    private static final int EXPLOSION = 0, FLAK = 1, TRAIL = 2, TRACER = 3;
+    private static final int EXPLOSION = 0, FLAK = 1, TRAIL = 2, TRACER = 3, MUZZLE = 4;
     private static final String[][] SETS = {
             frames("createbigcannons:explosion_smoke", 11),
             frames("createbigcannons:flak_smoke", 8),
             frames("minecraft:big_smoke_", 12),
-            {"minecraft:glow"}};
+            {"minecraft:glow"},
+            frames("createbigcannons:cannon_smoke_", 11)}; // Big Cannons' muzzle plume
 
     private static String[] frames(String prefix, int n) {
         String[] out = new String[n];
@@ -117,6 +118,32 @@ public final class FarSmoke {
      */
     public static void shell(double x, double y, double z, double vx, double vy, double vz, boolean tracer) {
         SHELLS.add(new double[]{x, y, z, vx, vy, vz, 0, tracer ? 1 : 0});
+        muzzle(x, y, z, vx, vy, vz, !tracer);
+    }
+
+    /**
+     * A gun's flash and smoke as it fires from (x, y, z) along (dx, dy, dz), if past where Big Cannons' own plume shows:
+     * a big gun's (a Big Cannon's), or an autocannon's, smaller.
+     */
+    static void muzzle(double x, double y, double z, double dx, double dy, double dz, boolean big) {
+        double length = Math.sqrt(sq(dx, dy, dz));
+        if (length < 1e-6 || !far(x, y, z)) {
+            return;
+        }
+        float r = big ? 1.5F : 0.6F;
+        for (int i = 0; i < (big ? 3 : 1); i++) { // the flash
+            puff(x, y, z, 0.05, MUZZLE, r, r * 1.8F, 4 + RANDOM.nextInt(3), 0xFFFFFFF0, 0x00FF9040, 0); // its plume's white-hot to orange
+        }
+        for (int i = 0; i < (big ? 8 : 2); i++) { // smoke blown out the muzzle, slowing as it spreads
+            double speed = (big ? 0.6 : 0.3) * (0.3 + RANDOM.nextDouble());
+            puff(x, y, z, 0.03, MUZZLE, r * 0.6F, r * 2.5F, 30 + RANDOM.nextInt(30), 0xD0C8B8A8, 0x00808080, 0.005F); // then its grey
+            int last = puffs - 1;
+            if (last >= 0 && age[last] == 0 && set[last] == MUZZLE) {
+                px[last] += (float) (dx / length * speed);
+                py[last] += (float) (dy / length * speed);
+                pz[last] += (float) (dz / length * speed);
+            }
+        }
     }
 
     /** One trail puff at (x, y, z), if it is past where Big Cannons' own trail shows. */
@@ -197,8 +224,15 @@ public final class FarSmoke {
         for (Entity e : mc.level.entitiesForRendering()) {
             if (e instanceof net.minecraft.world.entity.projectile.Projectile) {
                 ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
-                if (id.getNamespace().equals("createbigcannons") && !id.getPath().contains("autocannon")) {
-                    trail(e.getX(), e.getY(), e.getZ());
+                if (id.getNamespace().equals("createbigcannons")) {
+                    boolean auto = id.getPath().contains("autocannon");
+                    if (e.tickCount <= 1) { // just fired, as this client first has it: its gun's flash
+                        Vec3 v = e.getDeltaMovement();
+                        muzzle(e.getX(), e.getY(), e.getZ(), v.x, v.y, v.z, !auto);
+                    }
+                    if (!auto) {
+                        trail(e.getX(), e.getY(), e.getZ());
+                    }
                 }
             }
         }

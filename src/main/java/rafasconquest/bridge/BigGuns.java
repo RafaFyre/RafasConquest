@@ -52,6 +52,9 @@ public final class BigGuns {
         float yaw, pitch;
         /** The last aim solution (yaw, pitch), kept between {@link #AIM_EVERY} solves; null: nothing to lay on. */
         float[] want;
+        /** Diagnostic: its last round logged ({@link #traceRound}), and when it was fired. */
+        UUID round;
+        long roundAt;
         UUID gunner, loader;
         int reload;
         boolean loaded = true;
@@ -187,6 +190,11 @@ public final class BigGuns {
         if (crew == g && loader == null && level.getGameTime() % 20 == 10) {
             g.loader = g.musters ? muster(level, SableLink.outOfPlot(level, Vec3.atBottomCenterOf(g.loaderPost))) : standingAt(level, g.loaderPost);
         }
+        if (g.round != null && level.getGameTime() >= g.roundAt + 10) { // diagnostic: is its last round still flying?
+            Entity r = level.getEntity(g.round);
+            RafasConquest.LOGGER.info("[guns] autocannon round 10 ticks on: {}", r == null ? "GONE" : "at " + r.blockPosition().toShortString());
+            g.round = null;
+        }
         // The loader reloads; with none at the gun, it stays as it is.
         if (loader != null && g.reload > 0 && --g.reload == 0) {
             // From his pack, which never runs dry: a cartridge and a shot for each loading; tried again shortly if it fails.
@@ -227,11 +235,10 @@ public final class BigGuns {
         }
         boolean laid = Math.abs(net.minecraft.util.Mth.wrapDegrees(want[0] - g.yaw)) <= ON && Math.abs(want[1] - g.pitch) <= ON;
         if (laid && g.loaded && g.reload == 0) {
-            firing = true; // FarBlasts drops the spent casing Big Cannons throws out as the gun fires
-            try {
-                CannonLink.fire(level, g.mount);
-            } finally {
-                firing = false;
+            String before = g.auto && roundsLogged < 20 ? CannonLink.state(level, g.mount) : null; // diagnostic
+            CannonLink.fire(level, g.mount);
+            if (g.auto) {
+                traceRound(level, g, before);
             }
             g.loaded = false;
             g.reload = g.auto ? AUTO_RELOAD : RELOAD;
@@ -253,8 +260,38 @@ public final class BigGuns {
         return man;
     }
 
-    /** Whether a gun of ours is firing this moment ({@link FarBlasts} drops the casing it throws out). */
-    static boolean firing;
+    /** Autocannon rounds logged so far ({@link #traceRound}): a few, not every shot of a battle. */
+    private static int roundsLogged;
+
+    /**
+     * Diagnostic (2026-11-25: tracers unseen though autocannons fire): the round a shot just made, where it is (the ship's
+     * plot or the world), whether Big Cannons made it a tracer, and (next) whether it still flies 10 ticks on.
+     * shortcut: logs the first 20 shots only; take it out once tracers show.
+     */
+    private static void traceRound(ServerLevel level, Gun g, String before) {
+        if (roundsLogged >= 20) {
+            return;
+        }
+        Vec3 world = SableLink.outOfPlot(level, Vec3.atCenterOf(g.mount));
+        List<Entity> found = new ArrayList<>();
+        for (Vec3 at : new Vec3[]{Vec3.atCenterOf(g.mount), world}) {
+            found.addAll(level.getEntities((Entity) null, new net.minecraft.world.phys.AABB(at, at).inflate(8), e -> e.tickCount == 0
+                    && net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getNamespace().equals("createbigcannons")
+                    && !(e instanceof net.minecraft.world.entity.item.ItemEntity)));
+        }
+        roundsLogged++;
+        if (found.isEmpty()) {
+            RafasConquest.LOGGER.info("[guns] autocannon at {} fired: NO round found near the gun (plot or world {}); before firing: {}", g.mount.toShortString(), world, before);
+            return;
+        }
+        Entity r = found.get(0);
+        boolean inPlot = r.position().distanceTo(Vec3.atCenterOf(g.mount)) < 9;
+        RafasConquest.LOGGER.info("[guns] autocannon at {} fired {} at {} ({}), tracer {}, moving {}; before firing: {}", g.mount.toShortString(),
+                net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(r.getType()), r.blockPosition().toShortString(),
+                inPlot ? "IN THE SHIP'S PLOT" : "in the world", CannonLink.tracer(r), r.getDeltaMovement(), before);
+        g.round = r.getUUID();
+        g.roundAt = level.getGameTime();
+    }
 
     /** Ticks before a reload that failed is tried again. */
     private static final int RETRY = 20;

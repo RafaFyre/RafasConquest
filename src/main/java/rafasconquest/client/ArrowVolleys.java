@@ -386,6 +386,7 @@ public final class ArrowVolleys {
             }
             Vec3 d = p.to().subtract(p.from()).normalize();
             CbcEffects.plume(p.from().x, p.from().y, p.from().z, d.x, d.y, d.z);
+            FarSmoke.muzzle(p.from().x, p.from().y, p.from().z, d.x, d.y, d.z, true); // past 32 blocks the plume isn't drawn: ours is
             return true;
         });
         if (ARROWS.isEmpty() && PUFFS.isEmpty()) {

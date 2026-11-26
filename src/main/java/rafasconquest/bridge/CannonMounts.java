@@ -384,6 +384,24 @@ final class CannonMounts {
         return level.addFreshEntity(shell);
     }
 
+    /** Diagnostic: where the gun's entity really is, and its breech's state (fire rate, cooldown, rounds, first round's shell). */
+    static String state(ServerLevel level, BlockPos pos) {
+        PitchOrientedContraptionEntity entity = cannon(level, pos);
+        if (entity == null || !(entity.getContraption() instanceof AbstractMountedCannonContraption cannon)) {
+            return "no gun entity";
+        }
+        String where = "gun entity at " + entity.blockPosition().toShortString();
+        var breech = breech(cannon);
+        if (breech == null) {
+            return where + ", NO breech";
+        }
+        net.minecraft.world.item.ItemStack next = breech.getInputBuffer().peek();
+        boolean shell = next != null && next.getItem() instanceof rbasamoyai.createbigcannons.munitions.autocannon.AutocannonAmmoItem ammo
+                && ammo.getAutocannonProjectile(next, level) != null;
+        return where + ", breech canFire " + breech.canFire() + " rate " + breech.getFireRate() + ", rounds " + breech.getInputBuffer().size()
+                + ", next round has a shell " + shell;
+    }
+
     private static PitchOrientedContraptionEntity cannon(ServerLevel level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof CannonMountBlockEntity mount ? mount.getContraption() : null;
     }

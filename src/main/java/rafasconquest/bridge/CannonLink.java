@@ -128,6 +128,15 @@ public final class CannonLink {
         }
     }
 
+    /** Diagnostic: {@link CannonMounts#state}. */
+    static String state(ServerLevel level, BlockPos pos) {
+        try {
+            return CannonMounts.state(level, pos);
+        } catch (LinkageError | RuntimeException e) {
+            return "? (" + e + ")";
+        }
+    }
+
     /** Whether {@code e} is a Big Cannons autocannon round made a tracer. */
     static boolean isTracer(net.minecraft.world.entity.Entity e) {
         return "true".equals(tracer(e));
