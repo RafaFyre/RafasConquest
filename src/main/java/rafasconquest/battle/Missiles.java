@@ -24,7 +24,7 @@ public final class Missiles {
     public enum Kind { HEAT, AA }
 
     /** Seconds on the rail, top speeds (blocks a second), acceleration, turn (radians a second), and fuel (seconds). */
-    public static final double RAIL = 1.2, HEAT_SPEED = 55, AA_SPEED = 85, ACCEL = 60, HEAT_TURN = 1.6, AA_TURN = 3.5, FUEL = 14;
+    public static final double RAIL = 1.2, HEAT_SPEED = 90, AA_SPEED = 130, ACCEL = 120, HEAT_TURN = 1.6, AA_TURN = 3.5, FUEL = 14;
     /** A hit: within this of its target. A heat-seeker's warhead's damage (hits, as cards count them). */
     public static final double HIT = 4, DAMAGE = 120;
     /** The flare window, blocks off, and how long a flare burns (seconds). */
@@ -40,6 +40,8 @@ public final class Missiles {
         public final Object shooter;
         public Object target;
         public double x, y, z, vx, vy, vz, rail, age;
+        /** Seconds left climbing straight out of its cell before it steers (a real missile's, launched from a ship's deck). */
+        public double climb;
         /** Lured by a flare: it flies on blind, lost. */
         public boolean decoyed;
 
@@ -83,6 +85,11 @@ public final class Missiles {
         Missile m = new Missile(nextId++, kind, shooter, target, x, y, z, vx, vy, vz);
         flying.add(m);
         return m;
+    }
+
+    /** Takes missile {@code m} out of the sky (a real one that struck something itself); false if it wasn't flying. */
+    public boolean remove(Missile m) {
+        return flying.remove(m);
     }
 
     /** {@code who} pops flares at {@code at}: each heat-seeker on them within the window turns for the flares. How many lured. */
@@ -148,7 +155,8 @@ public final class Missiles {
                 it.remove();
                 continue;
             }
-            double[] aim = m.decoyed ? null : m.target == null ? null : m.kind == Kind.AA ? where.apply(m.target) : where.apply(m.target);
+            m.climb -= dt;
+            double[] aim = m.decoyed || m.climb > 0 || m.target == null ? null : where.apply(m.target); // climbing: straight on, speeding up
             double top = m.kind == Kind.AA ? AA_SPEED : HEAT_SPEED, turn = m.kind == Kind.AA ? AA_TURN : HEAT_TURN;
             steer(m, aim, top, turn, dt);
             m.x += m.vx * dt;

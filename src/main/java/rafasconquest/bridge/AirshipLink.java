@@ -384,6 +384,7 @@ public final class AirshipLink {
         try {
             crafts.values().removeIf(c -> !Airships.fly(level, c));
             AirTurrets.tick(level); // a battle's turrets too, and a last ship's, which go with it
+            MissileRacks.tick(level);
             if (level.getGameTime() % 2 == 0) {
                 helmStates(level);
             }

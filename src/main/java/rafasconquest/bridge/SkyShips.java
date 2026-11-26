@@ -115,6 +115,7 @@ final class SkyShips {
             Vector3d to = new Vector3d(x - (ox * cos + oz * sin), pose.position().y() + y - middle.y, z - (oz * cos - ox * sin));
             Quaterniond turned = new Quaterniond().rotationY(yaw);
             AirTurrets.follow((ServerLevel) sub.getLevel(), sub, to, turned); // its turrets with it, where they stand
+            MissileRacks.follow((ServerLevel) sub.getLevel(), sub, to, turned); // and its racked missiles
             body.teleport(to, turned);
         }
     }
@@ -185,9 +186,20 @@ final class SkyShips {
         List<ShipHulls.Part> parts = SableLink.outfit(size, guns, turrets, card.balloon, armed ? DyeColor.WHITE : DyeColor.GRAY, DyeColor.RED);
         SeaLanes.Ship ship = new SeaLanes.Ship("test-" + ++tests, x, z, Math.sin(yaw), Math.cos(yaw), 0, 0, true, size, "", "");
         // Its turrets are built on it, then each made a body of its own (AirTurrets).
-        List<ServerSubLevel> turretBodies = new java.util.ArrayList<>();
-        ServerSubLevel sub = SableShips.assemble(level, ship, TEST_TAG, parts, null, y,
-                turrets.stream().map(SableLink::turret).toList(), turretBodies);
+        // Its Light Missiles upright in their deck cells, each a body of its own too (MissileRacks).
+        List<List<ShipHulls.Part>> missiles = armed && card.levitite() ? MissileRacks.parts(card, parts) : List.of();
+        List<List<ShipHulls.Part>> loose = new java.util.ArrayList<>(turrets.stream().map(SableLink::turret).toList());
+        loose.addAll(missiles);
+        List<ServerSubLevel> looseBodies = new java.util.ArrayList<>();
+        ServerSubLevel sub = SableShips.assemble(level, ship, TEST_TAG, parts, null, y, loose, looseBodies);
+        List<ServerSubLevel> turretBodies = looseBodies.subList(0, Math.min(turrets.size(), looseBodies.size()));
+        int racked = 0;
+        for (int i = turrets.size(); sub != null && i < looseBodies.size(); i++) {
+            if (looseBodies.get(i) != null) {
+                MissileRacks.add(level, sub, looseBodies.get(i), sub.getUniqueId(), ship.id() + "@" + i);
+                racked++;
+            }
+        }
         if (sub == null) {
             return "Couldn't build it there: something in the way, or not loaded";
         }
@@ -237,6 +249,7 @@ final class SkyShips {
         craft.key = ship.id();
         craft.last = new net.minecraft.world.phys.Vec3(x, y, z);
         craft.deckAbove = rafasconquest.style.AirBalloons.below(balloon) + ShipHulls.DECK + 1; // a riding balloon is under its keel
+        craft.missilesLeft = racked; // its supply: the missiles aboard
         AirshipLink.crafts.put(sub.getUniqueId(), craft);
         String name = (armed ? card.name : "dummy " + card.name) + " " + sub.getUniqueId().toString().substring(0, 8);
         if (!armed) {
@@ -245,6 +258,7 @@ final class SkyShips {
         List<String> failed = fitted.stream().filter(s -> s.contains("NOT")).toList();
         return "Spawned " + name + ": " + assembled.size() + " of " + gunCount + " guns assembled and crewed"
                 + (turrets.isEmpty() ? "" : ", " + turretBodies.stream().filter(java.util.Objects::nonNull).count() + " of " + turrets.size() + " turrets")
+                + (missiles.isEmpty() ? "" : ", " + racked + " of " + card.missiles + " missiles racked")
                 + (failed.isEmpty() ? "" : ". " + String.join("; ", failed))
                 + (board == null ? ". No Strategy Board near: it answers only to commands" : ". It answers to the Strategy Board at " + board.toShortString());
     }
