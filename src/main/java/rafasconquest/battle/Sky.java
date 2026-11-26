@@ -15,8 +15,8 @@ import java.util.Random;
 public final class Sky {
     /** An air battle starts this far above the ground under its site (the lord's rule). */
     public static final double ABOVE_GROUND = 200;
-    /** Squadrons: fighters fly in sixes, airships in threes. */
-    static final int FIGHTER_FLIGHT = 6, AIRSHIP_FLIGHT = 3;
+    /** Squadrons: fighters and airships both fly in threes. */
+    static final int FIGHTER_FLIGHT = 3, AIRSHIP_FLIGHT = 3; // fighters in threes: the user's, 2026-11-26
     /** Seconds a fighter flies straight on after it is hit, before it comes round again. */
     static final double BREAK_AWAY = 3;
     /** Airship guns hit a fighter this much less often: small and quick. */
@@ -85,7 +85,7 @@ public final class Sky {
         return i;
     }
 
-    /** Puts every craft added into squadrons: each side's fighters in sixes, its airships in threes, in the order added. */
+    /** Puts every craft added into squadrons: each side's fighters and its airships in threes, in the order added. */
     public void formUp() {
         squads.clear();
         goals.clear();

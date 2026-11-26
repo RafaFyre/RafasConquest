@@ -271,7 +271,7 @@ public final class SkyBattles {
 
     /** Ticks between a real fighter's bursts (as a carrier's fighters fire); how near its foe must be and how nearly ahead (radians). */
     static final int FIGHTER_BURST_EVERY = 5;
-    static final double FIGHTER_GUN_REACH = 100, FIGHTER_GUN_CONE = 0.25;
+    static final double FIGHTER_GUN_REACH = 300, FIGHTER_GUN_CONE = 0.25; // tripled: the user's, 2026-11-26
 
     /** Whether fighter {@code i}'s foe lies ahead of it (along its course) within its guns' reach. */
     static boolean bears(Sky s, int i) {

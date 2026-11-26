@@ -27,26 +27,35 @@ import java.util.UUID;
 /**
  * A carrier's fighters (the user's, 2026-11-25): parked on its flight deck ({@link rafasconquest.style.CarrierDeck}),
  * racked as its missiles are ({@link MissileRacks}); once it has a foe they launch one by one off its bow, rising off
- * the deck and running ahead, then make attack passes at its foe: in at it, guns firing when it lies ahead, past it and
- * away, then round again. With no foe they circle their carrier. Each a real Sable body flown, as a missile is, on its
+ * the deck and running ahead, in two squads of three (the user's, 2026-11-26): each squad's leader makes attack passes
+ * at its foe (in at it, guns firing when it lies ahead, past it and away, then round again), its two wingmen in echelon
+ * off its quarters, firing as their guns bear. With no foe they circle their carrier. Each a real Sable body flown, as a missile is, on its
  * own numbers here, firing real Big Cannons autocannon rounds. shortcut: nothing aims at them but flak and
  * missiles' shrapnel don't touch them yet; they never land.
  */
 final class CarrierWings {
-    /** Fighters a carrier carries, ticks between launches, and how near (blocks) a foe must be to launch at it. */
-    static final int FIGHTERS = 6, LAUNCH_EVERY = 40;
+    /** Fighters a carrier carries, in squads of {@link #SQUAD}; ticks between launches in a squad, and between squads. */
+    static final int FIGHTERS = 6, SQUAD = 3, LAUNCH_EVERY = 10, SQUAD_EVERY = 60;
     static final double FOE_REACH = 700;
     /** Seconds rising off the deck, then running ahead before it turns for anything. */
     private static final double RISE = 0.5, RUN = 2;
-    /** Passes: turning away inside {@link #BREAK} of the foe, flying on {@link #OUT} seconds, guns in {@link #GUN_REACH}. */
-    private static final double BREAK = 25, OUT = 3, GUN_REACH = 60, GUN_CONE = 0.25;
-    /** Ticks between its bursts (a round from each gun): four a second. */
-    static final int BURST_EVERY = 5;
+    /**
+     * Passes (blocks, at its card's 360 b/s): turning away inside {@link #BREAK} of the foe, flying on {@link #OUT}
+     * before coming round, guns in {@link #GUN_REACH} (tripled, the user's, 2026-11-26); with no foe, circling its
+     * carrier {@link #ORBIT} off (no tighter than its turn allows at its speed).
+     */
+    private static final double BREAK = 60, OUT = 400, GUN_REACH = 180, GUN_CONE = 0.25, ORBIT = 400;
+    /** A wingman's place off its leader: this far out to its side and back, a place further each. */
+    private static final double WING = 15;
+    /** Ticks between its bursts (a round from each gun): ten a second, as it closes fast. */
+    static final int BURST_EVERY = 2;
 
     private static final class Jet {
         final UUID carrier;
         UUID body;
         double x, y, z, vx, vy, vz, age, out;
+        /** Its squad (by launch) and place in it: 0 its leader, 1 and 2 its wingmen, left and right. */
+        int squad, slot;
 
         Jet(UUID carrier, UUID body, double x, double y, double z, double vx, double vy, double vz) {
             this.carrier = carrier;
@@ -62,6 +71,7 @@ final class CarrierWings {
 
     private static final List<Jet> jets = new ArrayList<>();
     private static final Map<UUID, Long> nextLaunch = new HashMap<>();
+    private static final Map<UUID, Integer> launched = new HashMap<>();
 
     private CarrierWings() {
     }
@@ -78,8 +88,8 @@ final class CarrierWings {
         long now = level.getGameTime();
         for (AirshipLink.Craft c : AirshipLink.crafts.values()) {
             if (c.card.kind == AirCard.Kind.CARRIER && c.last != null && foe(c) != null && now >= nextLaunch.getOrDefault(c.id, 0L)) {
-                launch(level, c);
-                nextLaunch.put(c.id, now + LAUNCH_EVERY);
+                int n = launch(level, c);
+                nextLaunch.put(c.id, now + (n % SQUAD == 0 ? SQUAD_EVERY : LAUNCH_EVERY)); // a squad close together, then a pause
             }
         }
         var container = SubLevelContainer.getContainer(level);
@@ -115,15 +125,34 @@ final class CarrierWings {
         return best;
     }
 
-    private static void launch(ServerLevel level, AirshipLink.Craft c) {
+    /** Launches its next fighter; how many it has launched now (none left aboard: as many as before). */
+    private static int launch(ServerLevel level, AirshipLink.Craft c) {
         ServerSubLevel body = MissileRacks.take(level, c.id, true);
+        int n = launched.getOrDefault(c.id, 0);
         if (body == null) {
-            return;
+            return n;
         }
+        launched.put(c.id, n + 1);
         Vector3d at = body.logicalPose().transformPosition(MissileRacks.middle(body), new Vector3d());
         Vec3 v = Airships.velocity(level, c.body);
-        jets.add(new Jet(c.id, body.getUniqueId(), at.x, at.y, at.z, v == null ? 0 : v.x, v == null ? 0 : v.y, v == null ? 0 : v.z));
+        Jet j = new Jet(c.id, body.getUniqueId(), at.x, at.y, at.z, v == null ? 0 : v.x, v == null ? 0 : v.y, v == null ? 0 : v.z);
+        j.squad = n / SQUAD;
+        j.slot = n % SQUAD;
+        jets.add(j);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.NEUTRAL, 3, 0.5f);
+        return n + 1;
+    }
+
+    /** Jet {@code j}'s squad leader now: the lowest place of its squad still flying past its take-off; null if that is itself. */
+    @Nullable
+    private static Jet leader(Jet j) {
+        Jet best = null;
+        for (Jet o : jets) {
+            if (o.carrier.equals(j.carrier) && o.squad == j.squad && o.age >= RISE + RUN && (best == null || o.slot < best.slot)) {
+                best = o;
+            }
+        }
+        return best == null || best == j || best.slot > j.slot ? null : best;
     }
 
     /** One step of a fighter: its numbers steered as its phase says, its body flown onto them, its guns fired when they bear. */
@@ -141,24 +170,32 @@ final class CarrierWings {
             dir = new Vector3d(heading.x, 0.1, heading.z).normalize(); // ahead, as it was parked: along its carrier's bow run
         } else {
             Vector3d aim;
-            if (foe != null) {
+            Jet lead = leader(j);
+            if (lead != null) {
+                // A wingman: in echelon off its leader's quarter (its first wingman left, its second right), where it will be.
+                double h = Math.max(1e-6, Math.hypot(lead.vx, lead.vz)), fx = lead.vx / h, fz = lead.vz / h;
+                double side = (j.slot % 2 == 1 ? -1 : 1) * WING * j.slot, back = -WING * j.slot;
+                aim = new Vector3d(lead.x + lead.vx * 0.3 + fz * side + fx * back, lead.y + lead.vy * 0.3,
+                        lead.z + lead.vz * 0.3 - fx * side + fz * back);
+                speed = Math.min(card.speed * 1.15, speed + card.speed * dt); // a little faster, to keep up
+            } else if (foe != null) {
                 aim = new Vector3d(foe.last.x, foe.last.y + 6, foe.last.z);
                 double d = aim.distance(j.x, j.y, j.z);
                 if (j.out > 0) {
                     j.out -= dt; // past it: flying on before coming round
                     aim = new Vector3d(j.x + j.vx, j.y + 2, j.z + j.vz);
                 } else if (d < BREAK) {
-                    j.out = OUT;
+                    j.out = OUT / Math.max(1, speed); // its break-away, as far whatever its speed
                 }
             } else { // no foe: circling its carrier
-                double t = j.age * 0.25 + j.body.hashCode();
-                aim = new Vector3d(carrier.last.x + Math.cos(t) * 60, carrier.last.y + 20, carrier.last.z + Math.sin(t) * 60);
+                double t = j.age * card.speed / ORBIT + j.squad * Math.PI; // the two squads on opposite sides
+                aim = new Vector3d(carrier.last.x + Math.cos(t) * ORBIT, carrier.last.y + 40, carrier.last.z + Math.sin(t) * ORBIT);
             }
             if (aim.y < groundY(level, j) + 15) {
                 aim.y = groundY(level, j) + 25; // never into the ground
             }
             dir = turn(new Vector3d(j.vx, j.vy, j.vz), aim.sub(j.x, j.y, j.z), Math.toRadians(card.turn) * dt);
-            if (foe != null && j.out <= 0 && level.getGameTime() % BURST_EVERY == 0) {
+            if (foe != null && (lead != null ? lead.out <= 0 : j.out <= 0) && level.getGameTime() % BURST_EVERY == 0) {
                 guns(level, j, sub, heading, foe);
             }
         }
