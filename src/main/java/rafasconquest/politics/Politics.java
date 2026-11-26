@@ -1359,14 +1359,33 @@ public final class Politics {
         return sky(a, d, altitude, seed, x, z, airCards());
     }
 
+    /**
+     * A Levitite fleet's deployment in three dimensions (the user's, 2026-11-26): each kind its own layer, {back from the
+     * front, up from the battle's height} in blocks, by AirFleet kind: cruisers the middle line, frigates over them,
+     * corvettes forward and low, fighters on top, bombers over the frigates, missile boats behind and higher, carriers
+     * furthest back and highest. Within a kind, columns {@link #DEEP_ACROSS} apart, three deep in height {@link #DEEP_UP} apart.
+     * shortcut: the layers are ours, the user gave none.
+     */
+    static final double[][] DEEP = {{0, 0}, {60, 35}, {-60, -40}, {80, 110}, {120, 75}, {180, 50}, {320, 95}};
+    static final double DEEP_ACROSS = 60, DEEP_UP = 16;
+
     /** As above, each of an air fleet's kinds flying as {@code cards} says (a test battle's broadside ships, say). */
     public static rafasconquest.battle.Sky sky(AirFleet a, AirFleet d, double altitude, long seed, double x, double z,
                                               rafasconquest.battle.AirCard[] cards) {
         rafasconquest.battle.Sky sky = new rafasconquest.battle.Sky(seed, x, z);
+        boolean deep = cards[AirFleet.LARGE].levitite(); // a Levitite fleet deploys in three dimensions
         for (int s = 0; s < 2; s++) {
             AirFleet f = s == 0 ? a : d;
             int row = 0;
             for (int k = 0; k < AirFleet.KINDS; k++) {
+                if (deep) {
+                    for (int c = 0; c < f.has[k]; c++) {
+                        double[] at = DEEP[k];
+                        double across = (c / 3 - (f.has[k] - 1) / 3 / 2.0) * DEEP_ACROSS, up = (c % 3) * DEEP_UP;
+                        sky.add(s, cards[k], x + (s == 0 ? -1 : 1) * (400 + at[0]), altitude + at[1] + up, z + across, s == 0 ? 1 : -1, 0);
+                    }
+                    continue;
+                }
                 for (int c = 0; c < f.has[k]; c++, row++) {
                     double across = (row / 5 - 2) * 50, up = (row % 5) * 12; // doubled for the tripled hulls (user, 2026-11-25)
                     sky.add(s, cards[k], x + (s == 0 ? -400 : 400), altitude + up, z + across, s == 0 ? 1 : -1, 0);

@@ -51,6 +51,8 @@ public final class AirshipLink {
         long nextMissile, nextAa;
         /** The player whose squadron it flies in (a major or above at a helm), or null. */
         UUID leader;
+        /** The velocity it was last flown at {x, y, z} (its momentum, kept apart from gravity: Airships.flown); null until flown. */
+        double[] flown;
 
         Craft(UUID body, AirCard card, double bowYaw) {
             this.id = body;

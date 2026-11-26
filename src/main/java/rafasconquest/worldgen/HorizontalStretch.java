@@ -135,6 +135,7 @@ public final class HorizontalStretch {
         // The province size first: the map, drawn when the overworld loads, is laid out with it.
         ProvinceMap.setSize(choice.provinceSize());
         WorldFeatures.set(choice.martialTitles(), choice.mantraSchools(), choice.ages());
+        WorldFeatures.loadStage(root); // the age the whole world is in, if one was set
         WorldFeatures.setCities(choice.shapedCities(), choice.polygonWalls(), choice.curvedWalls());
         RafasConquest.LOGGER.info("[world] province size {}: provinces {} blocks apart", choice.provinceSize(), ProvinceMap.spacing());
         if (!choice.on() || choice.factor() == MIN) {

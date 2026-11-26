@@ -45,6 +45,23 @@ public final class AirFleet {
         return rafasconquest.core.WorldFeatures.ages().has(rafasconquest.core.Age.LEVITITE);
     }
 
+    /**
+     * Its kinds made to fit the world's age (a game stage set or changed): into the Levitite Age, carriers (and their
+     * fighters) and missile boats join it at once, in the middle of their numbers; out of it, they go and its fighters
+     * are an airfield's own again. Nothing changes when it already fits.
+     */
+    public void fitAge(boolean levitite) {
+        if (levitite && full[CARRIERS] == 0) {
+            for (int k : new int[]{MISSILE_BOATS, CARRIERS}) {
+                full[k] = has[k] = (RANGE[k][0] + RANGE[k][1]) / 2;
+            }
+            full[FIGHTERS] = has[FIGHTERS] = FIGHTERS_A_CARRIER * full[CARRIERS];
+        } else if (!levitite && full[CARRIERS] > 0) {
+            full[MISSILE_BOATS] = has[MISSILE_BOATS] = full[CARRIERS] = has[CARRIERS] = 0;
+            full[FIGHTERS] = (RANGE[FIGHTERS][0] + RANGE[FIGHTERS][1]) / 2;
+        }
+    }
+
     /** With carriers, its fighters no more than they have room for: those over go (a lost carrier's land on the rest). */
     public void berthFighters() {
         if (full[CARRIERS] > 0) {
@@ -78,6 +95,7 @@ public final class AirFleet {
 
     /** A day's rebuilding, up to full. */
     public void rebuild() {
+        fitAge(levitite());
         for (int k = 0; k < KINDS; k++) {
             has[k] = Math.min(full[k], has[k] + REBUILT_A_DAY[k]);
         }

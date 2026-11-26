@@ -173,7 +173,10 @@ final class Airships {
             want[2] += dodge[2];
         }
         // Its momentum: a levitite hull changes its velocity only so fast.
-        double[] took = AirHelm.steer(c.card, new double[]{velocity.x, velocity.y, velocity.z}, want, 1 / 20.0);
+        // From the velocity it was last flown at, not the one measured: gravity (which the low accel of a heavy levitite
+        // hull, a carrier's 5, can't make good in a tick) never builds up, so it holds its height (the user's, 2026-11-26).
+        double[] took = AirHelm.steer(c.card, flown(c, velocity), want, 1 / 20.0);
+        c.flown = took;
         want[0] = took[0];
         want[1] = took[1];
         want[2] = took[2];
@@ -207,6 +210,11 @@ final class Airships {
         return new double[]{-dz / d * across, up * c.card.climb * 0.8, dx / d * across};
     }
 
+    /** The velocity craft {@code c} was last flown at (its momentum), else the body's own as it is now. */
+    private static double[] flown(AirshipLink.Craft c, Vector3d velocity) {
+        return c.flown != null ? c.flown.clone() : new double[]{velocity.x, velocity.y, velocity.z};
+    }
+
     /** Sets the body's velocity to {@code want} and turns its bow toward {@code yaw} at its card's pace, kept level. */
     private static void apply(RigidBodyHandle body, Pose3dc pose, AirshipLink.Craft c, double[] want, double yaw, Vector3d velocity) {
         Vector3d spin = body.getAngularVelocity(new Vector3d());
@@ -236,7 +244,7 @@ final class Airships {
         if (h[1] < 0 && at.y < ground(level, at.x, at.z) + c.card.clearance * 0.5 || h[1] > 0 && at.y > c.card.ceiling) {
             h[1] = 0;
         }
-        double[] have = {velocity.x, velocity.y, velocity.z};
+        double[] have = flown(c, velocity);
         double[] want;
         if (c.engine.running()) {
             want = AirHelm.steer(rafasconquest.battle.LevititeHelm.accel(c.card, c.keys, c.engine), have, new double[]{h[0], h[1], h[2]}, 1 / 20.0);
@@ -244,6 +252,7 @@ final class Airships {
             double keep = 1 - DRIFT_LOSS / 20.0;
             want = new double[]{have[0] * keep, have[1] * keep, have[2] * keep};
         }
+        c.flown = want;
         apply(body, pose, c, want, yawNow + h[3] * 0.25, velocity);
     }
 

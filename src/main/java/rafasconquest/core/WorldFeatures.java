@@ -21,8 +21,57 @@ public final class WorldFeatures {
         return mantraSchools;
     }
 
+    /**
+     * The ages in play: with a game stage set ({@link #stage}), that one age alone, so the whole world is in it; else the
+     * run the world was made with.
+     */
     public static Age.Range ages() {
+        Age s = stage;
+        return s != null ? new Age.Range(s, s) : ages;
+    }
+
+    /** The run of ages the world was made with, whatever stage it is at. */
+    public static Age.Range chosenAges() {
         return ages;
+    }
+
+    // ---- the game stage: one age the entire world is in (the user's, 2026-11-26; set by /pve debug age) ----
+
+    private static volatile Age stage;
+    private static volatile java.nio.file.Path stageFile;
+    static final String STAGE_FILE = "rafasconquest_stage.txt";
+
+    /** The age the entire world is in, or null when none is set (its nations' own research and the world's run decide). */
+    public static Age stage() {
+        return stage;
+    }
+
+    /** Reads the world's stage from its folder, as its server starts (none if it has never been set). */
+    public static void loadStage(java.nio.file.Path worldRoot) {
+        stageFile = worldRoot.resolve(STAGE_FILE);
+        try {
+            stage = java.nio.file.Files.exists(stageFile) ? Age.parse(java.nio.file.Files.readString(stageFile), null) : null;
+        } catch (java.io.IOException e) {
+            stage = null;
+        }
+    }
+
+    /** Puts the entire world in {@code age} (null: no stage) and keeps it with the world. */
+    public static void setStage(Age age) {
+        stage = age;
+        java.nio.file.Path file = stageFile;
+        if (file == null) {
+            return;
+        }
+        try {
+            if (age == null) {
+                java.nio.file.Files.deleteIfExists(file);
+            } else {
+                java.nio.file.Files.writeString(file, age.name());
+            }
+        } catch (java.io.IOException e) {
+            rafasconquest.RafasConquest.LOGGER.warn("[world] couldn't save the game stage to {}", file, e);
+        }
     }
 
     public static void set(boolean martial, boolean mantra, Age.Range range) {

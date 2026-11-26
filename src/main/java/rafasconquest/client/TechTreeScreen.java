@@ -52,7 +52,7 @@ public class TechTreeScreen extends Screen {
     protected void init() {
         // shortcut: the world's ages and the tree are read on this machine, right in single player; a client on a
         // dedicated server sees the default ages and its own files until the server sends both (with research, stage 3).
-        ages = Arrays.stream(Age.values()).filter(WorldFeatures.ages()::has).toList();
+        ages = Arrays.stream(Age.values()).filter(WorldFeatures.chosenAges()::has).toList();
         techs = TechTree.load().stream().filter(t -> ages.contains(t.age())).toList();
         byId.clear();
         techs.forEach(t -> byId.put(t.id(), t));

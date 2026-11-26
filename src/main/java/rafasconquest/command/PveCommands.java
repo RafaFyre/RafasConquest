@@ -258,6 +258,14 @@ public final class PveCommands {
                         .then(Commands.literal("cityterrain").executes(PveCommands::cityTerrain))
                         // A castle 35 blocks ahead, its gate toward you.
                         .then(Commands.literal("castle").executes(PveCommands::castle))
+                        // The game stage: the one age the entire world is in ("none" lets the world's own run of ages decide).
+                        .then(Commands.literal("age")
+                                .executes(ctx -> say(ctx, stageSaid()))
+                                .then(Commands.argument("age", StringArgumentType.word())
+                                        .suggests((c, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                                java.util.stream.Stream.concat(java.util.Arrays.stream(rafasconquest.core.Age.values())
+                                                        .map(a -> a.name().toLowerCase(java.util.Locale.ROOT)), java.util.stream.Stream.of("none")), b))
+                                        .executes(ctx -> setAge(ctx, StringArgumentType.getString(ctx, "age")))))
                         // The levitite vein of the province you stand in: where, how big, how pure; "go" takes you there.
                         .then(Commands.literal("levitite")
                                 .executes(ctx -> levitite(ctx, false))
@@ -989,6 +997,29 @@ public final class PveCommands {
     }
 
     /** Replies with a line (or several). */
+    /** The world's game stage, said. */
+    private static String stageSaid() {
+        rafasconquest.core.Age stage = rafasconquest.core.WorldFeatures.stage();
+        rafasconquest.core.Age.Range made = rafasconquest.core.WorldFeatures.chosenAges();
+        return stage != null ? "The entire world is in " + stage.title + ". /pve debug age none lifts it."
+                : "No game stage set: the world's ages run " + made.first().title + " to " + made.last().title + ". /pve debug age <age> sets one.";
+    }
+
+    /** Puts the entire world in an age (or none), keeps it with the world, and fits every airfield's fleet to it now. */
+    private static int setAge(CommandContext<CommandSourceStack> ctx, String name) {
+        rafasconquest.core.Age age = rafasconquest.core.Age.parse(name, null);
+        if (age == null && !"none".equalsIgnoreCase(name)) {
+            return say(ctx, "No age called " + name + ". Ages: " + java.util.Arrays.stream(rafasconquest.core.Age.values())
+                    .map(a -> a.name().toLowerCase(java.util.Locale.ROOT)).collect(java.util.stream.Collectors.joining(", ")) + ", or none");
+        }
+        rafasconquest.core.WorldFeatures.setStage(age);
+        rafasconquest.politics.PoliticsData data = rafasconquest.politics.PoliticsData.get(ctx.getSource().getServer());
+        boolean levitite = rafasconquest.core.WorldFeatures.ages().has(rafasconquest.core.Age.LEVITITE);
+        data.politics().airfields().values().forEach(f -> f.fitAge(levitite));
+        data.setDirty();
+        return say(ctx, stageSaid() + " Air fleets refitted: " + data.politics().airfields().size() + ".");
+    }
+
     private static int levitite(CommandContext<CommandSourceStack> ctx, boolean go) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         net.minecraft.server.level.ServerPlayer player = ctx.getSource().getPlayerOrException();
         rafasconquest.map.BaseMap map = rafasconquest.worldgen.ConquestRuntime.map();

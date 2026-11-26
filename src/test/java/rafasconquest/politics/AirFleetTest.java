@@ -40,20 +40,25 @@ class AirFleetTest {
     /** A carrier lost: its fighters come home only as there is room on the carriers left, and are rebuilt with a new one. */
     @Test
     void aLostCarriersFightersLandOnTheRest() {
-        AirFleet home = AirFleet.raise(new Random(5), true);
-        home.full[AirFleet.CARRIERS] = home.has[AirFleet.CARRIERS] = 2;
-        home.full[AirFleet.FIGHTERS] = home.has[AirFleet.FIGHTERS] = 12;
-        AirFleet wing = home.sortie();
-        wing.has[AirFleet.CARRIERS] = 1; // one shot down
-        wing.has[AirFleet.FIGHTERS] = 10; // two fighters lost
-        home.land(wing);
-        assertEquals(6, home.fighters(), "room for six on the one carrier left");
-        home.rebuild();
-        assertEquals(2, home.carriers());
-        for (int day = 0; day < 10; day++) {
+        rafasconquest.core.WorldFeatures.setStage(rafasconquest.core.Age.LEVITITE); // the whole world in the Levitite Age
+        try {
+            AirFleet home = AirFleet.raise(new Random(5), true);
+            home.full[AirFleet.CARRIERS] = home.has[AirFleet.CARRIERS] = 2;
+            home.full[AirFleet.FIGHTERS] = home.has[AirFleet.FIGHTERS] = 12;
+            AirFleet wing = home.sortie();
+            wing.has[AirFleet.CARRIERS] = 1; // one shot down
+            wing.has[AirFleet.FIGHTERS] = 10; // two fighters lost
+            home.land(wing);
+            assertEquals(6, home.fighters(), "room for six on the one carrier left");
             home.rebuild();
+            assertEquals(2, home.carriers());
+            for (int day = 0; day < 10; day++) {
+                home.rebuild();
+            }
+            assertEquals(12, home.fighters(), "built back up with the new carrier");
+        } finally {
+            rafasconquest.core.WorldFeatures.setStage(null);
         }
-        assertEquals(12, home.fighters(), "built back up with the new carrier");
     }
 
     /** Two Levitite fleets, carriers and missile boats among them, fight it out: everything stays a number, and the boats fire. */
@@ -70,6 +75,46 @@ class AirFleetTest {
             }
         }
         assertTrue(launched > 0, "missiles flew");
+    }
+
+    /** Setting the world's stage changes its fleets: into the Levitite Age carriers and boats join at once; out, they go. */
+    @Test
+    void aFleetFitsTheWorldsStage() {
+        AirFleet f = AirFleet.raise(new Random(9), false);
+        f.fitAge(true);
+        assertEquals(1, f.carriers());
+        assertEquals(2, f.missileBoats());
+        assertEquals(AirFleet.FIGHTERS_A_CARRIER, f.fighters());
+        f.fitAge(false);
+        assertEquals(0, f.carriers() + f.missileBoats());
+        f.rebuild();
+        assertTrue(f.fighters() > AirFleet.FIGHTERS_A_CARRIER, "its own fighters built back up");
+    }
+
+    /** A Levitite fleet deploys in three dimensions: its kinds at different heights, carriers furthest back and highest. */
+    @Test
+    void aLevititeFleetDeploysInThreeDimensions() {
+        AirFleet a = AirFleet.raise(new Random(21), true), d = AirFleet.raise(new Random(22), true);
+        double base = rafasconquest.battle.Sky.altitude(64);
+        rafasconquest.battle.Sky sky = Politics.sky(a, d, base, 1, 0, 0, Politics.LEVITITE_AIR_CARDS);
+        java.util.Set<Long> heights = new java.util.HashSet<>();
+        double carrierX = 0, cruiserX = 0, carrierY = 0, cruiserY = 0;
+        for (int i = 0; i < sky.size(); i++) {
+            if (sky.side(i) != 0) {
+                continue;
+            }
+            heights.add(Math.round(sky.y(i)));
+            if (sky.card(i) == rafasconquest.battle.AirCard.LEVITITE_CARRIER) {
+                carrierX = sky.x(i);
+                carrierY = sky.y(i);
+            } else if (sky.card(i) == rafasconquest.battle.AirCard.LEVITITE_CRUISER) {
+                cruiserX = sky.x(i);
+                cruiserY = sky.y(i);
+            }
+        }
+        assertTrue(heights.size() >= 8, "many heights, not one wall: " + heights.size());
+        assertTrue(carrierX < cruiserX - 200, "the carrier well behind the line");
+        assertTrue(carrierY > cruiserY + 60, "and above it");
     }
 
     @Test

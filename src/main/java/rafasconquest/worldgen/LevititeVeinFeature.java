@@ -48,7 +48,7 @@ public class LevititeVeinFeature extends Feature<NoneFeatureConfiguration> {
 
     @Override
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
-        if (!WorldFeatures.ages().has(Age.STEAM) && !WorldFeatures.ages().has(Age.LEVITITE)) {
+        if (!WorldFeatures.ages().has(Age.STEAM) && !WorldFeatures.ages().has(Age.LEVITITE) && !WorldFeatures.chosenAges().has(Age.STEAM)) { // a stage set later still finds veins
             return false;
         }
         BaseMap map = ConquestRuntime.map();

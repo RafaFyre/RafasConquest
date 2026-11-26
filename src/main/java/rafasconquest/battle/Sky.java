@@ -89,6 +89,10 @@ public final class Sky {
     public void formUp() {
         squads.clear();
         goals.clear();
+        floor = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < n; i++) {
+            floor = Math.min(floor, y[i] - FLOOR_BELOW);
+        }
         fighterSquads[0] = fighterSquads[1] = 0;
         for (int s = 0; s < 2; s++) {
             for (boolean fighters : new boolean[]{true, false}) {
@@ -312,11 +316,33 @@ public final class Sky {
                 double dx = x[lead] - x[f], dz = z[lead] - z[f], d = Math.max(1, Math.hypot(dx, dz));
                 double reach = card[lead].gunRange * 0.75;
                 double[] goal = goals.get(q);
+                if (card[lead].levitite()) {
+                    // A Levitite squadron holds its station in three dimensions (the user's, 2026-11-26): its bearing off
+                    // the foe turned by its place among its side's squadrons, and its own height tier above or below it.
+                    double[] s = station(q);
+                    double turn = Math.atan2(dz, dx) + s[0];
+                    goal[0] = x[f] + Math.cos(turn) * reach;
+                    goal[2] = z[f] + Math.sin(turn) * reach;
+                    goal[1] = Math.min(card[lead].ceiling, Math.max(floor, y[f] + s[1]));
+                    continue;
+                }
                 goal[0] = x[f] + dx / d * reach;
                 goal[2] = z[f] + dz / d * reach;
                 goal[1] = Math.min(card[lead].ceiling, Math.max(y[lead], y[f] + 10));
             }
         }
+    }
+
+    /** Bearings off the foe (radians either side of straight at it) and height tiers (blocks over it) Levitite squadrons take in turn. */
+    static final double[] STATION_TURN = {0, 0.45, -0.45, 0.9, -0.9};
+    static final double[] STATION_TIER = {10, 45, -25, 70, -45};
+    /** The lowest a station may be: this far under the lowest craft as the battle formed up. */
+    static final double FLOOR_BELOW = 60;
+    private double floor = Double.NEGATIVE_INFINITY;
+
+    /** Squadron {@code q}'s station: {its turn off the line to its foe, its height over the foe}, in turn round the tables. */
+    static double[] station(int q) {
+        return new double[]{STATION_TURN[q % STATION_TURN.length], STATION_TIER[(q / 2 + q) % STATION_TIER.length]};
     }
 
     /** The nearest foe in the fight: fighters go for fighters first, airships for airships first. */
