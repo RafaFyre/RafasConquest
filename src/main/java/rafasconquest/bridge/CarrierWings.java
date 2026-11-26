@@ -132,6 +132,13 @@ final class CarrierWings {
         if (now % 10 == 0) {
             sendFar(level);
         }
+        Map<UUID, Vec3> flying = new HashMap<>();
+        for (Jet j : jets) {
+            if (j.downed < 0) {
+                flying.put(j.body, new Vec3(j.x, j.y, j.z));
+            }
+        }
+        JetSounds.tick(level, flying);
     }
 
     /** The battle's fighters' view, as a sky battle's (SkyFigures): one id of its own, never a sky battle's. */
@@ -366,7 +373,7 @@ final class CarrierWings {
         j.squad = n / SQUAD;
         j.slot = n % SQUAD;
         jets.add(j);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.NEUTRAL, 3, 0.5f);
+        JetSounds.takeOff(level, new Vec3(at.x, at.y, at.z));
         return n + 1;
     }
 

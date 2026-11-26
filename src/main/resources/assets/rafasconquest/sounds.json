@@ -85,5 +85,11 @@
   "levitite.cockpit.ready": {"sounds": [{"name": "minecraft:note/bell", "pitch": 1.5, "volume": 0.6}]},
   "levitite.cockpit.lock": {"sounds": [{"name": "minecraft:note/pling", "pitch": 0.6, "volume": 0.7}]},
   "levitite.cockpit.alarm": {"sounds": [{"name": "minecraft:note/bit", "pitch": 0.8, "volume": 0.7}]},
-  "levitite.cockpit.missile": {"sounds": [{"name": "minecraft:note/hat", "pitch": 1.2, "volume": 0.8}]}
+  "levitite.cockpit.missile": {"sounds": [{"name": "minecraft:note/hat", "pitch": 1.2, "volume": 0.8}]},
+  "jet.roar1": {"sounds": [{"name": "rafasconquest:jet/roar1", "attenuation_distance": 96}]},
+  "jet.roar2": {"sounds": [{"name": "rafasconquest:jet/roar2", "attenuation_distance": 96}]},
+  "jet.roar3": {"sounds": [{"name": "rafasconquest:jet/roar3", "attenuation_distance": 96}]},
+  "jet.distant": {"sounds": [{"name": "rafasconquest:jet/distant1", "attenuation_distance": 96}]},
+  "jet.flyby": {"sounds": [{"name": "rafasconquest:jet/flyby1", "attenuation_distance": 96}]},
+  "jet.whistle": {"sounds": [{"name": "rafasconquest:jet/whistle1", "attenuation_distance": 96}]}
 }
