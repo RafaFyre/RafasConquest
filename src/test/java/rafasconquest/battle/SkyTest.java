@@ -30,6 +30,62 @@ class SkyTest {
         return sky;
     }
 
+    private static Sky levitite(long seed, int cruisers, int corvettes, int fighters, int foeCorvettes, int foeFighters) {
+        Sky sky = new Sky(seed, 0, 0);
+        double y = Sky.altitude(64);
+        int row = 0;
+        for (int c = 0; c < cruisers; c++, row++) {
+            sky.add(0, AirCard.LEVITITE_CRUISER, -400, y, row * 30, 1, 0);
+        }
+        for (int c = 0; c < corvettes; c++, row++) {
+            sky.add(0, AirCard.LEVITITE_CORVETTE, -400, y, row * 30, 1, 0);
+        }
+        for (int c = 0; c < fighters; c++, row++) {
+            sky.add(0, AirCard.FIGHTER, -420, y + 10, row * 6, 1, 0);
+        }
+        for (int c = 0; c < foeCorvettes; c++) {
+            sky.add(1, AirCard.LEVITITE_CORVETTE, 400, y, c * 30, -1, 0);
+        }
+        for (int c = 0; c < foeFighters; c++) {
+            sky.add(1, AirCard.FIGHTER, 420, y + 10, c * 6, -1, 0);
+        }
+        sky.formUp();
+        return sky;
+    }
+
+    @Test
+    void fighterSquadronsTakeTurnsAtTheJobsAndAStrikeIsLedByItsBait() {
+        Sky sky = levitite(1, 1, 0, 24, 1, 0); // four squadrons of six
+        java.util.Set<Sky.Job> jobs = java.util.EnumSet.noneOf(Sky.Job.class);
+        for (int i = 0; i < sky.size(); i++) {
+            if (sky.card(i) == AirCard.FIGHTER) {
+                jobs.add(sky.job(i));
+            }
+        }
+        assertEquals(java.util.EnumSet.allOf(Sky.Job.class), jobs);
+    }
+
+    @Test
+    void levititeShipsFireMissilesAndTheirAntiAirDownsFighters() {
+        boolean launched = false;
+        int fightersLost = 0;
+        for (long seed = 1; seed <= 5; seed++) {
+            Sky sky = levitite(seed, 1, 1, 0, 2, 12);
+            for (double t = 0; t < 60 && !sky.over(); t += 0.25) {
+                sky.step(0.25);
+                launched |= !sky.missiles().isEmpty();
+            }
+            fightersLost += 12 - sky.alive(1, AirCard.FIGHTER);
+        }
+        assertTrue(fightersLost > 0, "anti-air and guns downed fighters");
+        Sky duel = levitite(9, 1, 0, 0, 1, 0);
+        for (double t = 0; t < 120 && !duel.over(); t += 0.25) {
+            duel.step(0.25);
+            launched |= !duel.missiles().isEmpty();
+        }
+        assertTrue(launched, "a levitite ship fired a missile");
+    }
+
     @Test
     void airBattlesStartTwoHundredAboveTheGround() {
         assertEquals(270, Sky.altitude(70), 1e-9);

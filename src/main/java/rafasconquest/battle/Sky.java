@@ -35,6 +35,10 @@ public final class Sky {
     /** Its foe (row), its squadron, and whether it is out: 0 fighting, 1 down, 2 fled. */
     private int[] foe = new int[64], squad = new int[64];
     private byte[] out = new byte[64];
+    /** A fighter's job ({@link Job}); until when a craft is rattled (its engines overheated dodging a rocket run); its missiles, AA and when it may fire each next. */
+    private byte[] job = new byte[64];
+    private double[] rattled = new double[64], nextMissile = new double[64], nextAa = new double[64];
+    private int[] missilesLeft = new int[64], aaLeft = new int[64];
 
     private final List<int[]> squads = new ArrayList<>();
     /** Each squadron's goal (airships' station) and its side's will: fleeing or not. */
@@ -75,6 +79,9 @@ public final class Sky {
         this.hp[i] = card.hits;
         this.reload[i] = random.nextDouble() * card.reload; // not all at once
         this.foe[i] = -1;
+        this.missilesLeft[i] = card.missiles;
+        this.aaLeft[i] = card.aaMissiles;
+        this.nextMissile[i] = random.nextDouble() * MISSILE_EVERY;
         return i;
     }
 
@@ -82,6 +89,7 @@ public final class Sky {
     public void formUp() {
         squads.clear();
         goals.clear();
+        fighterSquads[0] = fighterSquads[1] = 0;
         for (int s = 0; s < 2; s++) {
             for (boolean fighters : new boolean[]{true, false}) {
                 List<Integer> flight = new ArrayList<>();
@@ -103,8 +111,14 @@ public final class Sky {
 
     private void squadron(List<Integer> flight) {
         int[] members = flight.stream().mapToInt(Integer::intValue).toArray();
+        // Fighter squadrons take turns at the jobs, side by side: escort, rocket strike (its leader the bait), interception, screen.
+        Job fighterJob = Job.values()[fighterSquads[side[members[0]]]++ % 4];
         for (int i : members) {
             squad[i] = squads.size();
+            job[i] = (byte) (fighter(i) ? fighterJob.ordinal() : Job.ESCORT.ordinal());
+        }
+        if (fighter(members[0]) && fighterJob == Job.STRIKE) {
+            job[members[0]] = (byte) Job.BAIT.ordinal();
         }
         squads.add(members);
         goals.add(new double[3]);
@@ -139,8 +153,10 @@ public final class Sky {
         for (int i = 0; i < n; i++) {
             if (in(i)) {
                 fire(i, dt);
+                missilesAndAa(i);
             }
         }
+        flyMissiles(dt);
         time += dt;
     }
 
@@ -269,6 +285,9 @@ public final class Sky {
         for (int s = 0; s < 2; s++) {
             fleeing[s] = fleeing[s] || strength[s] < strength[1 - s] * FLEES_BELOW;
         }
+        for (int s = 0; s < 2; s++) {
+            flagship[s] = biggest(s);
+        }
         for (int q = 0; q < squads.size(); q++) {
             int[] members = squads.get(q);
             int lead = -1;
@@ -284,7 +303,7 @@ public final class Sky {
             boolean fighters = fighter(lead);
             for (int i : members) {
                 if (in(i) && (foe[i] < 0 || !prey(foe[i]))) {
-                    foe[i] = nearestFoe(i, fighters);
+                    foe[i] = fighters ? jobFoe(i) : nearestFoe(i, false);
                 }
             }
             if (!fighters && foe[lead] >= 0) {
@@ -345,6 +364,15 @@ public final class Sky {
                 wx = dx / d;
                 wy = 0;
                 wz = dz / d;
+            } else if (guards(i) && sq(x[f] - x[guarded(i)], 0, z[f] - z[guarded(i)]) > GUARD * GUARD) {
+                // an interceptor or screen keeps by its flagship, between it and the foe, until a foe comes near
+                int g = guarded(i);
+                double ex = x[f] - x[g], ez = z[f] - z[g], e = Math.max(1, Math.hypot(ex, ez));
+                double gx = x[g] + ex / e * GUARD * 0.5 - x[i], gy = y[g] + 20 - y[i], gz = z[g] + ez / e * GUARD * 0.5 - z[i];
+                double d = Math.max(1e-6, Math.sqrt(sq(gx, gy, gz)));
+                wx = gx / d;
+                wy = gy / d;
+                wz = gz / d;
             } else if (time < breakUntil[i]) {
                 double v = Math.max(1e-6, Math.sqrt(sq(vx[i], vy[i], vz[i])));
                 wx = vx[i] / v;
@@ -356,7 +384,7 @@ public final class Sky {
                 wy = dy / d;
                 wz = dz / d;
             }
-            speed = c.speed; // a fighter never slows: it would fall
+            speed = c.speed * (job[i] == Job.BAIT.ordinal() ? BAIT_LEAD : 1); // a fighter never slows: it would fall; the bait runs ahead
         } else {
             double[] goal = goals.get(squad[i]);
             double dx = goal[0] - x[i], dz = goal[2] - z[i], d = Math.hypot(dx, dz);
@@ -423,7 +451,8 @@ public final class Sky {
             return;
         }
         reload[i] = c.reload;
-        double chance = c.accuracy * (1 - 0.5 * d / c.gunRange) * (fighter(f) && !fighter(i) ? SMALL_TARGET : 1);
+        double chance = c.accuracy * (1 - 0.5 * d / c.gunRange) * (fighter(f) && !fighter(i) ? SMALL_TARGET : 1)
+                * (time < rattled[f] ? RATTLED : 1);
         int hits = 0;
         for (int g = 0; g < c.guns; g++) {
             if (random.nextDouble() < chance) {
@@ -433,6 +462,9 @@ public final class Sky {
         if (hits > 0) {
             hp[f] -= hits * Calibre.through(c.gunDamage, armour(card[f], dy));
             breakUntil[f] = time + BREAK_AWAY;
+            if (fighter(i) && !fighter(f) && (job[i] == Job.STRIKE.ordinal() || job[i] == Job.BAIT.ordinal())) {
+                rattled[f] = time + RATTLE; // a rocket run: it overheats its engines dodging, a sitting duck for the next
+            }
             if (hp[f] <= 0) {
                 out[f] = 1;
             }
@@ -468,6 +500,167 @@ public final class Sky {
             }
         }
         return best;
+    }
+
+    // ---- fighters' jobs, missiles and anti-air (the Levitite Age, HighFleet-style) ----
+
+    /**
+     * A fighter's job (HighFleet's): ESCORT hunts the foe's fighters; STRIKE makes rocket runs on the foe's lightest
+     * ships, overheating them dodging; its leader, the BAIT, runs ahead to draw the anti-air onto itself alone;
+     * INTERCEPT keeps by its flagship and shoots down missiles and the fighters that come; SCREEN stands between its
+     * flagship and the foe.
+     */
+    public enum Job { ESCORT, STRIKE, INTERCEPT, SCREEN, BAIT }
+
+    /** Seconds between a ship's missiles; a missile's speed and damage (Missiles'). */
+    static final double MISSILE_EVERY = 15, MISSILE_REACH = 700;
+    /** How long a rocket run rattles a ship, and how much likelier it is hit meanwhile. */
+    static final double RATTLE = 6, RATTLED = 1.5;
+    /** How much faster the bait runs ahead of its squadron. */
+    static final double BAIT_LEAD = 1.15;
+    /** How far an interceptor or screen strays from its flagship before it goes back. */
+    static final double GUARD = 220;
+    /** Anti-air: its reach, seconds between shots, and an interceptor's chance a second to down a missile near it. */
+    static final double AA_REACH = 300, AA_EVERY = 4, INTERCEPT_KILL = 0.3, INTERCEPT_REACH = 200;
+    /** A ship's guns' chance a second, each, to down a missile closing on it. */
+    static final double GUN_KILL = 0.04, GUN_REACH = 160;
+
+    private final int[] fighterSquads = new int[2];
+    private final int[] flagship = {-1, -1};
+    /** Missiles in flight: shooter, target, and where it is (x, y, z). */
+    private final List<double[]> missiles = new ArrayList<>();
+
+    public Job job(int i) {
+        return Job.values()[job[i]];
+    }
+
+    /** Missiles in flight, for drawing or tests: {shooter, target, x, y, z} each. */
+    public List<double[]> missiles() {
+        return missiles;
+    }
+
+    /** Side {@code s}'s biggest airship in the fight (the one its interceptors and screens keep by), or -1. */
+    private int biggest(int s) {
+        int best = -1;
+        for (int i = 0; i < n; i++) {
+            if (side[i] == s && in(i) && !fighter(i) && (best < 0 || card[i].hits > card[best].hits)) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    private boolean guards(int i) {
+        return (job[i] == Job.INTERCEPT.ordinal() || job[i] == Job.SCREEN.ordinal()) && guarded(i) >= 0;
+    }
+
+    private int guarded(int i) {
+        return flagship[side[i]];
+    }
+
+    /** A fighter's foe by its job: a striker the foe's lightest airship; any other the nearest fighter, then anything. */
+    private int jobFoe(int i) {
+        if (job[i] == Job.STRIKE.ordinal() || job[i] == Job.BAIT.ordinal()) {
+            int best = -1;
+            for (int j = 0; j < n; j++) {
+                if (side[j] != side[i] && prey(j) && !fighter(j) && (best < 0 || card[j].hits < card[best].hits)) {
+                    best = j;
+                }
+            }
+            if (best >= 0) {
+                return best;
+            }
+        }
+        return nearestFoe(i, true);
+    }
+
+    /** A levitite ship's missile at its foe when ready, and its anti-air at the nearest enemy fighter or missile. */
+    private void missilesAndAa(int i) {
+        if (fighter(i) || fleeing[side[i]]) {
+            return;
+        }
+        int f = foe[i];
+        if (missilesLeft[i] > 0 && time >= nextMissile[i] && f >= 0 && prey(f) && Math.sqrt(sq(x[f] - x[i], y[f] - y[i], z[f] - z[i])) < MISSILE_REACH) {
+            missiles.add(new double[]{i, f, x[i], y[i] + 2, z[i]});
+            missilesLeft[i]--;
+            nextMissile[i] = time + MISSILE_EVERY;
+        }
+        if (aaLeft[i] <= 0 || time < nextAa[i]) {
+            return;
+        }
+        // an incoming missile first, else the nearest enemy fighter: its shrapnel takes all small things near it
+        double[] mark = null;
+        double near = AA_REACH * AA_REACH;
+        for (double[] m : missiles) {
+            double d = sq(m[2] - x[i], m[3] - y[i], m[4] - z[i]);
+            if ((int) m[1] == i && d < near) {
+                near = d;
+                mark = new double[]{m[2], m[3], m[4]};
+            }
+        }
+        if (mark == null) {
+            for (int j = 0; j < n; j++) {
+                double d = sq(x[j] - x[i], y[j] - y[i], z[j] - z[i]);
+                if (side[j] != side[i] && prey(j) && fighter(j) && d < near) {
+                    near = d;
+                    mark = new double[]{x[j], y[j], z[j]};
+                }
+            }
+        }
+        if (mark == null) {
+            return;
+        }
+        aaLeft[i]--;
+        nextAa[i] = time + AA_EVERY;
+        double r2 = Missiles.SHRAPNEL * Missiles.SHRAPNEL;
+        for (int j = 0; j < n; j++) {
+            if (side[j] != side[i] && in(j) && fighter(j) && sq(x[j] - mark[0], y[j] - mark[1], z[j] - mark[2]) <= r2) {
+                out[j] = 1;
+            }
+        }
+        final double[] at = mark;
+        missiles.removeIf(m -> side[(int) m[0]] != side[i] && sq(m[2] - at[0], m[3] - at[1], m[4] - at[2]) <= r2);
+    }
+
+    /** Missiles fly straight for their targets; interceptors and the target's guns may down them; a hit does a warhead's damage. */
+    private void flyMissiles(double dt) {
+        for (java.util.Iterator<double[]> it = missiles.iterator(); it.hasNext(); ) {
+            double[] m = it.next();
+            int t = (int) m[1];
+            if (!in(t)) {
+                it.remove();
+                continue;
+            }
+            double dx = x[t] - m[2], dy = y[t] - m[3], dz = z[t] - m[4], d = Math.sqrt(sq(dx, dy, dz));
+            double survive = 1;
+            for (int j = 0; j < n; j++) {
+                if (side[j] != side[t] || !in(j)) {
+                    continue;
+                }
+                double dj = sq(x[j] - m[2], y[j] - m[3], z[j] - m[4]);
+                if (fighter(j) && job[j] == Job.INTERCEPT.ordinal() && dj < INTERCEPT_REACH * INTERCEPT_REACH) {
+                    survive *= 1 - INTERCEPT_KILL * dt;
+                } else if (!fighter(j) && dj < GUN_REACH * GUN_REACH) {
+                    survive *= Math.pow(1 - GUN_KILL * dt, card[j].guns);
+                }
+            }
+            if (random.nextDouble() > survive) {
+                it.remove();
+                continue;
+            }
+            double step = Missiles.HEAT_SPEED * dt;
+            if (d <= Math.max(step, Missiles.HIT)) {
+                hp[t] -= Calibre.through(Missiles.DAMAGE, armour(card[t], -dy));
+                if (hp[t] <= 0) {
+                    out[t] = 1;
+                }
+                it.remove();
+                continue;
+            }
+            m[2] += dx / d * step;
+            m[3] += dy / d * step;
+            m[4] += dz / d * step;
+        }
     }
 
     // ---- the grid: craft in the fight sorted by cell (a counting sort into hashed slots) ----
@@ -524,6 +717,12 @@ public final class Sky {
         foe = Arrays.copyOf(foe, size);
         squad = Arrays.copyOf(squad, size);
         out = Arrays.copyOf(out, size);
+        job = Arrays.copyOf(job, size);
+        rattled = Arrays.copyOf(rattled, size);
+        nextMissile = Arrays.copyOf(nextMissile, size);
+        nextAa = Arrays.copyOf(nextAa, size);
+        missilesLeft = Arrays.copyOf(missilesLeft, size);
+        aaLeft = Arrays.copyOf(aaLeft, size);
         order = Arrays.copyOf(order, size);
         cellX = Arrays.copyOf(cellX, size);
         cellZ = Arrays.copyOf(cellZ, size);

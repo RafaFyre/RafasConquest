@@ -934,7 +934,7 @@ public final class Politics {
         boolean shipGuns = lands.steamAge() && (w.type == BattleType.OCEAN || w.type == BattleType.AMPHIBIOUS);
         double soldiers = 0;
         for (int k = 0; k < AirFleet.KINDS; k++) {
-            rafasconquest.battle.AirCard card = AIR_CARDS[k];
+            rafasconquest.battle.AirCard card = airCards()[k];
             if (card.groundDamage <= 0) {
                 continue;
             }
@@ -1317,6 +1317,18 @@ public final class Politics {
     /** The card each of an air fleet's kinds flies as. */
     static final rafasconquest.battle.AirCard[] AIR_CARDS = {rafasconquest.battle.AirCard.LARGE, rafasconquest.battle.AirCard.MEDIUM,
             rafasconquest.battle.AirCard.LIGHT, rafasconquest.battle.AirCard.FIGHTER, rafasconquest.battle.AirCard.BOMBER};
+    /** In the Levitite Age an air fleet's airships are levitite gunships: cruiser, frigate, corvette. */
+    static final rafasconquest.battle.AirCard[] LEVITITE_AIR_CARDS = {rafasconquest.battle.AirCard.LEVITITE_CRUISER,
+            rafasconquest.battle.AirCard.LEVITITE_FRIGATE, rafasconquest.battle.AirCard.LEVITITE_CORVETTE, rafasconquest.battle.AirCard.FIGHTER,
+            rafasconquest.battle.AirCard.BOMBER};
+
+    /**
+     * The cards an air fleet's kinds fly as: levitite gunships in a world with the Levitite Age, else Steam's airships.
+     * shortcut: by the world, not by each nation's research (the tech tree doesn't gate yet).
+     */
+    static rafasconquest.battle.AirCard[] airCards() {
+        return rafasconquest.core.WorldFeatures.ages().has(rafasconquest.core.Age.LEVITITE) ? LEVITITE_AIR_CARDS : AIR_CARDS;
+    }
 
     /**
      * Two air wings fought it out in {@code sky}, craft by craft: the side left holding the sky (or the stronger, if both
@@ -1325,8 +1337,8 @@ public final class Politics {
     void airBattle(War w, rafasconquest.battle.Sky sky, long day, Lands lands) {
         boolean attackerWon = sky.fighting(1) == 0 || sky.fighting(0) > 0 && sky.strength(0) >= sky.strength(1);
         for (int k = 0; k < AirFleet.KINDS; k++) {
-            w.attackerAir.fleet().has[k] = sky.alive(0, AIR_CARDS[k]);
-            w.defenderAir.fleet().has[k] = sky.alive(1, AIR_CARDS[k]);
+            w.attackerAir.fleet().has[k] = sky.alive(0, airCards()[k]);
+            w.defenderAir.fleet().has[k] = sky.alive(1, airCards()[k]);
         }
         log(day, say("battles.air_won", "w", lands.nationName(attackerWon ? w.attacker : w.defender),
                 "l", lands.nationName(attackerWon ? w.defender : w.attacker), "county", lands.titleName(new Goal(false, w.target))));
@@ -1341,7 +1353,7 @@ public final class Politics {
      * the west. Each kind in ranks, heaviest leading.
      */
     public static rafasconquest.battle.Sky sky(AirFleet a, AirFleet d, double altitude, long seed, double x, double z) {
-        return sky(a, d, altitude, seed, x, z, AIR_CARDS);
+        return sky(a, d, altitude, seed, x, z, airCards());
     }
 
     /** As above, each of an air fleet's kinds flying as {@code cards} says (a test battle's broadside ships, say). */

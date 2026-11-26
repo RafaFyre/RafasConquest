@@ -191,7 +191,7 @@ public final class SkyBattles {
             if (shipGuns && random.nextDouble() < Politics.SHIP_AA_DOWNS) {
                 sky.down(i);
                 for (int k = 0; k < AirFleet.KINDS; k++) {
-                    if (Politics.AIR_CARDS[k] == card && wing.fleet().has[k] > 0) {
+                    if (Politics.airCards()[k] == card && wing.fleet().has[k] > 0) {
                         wing.fleet().has[k]--;
                     }
                 }
@@ -269,7 +269,7 @@ public final class SkyBattles {
                 at[n * 3 + 1] = (float) sky.y(i);
                 at[n * 3 + 2] = (float) sky.z(i);
                 kind[n] = (byte) (kindOf(sky.card(i)) | sky.side(i) << 2 | (l.real().get(i) ? 8 : 0)
-                        | ("broadside".equals(sky.card(i).style) ? 16 : 0));
+                        | ("broadside".equals(sky.card(i).style) ? 16 : 0) | (sky.card(i).levitite() ? 32 : 0));
                 row[n] = (short) i;
                 n++;
             }
@@ -283,8 +283,11 @@ public final class SkyBattles {
         }
     }
 
-    /** A craft's shape as the client draws it: 0 large, 1 medium, 2 light airship, 3 fighter (with 16 for a broadside: SkyFigures.card). */
+    /** A craft's shape as the client draws it: 0 large, 1 medium, 2 light airship, 3 fighter (with 16 for a broadside, 32 levitite: SkyFigures.card). */
     static int kindOf(AirCard card) {
+        if (card.levitite()) {
+            return card == AirCard.LEVITITE_CRUISER ? 0 : card == AirCard.LEVITITE_FRIGATE ? 1 : 2;
+        }
         return card.kind == AirCard.Kind.FIGHTER || card.kind == AirCard.Kind.BOMBER ? 3
                 : card == AirCard.LARGE || card == AirCard.LARGE_BROADSIDE ? 0 : card == AirCard.MEDIUM || card == AirCard.MEDIUM_BROADSIDE ? 1 : 2;
     }
