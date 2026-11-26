@@ -116,8 +116,10 @@ public final class AutoRounds {
         Vec3 hitAt = null;
         BlockPos block = null;
         Entity victim = null;
-        BlockHitResult world = level.clip(new ClipContext(from, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
-        if (world.getType() == HitResult.Type.BLOCK) {
+        // Over unloaded land it strikes no world block: reading them would load their chunks (far ships' and fighters' rounds).
+        BlockHitResult world = !level.hasChunkAt(BlockPos.containing(from)) || !level.hasChunkAt(BlockPos.containing(reach)) ? null
+                : level.clip(new ClipContext(from, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+        if (world != null && world.getType() == HitResult.Type.BLOCK) {
             best = world.getLocation().distanceToSqr(from);
             hitAt = world.getLocation();
             block = world.getBlockPos();
@@ -141,6 +143,18 @@ public final class AutoRounds {
                 block = null;
             }
         }
+        // A far fighter has no body to strike: a round passing within its size hits it.
+        boolean farJet = false;
+        if (clear && !r.flak) {
+            Vec3 near = CarrierWings.farOnPath(from, reach, r.shooter, AIR_SIZE);
+            if (near != null && near.distanceToSqr(from) < best) {
+                hitAt = near;
+                best = near.distanceToSqr(from);
+                block = null;
+                body = null;
+                farJet = true;
+            }
+        }
         for (Entity e : !clear ? List.<Entity>of() : level.getEntities((Entity) null, new AABB(from, reach).inflate(1),
                 e -> e instanceof LivingEntity l && l.isAlive() && !e.isSpectator())) {
             var on = e.getBoundingBox().inflate(r.flak ? RoundFlight.FUZE_REACH : 0.2).clip(from, reach);
@@ -149,6 +163,7 @@ public final class AutoRounds {
                 best = hitAt.distanceToSqr(from);
                 block = null;
                 victim = e;
+                farJet = false;
             }
         }
         if (hitAt == null) {
@@ -160,6 +175,8 @@ public final class AutoRounds {
         }
         if (victim != null) {
             victim.hurt(level.damageSources().generic(), (float) r.damage);
+        } else if (farJet) {
+            CarrierWings.hurtFar(level, hitAt, r.damage);
         } else if (body != null && AirThreats.struck(level, body, r.damage)) {
             // a fighter (its hits) or a missile (downed): their blocks are left be
         } else if (block != null) {
@@ -175,7 +192,9 @@ public final class AutoRounds {
 
     /** A flak round bursts at {@code at}: Big Cannons' flak power on blocks, and its damage on every living thing in reach. */
     private static void burst(ServerLevel level, Round r, Vec3 at) {
-        level.explode(null, at.x, at.y, at.z, RoundFlight.BURST_POWER, Level.ExplosionInteraction.BLOCK);
+        if (level.hasChunkAt(BlockPos.containing(at))) { // a blast over unloaded land would load its chunks
+            level.explode(null, at.x, at.y, at.z, RoundFlight.BURST_POWER, Level.ExplosionInteraction.BLOCK);
+        }
         for (Entity e : level.getEntities((Entity) null, new AABB(at, at).inflate(RoundFlight.BURST_REACH),
                 e -> e instanceof LivingEntity l && l.isAlive() && !e.isSpectator())) {
             double hurt = RoundFlight.burstDamage(r.damage, e.position().distanceTo(at));

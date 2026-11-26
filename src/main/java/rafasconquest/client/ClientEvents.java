@@ -171,6 +171,20 @@ public final class ClientEvents {
         }
         event.getDispatcher().register(figures);
 
+        // /pveroundlights [on|off]: the Veil lights tracers and shells cast (off by default: their cost is the whole frame's).
+        var roundLights = net.minecraft.commands.Commands.literal("pveroundlights").executes(c -> {
+            c.getSource().sendSuccess(() -> Component.literal("Round lights: " + (RoundLights.enabled ? "on" : "off")), false);
+            return 1;
+        });
+        for (boolean value : new boolean[]{true, false}) {
+            roundLights.then(net.minecraft.commands.Commands.literal(value ? "on" : "off").executes(c -> {
+                RoundLights.enabled = value;
+                c.getSource().sendSuccess(() -> Component.literal("Round lights: " + (value ? "on" : "off")), false);
+                return 1;
+            }));
+        }
+        event.getDispatcher().register(roundLights);
+
         // /pveposter: does Veil fill its normal layer when a figure is drawn into a picture of our own (for the posters)?
         event.getDispatcher().register(net.minecraft.commands.Commands.literal("pveposter").executes(c -> {
             if (!net.neoforged.fml.ModList.get().isLoaded("veil")) {

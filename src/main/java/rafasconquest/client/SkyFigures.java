@@ -19,7 +19,7 @@ import java.util.Map;
  * as far soldiers are, slid between the server's sendings (twice a second). Each side flies its nation's banner as its
  * ships' sails do: an airship is an envelope of its banner's base dye banded with its first layer's, over a gondola,
  * sized by its kind; a fighter a small cross, wings of the base, body of the band.
- * Within {@link DistantShips#SPRITE_PAST} an airship is its real blocks, instanced as far sea ships are; the nearest are the real Sable craft.
+ * Within {@link DistantShips#SPRITE_PAST} an airship or fighter is its real blocks, instanced as far sea ships are; the nearest are the real Sable craft.
  */
 public final class SkyFigures {
     /** Seconds between the server's sendings (it sends every 10 ticks), and after which a battle not heard from is gone. */
@@ -79,6 +79,9 @@ public final class SkyFigures {
 
     /** The card a craft of {@code kind} flies (0–2 airships, 16 a broadside), as the server sent it. */
     private static rafasconquest.battle.AirCard card(int kind) {
+        if ((kind & 3) == 3) {
+            return rafasconquest.battle.AirCard.FIGHTER;
+        }
         boolean broadside = (kind & 16) != 0;
         if ((kind & 64) != 0) { // a levitite carrier (large) or missile boat (light)
             return (kind & 3) == 0 ? rafasconquest.battle.AirCard.LEVITITE_CARRIER : rafasconquest.battle.AirCard.LEVITITE_MISSILE_BOAT;
@@ -101,7 +104,9 @@ public final class SkyFigures {
         return HULLS.computeIfAbsent((kind & 115) | (sail & 0xFF) << 8 | (stripe & 0xFF) << 16, k -> {
             List<ShipHulls.Part> parts = rafasconquest.bridge.SableLink.skyCraft(card(kind),
                     net.minecraft.world.item.DyeColor.byId(sail), net.minecraft.world.item.DyeColor.byId(stripe));
-            return new Hull(parts, parts.stream().mapToInt(ShipHulls.Part::y).min().orElse(0));
+            int low = parts.stream().mapToInt(ShipHulls.Part::y).min().orElse(0), high = parts.stream().mapToInt(ShipHulls.Part::y).max().orElse(0);
+            // A fighter's row is its body's middle (CarrierWings), an airship's its lowest block (SkyShips.place).
+            return new Hull(parts, (kind & 3) == 3 ? (low + high + 1) / 2 : low);
         });
     }
 
@@ -144,8 +149,8 @@ public final class SkyFigures {
                 int shape = next.kind()[i] & 3, side = next.kind()[i] >> 2 & 1;
                 double dx = x - eye.x, dy = y - eye.y, dz = z - eye.z;
                 float scale = (float) DistantOcclusion.scale(Math.sqrt(dx * dx + dy * dy + dz * dz), renderBlocks);
-                if (shape < 3 && Math.hypot(dx, dz) <= DistantShips.SPRITE_PAST) {
-                    // Within a far ship's level of detail: its real blocks (guns and balloon too), instanced as sea ships' hulls are.
+                if (Math.hypot(dx, dz) <= DistantShips.SPRITE_PAST) {
+                    // Within a far ship's level of detail: its real blocks (guns and balloon too; a fighter's FighterHull), instanced as sea ships' hulls are.
                     Hull h = hull(next.kind()[i], next.dyes()[side * 2], next.dyes()[side * 2 + 1]);
                     if (!h.parts().isEmpty()) {
                         float yaw = two[1].yaw()[i];

@@ -62,10 +62,15 @@ final class CarrierWings {
         double hp = AirCard.FIGHTER.hits, downed = -1;
         /** Where its guns are laid on now (its squad's mark: an enemy fighter or ship), or null. */
         @Nullable Vector3d mark;
+        /** Flying on its numbers alone, its body taken away (past ticking chunks: {@link #realOrFar}). */
+        boolean far;
+        /** Its row in the far view, kept as its body changes. */
+        final short row;
 
         Jet(UUID carrier, UUID body, double x, double y, double z, double vx, double vy, double vz) {
             this.carrier = carrier;
             this.body = body;
+            this.row = (short) (body.hashCode() & 0x7FFF); // shortcut: a clash only jumps a sprite
             this.x = x;
             this.y = y;
             this.z = z;
@@ -102,15 +107,17 @@ final class CarrierWings {
         }
         var container = SubLevelContainer.getContainer(level);
         for (Jet j : new ArrayList<>(jets)) {
-            ServerSubLevel sub = container != null && container.getSubLevel(j.body) instanceof ServerSubLevel s && !s.isRemoved() ? s : null;
+            ServerSubLevel sub = j.far ? null
+                    : container != null && container.getSubLevel(j.body) instanceof ServerSubLevel s && !s.isRemoved() ? s : null;
             AirshipLink.Craft carrier = AirshipLink.crafts.get(j.carrier);
-            if (sub == null || carrier == null) {
+            if (sub == null && !j.far || carrier == null) {
                 if (sub != null) {
                     container.removeSubLevel(sub, SubLevelRemovalReason.REMOVED); // shortcut: with its carrier gone, it is too (no landing yet)
                 }
                 jets.remove(j);
                 continue;
             }
+            sub = realOrFar(level, j, sub, carrier);
             if (j.downed >= 0) {
                 fall(level, j, sub, 1 / 20.0);
             } else {
@@ -151,8 +158,8 @@ final class CarrierWings {
         float[] at = new float[shown.size() * 3];
         for (int i = 0; i < shown.size(); i++) {
             Jet j = shown.get(i);
-            row[i] = (short) (j.body.hashCode() & 0x7FFF); // shortcut: a row from its body, for easing between sendings; a clash only jumps a sprite
-            kind[i] = (byte) (3 | side(AirshipLink.crafts.get(j.carrier)) << 2 | 8);
+            row[i] = j.row;
+            kind[i] = (byte) (3 | side(AirshipLink.crafts.get(j.carrier)) << 2 | (j.far ? 0 : 8)); // 8: Sable draws it where the client has it
             at[i * 3] = (float) j.x;
             at[i * 3 + 1] = (float) j.y;
             at[i * 3 + 2] = (float) j.z;
@@ -161,6 +168,47 @@ final class CarrierWings {
         for (net.minecraft.server.level.ServerPlayer p : level.players()) {
             rafasconquest.net.ConquestNetwork.skyView(p, view);
         }
+    }
+
+    /**
+     * Fighters load no chunks (the user's, 2026-11-26): its body is real only where chunks are ticking, here and half a
+     * second on its way; past them it is taken away and the fighter flies on its numbers alone, drawn far (SkyFigures),
+     * built again once it is a second's flight inside them. Its body, or null while far.
+     */
+    @Nullable
+    private static ServerSubLevel realOrFar(ServerLevel level, Jet j, @Nullable ServerSubLevel sub, AirshipLink.Craft carrier) {
+        if (sub != null) {
+            if (ticking(level, j, 0) && ticking(level, j, 0.5)) {
+                return sub;
+            }
+            SubLevelContainer.getContainer(level).removeSubLevel(sub, SubLevelRemovalReason.REMOVED);
+            j.far = true;
+            return null;
+        }
+        if (j.downed >= 0 || !ticking(level, j, 0) || !ticking(level, j, 1)) {
+            return null;
+        }
+        // Built again where it flies, bow to +z (its steering turns it onto its way), as a sky battle's craft are.
+        rafasconquest.core.SeaLanes.Size size = rafasconquest.core.SeaLanes.Size.byId(AirCard.FIGHTER.hull);
+        if (size == null) {
+            return null;
+        }
+        rafasconquest.core.SeaLanes.Ship ship = new rafasconquest.core.SeaLanes.Ship(j.body.toString(), j.x, j.z, 0, 1, 0, 0, true, size, "", "");
+        ServerSubLevel back = SableShips.assemble(level, ship, MissileRacks.TAG, SableLink.skyCraft(AirCard.FIGHTER,
+                net.minecraft.world.item.DyeColor.byId(carrier.sail), net.minecraft.world.item.DyeColor.byId(carrier.stripe)), null, j.y);
+        if (back == null) {
+            return null; // something in the way: on its numbers a while longer
+        }
+        back.setName("Fighter " + j.body);
+        SubLevelContainer.getContainer(level).addForceLoadTicket(back, dev.ryanhcode.sable.api.sublevel.ticket.SubLevelLoadingTicketType.COMMAND_FORCED, net.minecraft.util.Unit.INSTANCE);
+        j.body = back.getUniqueId();
+        j.far = false;
+        return back;
+    }
+
+    /** Whether the chunk under jet {@code j}, {@code seconds} on its way, is ticking entities (loaded and in a player's reach). */
+    private static boolean ticking(ServerLevel level, Jet j, double seconds) {
+        return level.isPositionEntityTicking(BlockPos.containing(j.x + j.vx * seconds, j.y, j.z + j.vz * seconds));
     }
 
     /** A battle craft's side (0 or 1), from the stand-in board BattleShips gave it. */
@@ -213,7 +261,7 @@ final class CarrierWings {
     }
 
     /** A downed fighter: on along its way, dropping ever faster, smoke and flame behind; gone with a blast on the ground or after {@link #FALL}. */
-    private static void fall(ServerLevel level, Jet j, ServerSubLevel sub, double dt) {
+    private static void fall(ServerLevel level, Jet j, @Nullable ServerSubLevel sub, double dt) {
         j.downed += dt;
         j.vy -= DROP * dt;
         j.vx *= 1 - 0.3 * dt;
@@ -224,12 +272,16 @@ final class CarrierWings {
         level.sendParticles(ParticleTypes.LARGE_SMOKE, j.x, j.y, j.z, 3, 0.3, 0.3, 0.3, 0.02);
         level.sendParticles(ParticleTypes.FLAME, j.x, j.y, j.z, 2, 0.2, 0.2, 0.2, 0.02);
         if (j.downed > FALL || j.y <= groundY(level, j) + 1) {
-            level.explode(null, j.x, j.y, j.z, 2f, Level.ExplosionInteraction.BLOCK);
-            SubLevelContainer.getContainer(level).removeSubLevel(sub, SubLevelRemovalReason.REMOVED);
+            if (sub != null) { // far, it blasts no unloaded chunk
+                level.explode(null, j.x, j.y, j.z, 2f, Level.ExplosionInteraction.BLOCK);
+                SubLevelContainer.getContainer(level).removeSubLevel(sub, SubLevelRemovalReason.REMOVED);
+            }
             jets.remove(j);
             return;
         }
-        steer(level, sub, j);
+        if (sub != null) {
+            steer(level, sub, j);
+        }
     }
 
     /** The nearest enemy fighter in flight within {@code reach} of {@code at}, for craft {@code side}'s side; null if none. */
@@ -326,10 +378,11 @@ final class CarrierWings {
     }
 
     /** One step of a fighter: its numbers steered as its phase says, its body flown onto them, its guns fired when they bear. */
-    private static void fly(ServerLevel level, Jet j, ServerSubLevel sub, AirshipLink.Craft carrier, double dt) {
+    private static void fly(ServerLevel level, Jet j, @Nullable ServerSubLevel sub, AirshipLink.Craft carrier, double dt) {
         AirCard card = AirCard.FIGHTER;
         j.age += dt;
-        Vector3d heading = new Quaterniond(sub.logicalPose().orientation()).transform(new Vector3d(0, 0, 1)); // its bow
+        Vector3d heading = sub != null ? new Quaterniond(sub.logicalPose().orientation()).transform(new Vector3d(0, 0, 1)) // its bow
+                : j.vx * j.vx + j.vz * j.vz > 1e-9 ? new Vector3d(j.vx, j.vy, j.vz).normalize() : new Vector3d(0, 0, 1); // far: its way
         double speed = Math.min(card.speed, Math.sqrt(j.vx * j.vx + j.vy * j.vy + j.vz * j.vz) + card.speed * dt);
         Vector3d dir;
         AirshipLink.Craft foe = foe(carrier);
@@ -389,10 +442,15 @@ final class CarrierWings {
         j.x += j.vx * dt;
         j.y += j.vy * dt;
         j.z += j.vz * dt;
-        steer(level, sub, j);
+        if (sub != null) {
+            steer(level, sub, j);
+        }
     }
 
     private static double groundY(ServerLevel level, Jet j) {
+        if (!level.hasChunkAt(BlockPos.containing(j.x, 0, j.z))) {
+            return level.getSeaLevel(); // reading the height would load its chunk
+        }
         return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(j.x), (int) Math.floor(j.z));
     }
 
@@ -435,13 +493,46 @@ final class CarrierWings {
     }
 
     /** A burst, if its foe lies ahead within reach: a Big Cannons AP autocannon round from each of its guns (fire). */
-    private static void guns(ServerLevel level, Jet j, ServerSubLevel sub, Vector3d heading, Vector3d mark) {
+    private static void guns(ServerLevel level, Jet j, @Nullable ServerSubLevel sub, Vector3d heading, Vector3d mark) {
         Vector3d to = new Vector3d(mark).sub(j.x, j.y, j.z);
         if (to.length() > GUN_REACH + 40 || heading.angle(to) > GUN_CONE) {
             return;
         }
+        if (sub == null) { // far: from its numbers, its bow along its way, as far ships fire
+            fire(level, new Vector3d(j.x, j.y, j.z), new Quaterniond().rotationY(Math.atan2(j.vx, j.vz))
+                    .rotateX(-Math.atan2(j.vy, Math.hypot(j.vx, j.vz))), new Vec3(j.vx, j.vy, j.vz));
+            return;
+        }
         fire(level, sub.logicalPose().transformPosition(MissileRacks.middle(sub), new Vector3d()), sub.logicalPose().orientation(),
                 new Vec3(j.vx, j.vy, j.vz));
+    }
+
+    /** Where on the flight {@code from}–{@code to} a round of {@code shooter}'s side passes within {@code reach} of a far enemy fighter (it has no body to strike); null if nowhere. */
+    @Nullable
+    static Vec3 farOnPath(Vec3 from, Vec3 to, @Nullable UUID shooter, double reach) {
+        Vec3 best = null;
+        for (Jet j : jets) {
+            if (j.far && j.downed < 0 && shooter != null && !LevititeMissiles.sameSide(j.carrier, shooter)) {
+                Vec3 at = new Vec3(j.x, j.y, j.z), on = AirThreats.closest(from, to, at);
+                if (on.distanceTo(at) <= reach && (best == null || on.distanceToSqr(from) < best.distanceToSqr(from))) {
+                    best = on;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** {@code damage} to the far fighter nearest {@code at} (a round {@link #farOnPath} found in it). */
+    static void hurtFar(ServerLevel level, Vec3 at, double damage) {
+        Jet best = null;
+        for (Jet j : jets) {
+            if (j.far && j.downed < 0 && (best == null || at.distanceToSqr(j.x, j.y, j.z) < at.distanceToSqr(best.x, best.y, best.z))) {
+                best = j;
+            }
+        }
+        if (best != null) {
+            hurt(level, best, damage);
+        }
     }
 
     /** Its two guns' muzzles in a fighter's frame from its middle: at the wing roots, out past its nose. */

@@ -57,9 +57,11 @@ public final class FarSmoke {
     private static final int TRACER_TICKS = 80;
     /** Nearer than this Big Cannons draws a tracked tracer itself; past it, ours. */
     private static final double TRACER_NEAR = 48;
-    /** Glowing dots along a tracer's last tick of flight, which read as one streak. */
-    private static final int TRACER_DOTS = 8;
-    private static final int TRACER_HEAD = 0xFFFFE070, TRACER_TAIL = 0x40FF6020;
+    /** Glowing dots along a tracer's last tick of flight, which read as one streak: a white-hot core in an orange halo. */
+    private static final int TRACER_DOTS = 10;
+    private static final int CORE_HEAD = 0xFFFFF6D0, CORE_TAIL = 0x60FFA040, HALO_HEAD = 0x80FF8A30, HALO_TAIL = 0x00FF3010;
+    /** A big shell's glow against a tracer's: HighFleet's shells burn as bigger, brighter heads. */
+    private static final float SHELL_GLOW = 2.5F;
 
     private static final int EXPLOSION = 0, FLAK = 1, TRAIL = 2, TRACER = 3, MUZZLE = 4;
     private static final String[][] SETS = {
@@ -291,7 +293,7 @@ public final class FarSmoke {
     /** A puff's record: x y z from the camera, size, its frame's u0 v0 u1 v1, colour (r g b a, a byte each). */
     private static final int INSTANCE_BYTES = 40;
     private static ByteBuffer instances;
-    private static int program = -1, vao, instanceBuffer, mvp, right, up, atlasUniform;
+    private static int program = -1, vao, instanceBuffer, mvp, right, up, atlasUniform, soft;
     private static boolean usable = true;
 
     public static void render(PoseStack pose, Camera camera, float partialTick) {
@@ -333,42 +335,68 @@ public final class FarSmoke {
             instances.putInt(at + 32, rgba(colour0[i], colour1[i], t));
             n++;
         }
-        TextureAtlasSprite[] glow = sprites[TRACER];
-        if (glow.length > 0) {
-            for (double[] s : SHELLS) {
-                if (s[7] > 0 && n + TRACER_DOTS <= MAX_PUFFS) {
-                    n = streak(n, glow[0], eye, s[0] + s[3] * partialTick, s[1] + s[4] * partialTick, s[2] + s[5] * partialTick, s[3], s[4], s[5]);
-                }
-            }
-            for (Entity e : mc.level.entitiesForRendering()) {
-                if (n + TRACER_DOTS <= MAX_PUFFS && e.distanceToSqr(eye) > TRACER_NEAR * TRACER_NEAR && tracer(e)) {
-                    Vec3 v = e.getDeltaMovement();
-                    Vec3 p = e.getPosition(partialTick);
-                    n = streak(n, glow[0], eye, p.x, p.y, p.z, v.x, v.y, v.z);
-                }
-            }
-        }
         if (n > 0) {
-            draw(pose.last().pose(), camera, atlas.getId(), n);
+            draw(pose.last().pose(), camera, atlas.getId(), n, false);
         }
+        // The glow (HighFleet's, the user's 2026-11-26): tracers and big shells as white-hot cores in orange halos, added
+        // onto what is behind them so they burn, and the nearest light the hulls about them (RoundLights, Veil).
+        int g = 0;
+        List<double[]> heads = new ArrayList<>();
+        for (double[] s : SHELLS) {
+            if (g + 2 * TRACER_DOTS <= MAX_PUFFS) {
+                double x = s[0] + s[3] * partialTick, y = s[1] + s[4] * partialTick, z = s[2] + s[5] * partialTick;
+                float scale = s[7] > 0 ? 1 : SHELL_GLOW;
+                g = streak(g, eye, x, y, z, s[3], s[4], s[5], scale);
+                heads.add(new double[]{x, y, z, scale});
+            }
+        }
+        for (Entity e : mc.level.entitiesForRendering()) {
+            boolean tracer = e.distanceToSqr(eye) > TRACER_NEAR * TRACER_NEAR && tracer(e);
+            if (g + 2 * TRACER_DOTS <= MAX_PUFFS && (tracer || bigShell(e))) {
+                Vec3 v = e.getDeltaMovement();
+                Vec3 p = e.getPosition(partialTick);
+                float scale = tracer ? 1 : SHELL_GLOW;
+                g = streak(g, eye, p.x, p.y, p.z, v.x, v.y, v.z, scale);
+                heads.add(new double[]{p.x, p.y, p.z, scale});
+            }
+        }
+        if (g > 0) {
+            draw(pose.last().pose(), camera, atlas.getId(), g, true);
+        }
+        RoundLights.update(eye, heads);
+    }
+
+    /** Whether {@code e} is a Big Cannons shell (no autocannon round: those are ours, AutoRounds). */
+    private static boolean bigShell(Entity e) {
+        if (!(e instanceof net.minecraft.world.entity.projectile.Projectile)) {
+            return false;
+        }
+        ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
+        return id.getNamespace().equals("createbigcannons") && !id.getPath().contains("autocannon");
     }
 
     /**
-     * A tracer at (x, y, z) moving (vx, vy, vz) a tick, as {@link #TRACER_DOTS} glowing dots back along its last tick,
-     * bright at its head and fading to its tail, put in from record {@code n}; the next free record.
+     * A tracer (a shell at {@code scale}) at (x, y, z) moving (vx, vy, vz) a tick, as {@link #TRACER_DOTS} soft dots
+     * back along its last tick, each a halo and a core, bright at its head and fading to its tail, put in from glow
+     * record {@code n}; the next free record.
      */
-    private static int streak(int n, TextureAtlasSprite glow, Vec3 eye, double x, double y, double z, double vx, double vy, double vz) {
+    private static int streak(int n, Vec3 eye, double x, double y, double z, double vx, double vy, double vz, float scale) {
         for (int d = 0; d < TRACER_DOTS; d++) {
             float t = d / (float) TRACER_DOTS;
             float dx = (float) (x - vx * t - eye.x), dy = (float) (y - vy * t - eye.y), dz = (float) (z - vz * t - eye.z);
-            float size = Math.max(0.35F * (1 - t * 0.5F), (float) Math.sqrt(dx * dx + dy * dy + dz * dz) * MIN_SHARE * 0.5F);
-            int at = n * INSTANCE_BYTES;
-            instances.putFloat(at, dx).putFloat(at + 4, dy).putFloat(at + 8, dz).putFloat(at + 12, size);
-            instances.putFloat(at + 16, glow.getU0()).putFloat(at + 20, glow.getV0()).putFloat(at + 24, glow.getU1()).putFloat(at + 28, glow.getV1());
-            instances.putInt(at + 32, rgba(TRACER_HEAD, TRACER_TAIL, t));
-            n++;
+            float far = (float) Math.sqrt(dx * dx + dy * dy + dz * dz) * MIN_SHARE;
+            n = glowDot(n, dx, dy, dz, Math.max(1.4F * scale * (1 - t * 0.6F), far * 1.5F), rgba(HALO_HEAD, HALO_TAIL, t));
+            n = glowDot(n, dx, dy, dz, Math.max(0.3F * scale * (1 - t * 0.5F), far * 0.5F), rgba(CORE_HEAD, CORE_TAIL, t));
         }
         return n;
+    }
+
+    private static int glowDot(int n, float x, float y, float z, float size, int colour) {
+        int at = n * INSTANCE_BYTES;
+        instances.putFloat(at, x).putFloat(at + 4, y).putFloat(at + 8, z).putFloat(at + 12, size);
+        instances.putFloat(at + 16, 0).putFloat(at + 20, 0).putFloat(at + 24, 0).putFloat(at + 28, 0); // soft: no frame
+        instances.putInt(at + 32, colour);
+        return n + 1;
     }
 
     private static boolean tracerBroken;
@@ -396,7 +424,8 @@ public final class FarSmoke {
         return out;
     }
 
-    private static void draw(Matrix4f pose, Camera camera, int texture, int count) {
+    /** Draws {@code count} records: smoke over what is behind it, or {@code glow}, soft round dots added onto it. */
+    private static void draw(Matrix4f pose, Camera camera, int texture, int count, boolean glow) {
         int oldProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
         int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
         int oldBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
@@ -409,9 +438,14 @@ public final class FarSmoke {
         RenderSystem.enableDepthTest();
         RenderSystem.disableCull();
         RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
+        if (glow) {
+            RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE); // added: light, not paint
+        } else {
+            RenderSystem.defaultBlendFunc();
+        }
         RenderSystem.depthMask(false); // smoke is see-through: it mustn't hide what is drawn after it
         GlStateManager._glUseProgram(program);
+        GL20.glUniform1i(soft, glow ? 1 : 0);
         Matrix4f m = new Matrix4f(RenderSystem.getProjectionMatrix()).mul(RenderSystem.getModelViewMatrix()).mul(pose);
         try (MemoryStack stack = MemoryStack.stackPush()) {
             FloatBuffer values = stack.mallocFloat(16);
@@ -435,6 +469,7 @@ public final class FarSmoke {
         GL33.glBindSampler(0, oldSampler);
         GL13.glActiveTexture(oldActive);
         RenderSystem.depthMask(true);
+        RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
         RenderSystem.enableCull();
     }
@@ -473,6 +508,7 @@ public final class FarSmoke {
         right = GL20.glGetUniformLocation(p, "Right");
         up = GL20.glGetUniformLocation(p, "Up");
         atlasUniform = GL20.glGetUniformLocation(p, "Atlas");
+        soft = GL20.glGetUniformLocation(p, "Soft");
         int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
         int oldBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
         vao = GlStateManager._glGenVertexArrays();
@@ -509,7 +545,9 @@ public final class FarSmoke {
             uniform vec3 Up;
             out vec2 uv;
             out vec4 tint;
+            out vec2 corner;
             void main() {
+                corner = Corner;
                 vec3 p = PosSize.xyz + (Right * Corner.x + Up * Corner.y) * PosSize.w;
                 gl_Position = Mvp * vec4(p, 1.0);
                 uv = vec2(mix(Uv.x, Uv.z, Corner.x + 0.5), mix(Uv.w, Uv.y, Corner.y + 0.5));
@@ -519,11 +557,14 @@ public final class FarSmoke {
     private static final String FRAGMENT = """
             #version 150
             uniform sampler2D Atlas;
+            uniform int Soft;
             in vec2 uv;
             in vec4 tint;
+            in vec2 corner;
             out vec4 fragColor;
             void main() {
-                vec4 c = texture(Atlas, uv) * tint;
+                // A glow dot: no frame, a round falloff, brightest at its middle (a bloom's halo).
+                vec4 c = Soft == 1 ? vec4(tint.rgb, tint.a * exp(-dot(corner, corner) * 16.0)) : texture(Atlas, uv) * tint;
                 if (c.a < 0.01) {
                     discard;
                 }
