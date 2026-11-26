@@ -1,0 +1,1 @@
+{"name": "Carrier", "hull": "large_airship", "kind": "carrier", "balloon": "levitite", "aa_missiles": 4, "flares": 6, "speed": 16, "climb": 4, "turn": 10, "accel": 5, "armour_top": 0.8, "armour_belly": 1.2, "duel_gap": 40, "ceiling": 420, "clearance": 16, "hits": 700, "guns": 0, "gun_range": 100, "gun_damage": 0, "reload": 8, "accuracy": 0.4, "arc": 360}

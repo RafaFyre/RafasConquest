@@ -175,29 +175,43 @@ final class SkyShips {
             guns = guns.subList(0, 1);
         }
         List<rafasconquest.battle.AirGuns.Turret> turrets = armed ? rafasconquest.battle.AirGuns.turrets(card) : List.of();
-        if (armed && guns.isEmpty() && turrets.isEmpty()) {
+        boolean carrier = card.kind == rafasconquest.battle.AirCard.Kind.CARRIER; // gunless: its fighters fight for it
+        if (armed && guns.isEmpty() && turrets.isEmpty() && !carrier) {
             return card.id + " has no Big Cannon in its layout";
         }
-        if (armed && CannonLink.bigCannon(0, ShipHulls.DECK + 1, 0, net.minecraft.core.Direction.SOUTH).isEmpty()) {
+        if (armed && !carrier && CannonLink.bigCannon(0, ShipHulls.DECK + 1, 0, net.minecraft.core.Direction.SOUTH).isEmpty()) {
             return "Create Big Cannons isn't installed";
         }
         // Its hull, guns and balloon (hung over it on chains clear of the guns' swing, or under its keel).
         rafasconquest.style.AirBalloons.Style balloon = rafasconquest.style.AirBalloons.style(card.balloon);
-        List<ShipHulls.Part> parts = SableLink.outfit(size, guns, turrets, card.balloon, armed ? DyeColor.WHITE : DyeColor.GRAY, DyeColor.RED);
+        List<ShipHulls.Part> parts = new java.util.ArrayList<>(SableLink.outfit(size, guns, turrets, card.balloon, armed ? DyeColor.WHITE : DyeColor.GRAY, DyeColor.RED));
+        if (carrier) {
+            parts = rafasconquest.style.CarrierDeck.lay(parts);
+        }
+        if (balloon == rafasconquest.style.AirBalloons.Style.LEVITITE) {
+            SableLink.encase(parts); // as a battle's levitite craft are (SableLink.skyCraft)
+        }
         SeaLanes.Ship ship = new SeaLanes.Ship("test-" + ++tests, x, z, Math.sin(yaw), Math.cos(yaw), 0, 0, true, size, "", "");
         // Its turrets are built on it, then each made a body of its own (AirTurrets).
-        // Its Light Missiles upright in their deck cells, each a body of its own too (MissileRacks).
+        // Its Light Missiles upright in their deck cells, and a carrier's fighters parked on its deck, each a body of its own too (MissileRacks).
         List<List<ShipHulls.Part>> missiles = armed && card.levitite() ? MissileRacks.parts(card, parts) : List.of();
+        List<List<ShipHulls.Part>> fighters = armed && carrier ? rafasconquest.style.CarrierDeck.fighters(CarrierWings.FIGHTERS, DyeColor.WHITE, DyeColor.RED) : List.of();
         List<List<ShipHulls.Part>> loose = new java.util.ArrayList<>(turrets.stream().map(SableLink::turret).toList());
         loose.addAll(missiles);
+        loose.addAll(fighters);
         List<ServerSubLevel> looseBodies = new java.util.ArrayList<>();
         ServerSubLevel sub = SableShips.assemble(level, ship, TEST_TAG, parts, null, y, loose, looseBodies);
         List<ServerSubLevel> turretBodies = looseBodies.subList(0, Math.min(turrets.size(), looseBodies.size()));
-        int racked = 0;
+        int racked = 0, parked = 0;
         for (int i = turrets.size(); sub != null && i < looseBodies.size(); i++) {
             if (looseBodies.get(i) != null) {
-                MissileRacks.add(level, sub, looseBodies.get(i), sub.getUniqueId(), ship.id() + "@" + i);
-                racked++;
+                boolean fighter = i >= turrets.size() + missiles.size();
+                MissileRacks.add(level, sub, looseBodies.get(i), sub.getUniqueId(), ship.id() + "@" + i, fighter);
+                if (fighter) {
+                    parked++;
+                } else {
+                    racked++;
+                }
             }
         }
         if (sub == null) {
@@ -259,6 +273,7 @@ final class SkyShips {
         return "Spawned " + name + ": " + assembled.size() + " of " + gunCount + " guns assembled and crewed"
                 + (turrets.isEmpty() ? "" : ", " + turretBodies.stream().filter(java.util.Objects::nonNull).count() + " of " + turrets.size() + " turrets")
                 + (missiles.isEmpty() ? "" : ", " + racked + " of " + card.missiles + " missiles racked")
+                + (fighters.isEmpty() ? "" : ", " + parked + " of " + fighters.size() + " fighters on deck")
                 + (failed.isEmpty() ? "" : ". " + String.join("; ", failed))
                 + (board == null ? ". No Strategy Board near: it answers only to commands" : ". It answers to the Strategy Board at " + board.toShortString());
     }

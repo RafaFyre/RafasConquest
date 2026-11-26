@@ -34,6 +34,8 @@ public final class AirCard {
     public static final AirCard LEVITITE_CRUISER = builtIn("levitite_cruiser");
     /** Light hull, two autocannon turrets, 20 Light Missiles it fires through a battle in support (the user's, 2026-11-25). */
     public static final AirCard LEVITITE_MISSILE_BOAT = builtIn("levitite_missile_boat");
+    /** Large hull with a flat flight deck, six fighters it launches off its bow; no guns of its own (the user's, 2026-11-25). */
+    public static final AirCard LEVITITE_CARRIER = builtIn("levitite_carrier");
 
     public final String id;
     private boolean builtIn;

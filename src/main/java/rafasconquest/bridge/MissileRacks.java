@@ -40,13 +40,16 @@ final class MissileRacks {
         /** Its ship's craft id ({@link AirshipLink.Craft#id}). */
         final UUID craft;
         final String key;
+        /** A parked fighter on a carrier's deck (CarrierWings), not a missile. */
+        final boolean fighter;
         /** Its joint's point on the hull and on itself, each from its plot's least corner (Sable may move a body's plot). */
         final Vector3d onHull, onSelf;
         UUID body;
         @Nullable FixedConstraintHandle joint;
 
-        Rack(UUID craft, String key, Vector3d onHull, Vector3d onSelf, UUID body) {
+        Rack(UUID craft, String key, boolean fighter, Vector3d onHull, Vector3d onSelf, UUID body) {
             this.craft = craft;
+            this.fighter = fighter;
             this.key = key;
             this.onHull = onHull;
             this.onSelf = onSelf;
@@ -101,29 +104,29 @@ final class MissileRacks {
     }
 
     /** Missile body {@code body}, just built where it stands on {@code hull} (both as built), racked aboard craft {@code craft}. */
-    static void add(ServerLevel level, ServerSubLevel hull, ServerSubLevel body, UUID craft, String key) {
+    static void add(ServerLevel level, ServerSubLevel hull, ServerSubLevel body, UUID craft, String key, boolean fighter) {
         Vector3d own = middle(body);
         Vector3d world = body.logicalPose().transformPosition(own, new Vector3d());
         Vector3d onHull = hull.logicalPose().transformPositionInverse(world, new Vector3d()).sub(min(hull));
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
         tag.putString(TAG, key);
         body.setUserDataTag(tag);
-        body.setName("Missile " + key);
+        body.setName((fighter ? "Fighter " : "Missile ") + key);
         SubLevelContainer.getContainer(level).addForceLoadTicket(body, dev.ryanhcode.sable.api.sublevel.ticket.SubLevelLoadingTicketType.COMMAND_FORCED, net.minecraft.util.Unit.INSTANCE);
-        racks.add(new Rack(craft, key, onHull, own.sub(min(body), new Vector3d()), body.getUniqueId()));
+        racks.add(new Rack(craft, key, fighter, onHull, own.sub(min(body), new Vector3d()), body.getUniqueId()));
     }
 
     /** Missiles still racked aboard craft {@code craft}. */
-    static int loaded(UUID craft) {
-        return (int) racks.stream().filter(r -> r.craft.equals(craft)).count();
+    static int loaded(UUID craft, boolean fighters) {
+        return (int) racks.stream().filter(r -> r.craft.equals(craft) && r.fighter == fighters).count();
     }
 
     /** Unracks one of craft {@code craft}'s missiles (its joint let go) and gives its body; null with none left aboard. */
     @Nullable
-    static ServerSubLevel take(ServerLevel level, UUID craft) {
+    static ServerSubLevel take(ServerLevel level, UUID craft, boolean fighter) {
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         for (Rack r : racks) {
-            ServerSubLevel self = r.craft.equals(craft) && container != null ? body(container, r) : null;
+            ServerSubLevel self = r.craft.equals(craft) && r.fighter == fighter && container != null ? body(container, r) : null;
             if (self != null) {
                 if (r.joint != null && r.joint.isValid()) {
                     r.joint.remove();
@@ -185,6 +188,7 @@ final class MissileRacks {
         Set<String> ours = new HashSet<>();
         racks.forEach(r -> ours.add(r.key));
         Set<UUID> flying = LevititeMissiles.bodies();
+        flying.addAll(CarrierWings.bodies());
         List<ServerSubLevel> strays = new ArrayList<>();
         for (var each : container.getAllSubLevels()) {
             if (each instanceof ServerSubLevel sub && !sub.isRemoved() && sub.getUserDataTag() != null && sub.getUserDataTag().contains(TAG)

@@ -392,6 +392,7 @@ public final class AirshipLink {
             HelmView.tick(level);
             Squadrons.tick(level);
             LevititeMissiles.tick(level);
+            CarrierWings.tick(level);
         } catch (LinkageError e) {
             crafts.clear();
             RafasConquest.LOGGER.warn("Sable's API doesn't match; airships let go", e);

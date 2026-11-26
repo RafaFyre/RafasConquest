@@ -141,8 +141,8 @@ final class LevititeMissiles {
         double vx = v == null ? 0 : v.x, vy = v == null ? 0 : v.y, vz = v == null ? 0 : v.z;
         if (kind == Missiles.Kind.HEAT) {
             // A real Light Missile out of one of its cells: it climbs straight up, then steers. None aboard: none to fire.
-            ServerSubLevel body = MissileRacks.take(level, c.id);
-            c.missilesLeft = MissileRacks.loaded(c.id);
+            ServerSubLevel body = MissileRacks.take(level, c.id, false);
+            c.missilesLeft = MissileRacks.loaded(c.id, false);
             if (body == null) {
                 c.missilesLeft = 0;
                 return;

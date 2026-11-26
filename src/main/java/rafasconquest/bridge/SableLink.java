@@ -339,10 +339,12 @@ public final class SableLink {
         List<rafasconquest.battle.AirGuns.Turret> turrets = rafasconquest.battle.AirGuns.turrets(card);
         List<ShipHulls.Part> parts = new java.util.ArrayList<>(outfit(size, guns, turrets, card.balloon, sail, stripe));
         turrets.forEach(t -> parts.addAll(turret(t))); // a battle's craft's turrets stand fast, part of it
+        List<ShipHulls.Part> laid = card.kind == rafasconquest.battle.AirCard.Kind.CARRIER
+                ? new java.util.ArrayList<>(rafasconquest.style.CarrierDeck.lay(parts)) : parts;
         if (rafasconquest.style.AirBalloons.style(card.balloon) == rafasconquest.style.AirBalloons.Style.LEVITITE) {
-            encase(parts);
+            encase(laid);
         }
-        return refit(parts, card.bigCalibre);
+        return refit(laid, card.bigCalibre);
     }
 
     /**
