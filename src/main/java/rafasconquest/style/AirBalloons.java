@@ -29,14 +29,33 @@ public final class AirBalloons {
      */
     public static final int HEIGHT = 7, SHORTER = 2, WIDER = 1;
 
-    public enum Style { HANGING, RIDING }
+    /** LEVITITE: no balloon; levitite cores down the keel (a Levitite Age gunship). */
+    public enum Style { HANGING, RIDING, LEVITITE }
 
     private AirBalloons() {
     }
 
-    /** "riding" is {@link Style#RIDING}; anything else hangs. */
+    /** "riding" is {@link Style#RIDING}, "levitite" {@link Style#LEVITITE}; anything else hangs. */
     public static Style style(String name) {
-        return "riding".equalsIgnoreCase(name) ? Style.RIDING : Style.HANGING;
+        return "riding".equalsIgnoreCase(name) ? Style.RIDING : "levitite".equalsIgnoreCase(name) ? Style.LEVITITE : Style.HANGING;
+    }
+
+    /**
+     * A levitite gunship's cores: a strip three wide under its keel, most of its length. Aeronautics' levitite where it
+     * is installed (it lifts a Sable body itself), else amethyst as a stand-in.
+     */
+    static List<ShipHulls.Part> keel(int length) {
+        BlockState core = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("aeronautics", "levitite"))
+                .map(net.minecraft.world.level.block.Block::defaultBlockState).orElse(Blocks.AMETHYST_BLOCK.defaultBlockState());
+        int l = Math.max(1, (length - SHORTER) / 2);
+        List<ShipHulls.Part> parts = new ArrayList<>();
+        for (int z = -l; z <= l; z++) {
+            for (int x = -1; x <= 1; x++) {
+                parts.add(new ShipHulls.Part(x, -1, z, core));
+            }
+        }
+        return parts;
     }
 
     /**
@@ -50,7 +69,7 @@ public final class AirBalloons {
 
     /** How far below the keel a balloon reaches (blocks): a riding one's height; a hanging one, none. */
     public static int below(Style style) {
-        return style == Style.RIDING ? HEIGHT : 0;
+        return style == Style.RIDING ? HEIGHT : style == Style.LEVITITE ? 1 : 0;
     }
 
     /**
@@ -59,6 +78,9 @@ public final class AirBalloons {
      * BlockPos#asLong} of (x, 0, z), where no chain may stand within a block of it (its barrel swings there).
      */
     public static List<ShipHulls.Part> of(Style style, int length, int width, BlockState base, BlockState band, Set<Long> gunsAt) {
+        if (style == Style.LEVITITE) {
+            return keel(length);
+        }
         int bottom = style == Style.RIDING ? -HEIGHT : ShipHulls.DECK + 1 + GAP;
         List<ShipHulls.Part> parts = envelope(length, width, bottom, base, band);
         if (style == Style.HANGING) {

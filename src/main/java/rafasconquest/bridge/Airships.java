@@ -134,6 +134,18 @@ final class Airships {
             want[0] = round[0];
             want[2] = round[1];
         }
+        // A levitite gunship fights from its foe's weaker side: above a thin-topped foe, under a thin-bellied one.
+        if (foe != null && c.goal == null && c.card.duelGap > 0) {
+            AirshipLink.Craft enemy = AirshipLink.crafts.get(c.target);
+            double height = AirHelm.duelHeight(c.card, enemy == null ? null : enemy.card, foe.y);
+            height = Math.min(c.card.ceiling, Math.max(height, ground(level, at.x, at.z) + c.card.clearance));
+            want[1] = Math.clamp((height - at.y) * AirHelm.CATCH_UP, -c.card.climb, c.card.climb);
+        }
+        // Its momentum: a levitite hull changes its velocity only so fast.
+        double[] took = AirHelm.steer(c.card, new double[]{velocity.x, velocity.y, velocity.z}, want, 1 / 20.0);
+        want[0] = took[0];
+        want[1] = took[1];
+        want[2] = took[2];
         // Its heading: along its course when under way; else bow on to the ship it fires on (a bow gun's); else as it
         // lies; kept level.
         double yaw;

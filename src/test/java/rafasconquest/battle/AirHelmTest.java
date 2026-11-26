@@ -50,4 +50,23 @@ class AirHelmTest {
         double[] close = AirHelm.circle(ship, r / 3, 0, 0, 0, 1);
         assertTrue(close[0] > 0, "out from too near");
     }
+
+    @Test
+    void aLevititeHullCarriesItsMomentumButABalloonShipDoesNot() {
+        AirCard corvette = AirCard.LEVITITE_CORVETTE;
+        assertTrue(corvette.levitite() && corvette.accel > 0);
+        double[] took = AirHelm.steer(corvette, new double[]{0, 0, 0}, new double[]{30, 0, 0}, 1 / 20.0);
+        assertEquals(corvette.accel / 20, took[0], 1e-9, "only accel × dt faster in one tick");
+        double[] at = AirHelm.steer(SHIP, new double[]{0, 0, 0}, new double[]{30, 0, 0}, 1 / 20.0);
+        assertEquals(30, at[0], 1e-9);
+    }
+
+    @Test
+    void itFightsFromTheFoesWeakerSide() {
+        AirCard corvette = AirCard.LEVITITE_CORVETTE;
+        // The frigate's top is thin: come over it. The cruiser's belly is thin: come under it.
+        assertEquals(200 + corvette.duelGap, AirHelm.duelHeight(corvette, AirCard.LEVITITE_FRIGATE, 200), 1e-9);
+        assertEquals(200 - corvette.duelGap, AirHelm.duelHeight(corvette, AirCard.LEVITITE_CRUISER, 200), 1e-9);
+        assertEquals(200, AirHelm.duelHeight(SHIP, AirCard.LEVITITE_CRUISER, 200), 1e-9, "a balloon ship keeps its foe's height");
+    }
 }

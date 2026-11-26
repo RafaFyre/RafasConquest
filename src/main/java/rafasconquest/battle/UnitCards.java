@@ -269,6 +269,10 @@ public final class UnitCards {
         c.hull = str(o, "hull", c.hull);
         c.style = str(o, "style", c.style);
         c.balloon = str(o, "balloon", c.balloon);
+        c.accel = Math.max(0, num(o, "accel", c.accel));
+        c.armourTop = Math.max(0, num(o, "armour_top", c.armourTop));
+        c.armourBelly = Math.max(0, num(o, "armour_belly", c.armourBelly));
+        c.duelGap = Math.max(0, num(o, "duel_gap", c.duelGap));
         c.groundDamage = Math.max(0, num(o, "ground_damage", c.groundDamage));
         c.groundReload = Math.max(0.5, num(o, "ground_reload", c.groundReload));
         c.groundShells = Math.max(0, (int) num(o, "ground_shells", c.groundShells));

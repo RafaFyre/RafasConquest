@@ -197,6 +197,14 @@ class PoliticsTest {
             return steam;
         }
 
+        /** Each province's levitite vein (raw levitite), none unless set. */
+        final java.util.Map<Integer, Integer> veins = new java.util.HashMap<>();
+
+        @Override
+        public int levitite(int province) {
+            return veins.getOrDefault(province, 0);
+        }
+
         @Override
         public List<Integer> cityCounties(int nation) {
             return cities.getOrDefault(nation, List.of());
@@ -457,6 +465,17 @@ class PoliticsTest {
         Politics.Claim hole = claims.stream().filter(c -> !c.goal().duchy() && c.goal().index() == 2).findFirst().orElseThrow();
         Politics.Claim plain = Politics.claims(0, row()).stream().filter(c -> !c.goal().duchy() && c.goal().index() == 2).findFirst().orElseThrow();
         assertTrue(hole.want() > plain.want() + 2, hole.want() + " vs " + plain.want());
+    }
+
+    @Test
+    void richLevititeIsWantedOnlyOnceAirshipsFly() {
+        Row lands = row();
+        lands.veins.put(4, 9600); // nation 1's county 2 holds a rich vein
+        lands.veins.put(5, 9600);
+        Politics.Claim before = Politics.claims(0, lands).stream().filter(c -> !c.goal().duchy() && c.goal().index() == 2).findFirst().orElseThrow();
+        lands.steam = true;
+        Politics.Claim after = Politics.claims(0, lands).stream().filter(c -> !c.goal().duchy() && c.goal().index() == 2).findFirst().orElseThrow();
+        assertTrue(after.want() > before.want() + 3, after.want() + " vs " + before.want());
     }
 
     @Test

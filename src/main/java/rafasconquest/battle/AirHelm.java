@@ -43,6 +43,34 @@ public final class AirHelm {
         return v > card.speed ? new double[]{vx / v * card.speed, vz / v * card.speed} : new double[]{vx, vz};
     }
 
+    /**
+     * The height a ship with {@code card} fights {@code foe} (at {@code foeY}) from: its {@link AirCard#duelGap} below
+     * the foe when the foe's belly is the weaker armour, else above; the foe's own height when the card has no gap.
+     */
+    public static double duelHeight(AirCard card, @org.jetbrains.annotations.Nullable AirCard foe, double foeY) {
+        if (card.duelGap <= 0 || foe == null) {
+            return foeY;
+        }
+        return foe.armourBelly < foe.armourTop ? foeY - card.duelGap : foeY + card.duelGap;
+    }
+
+    /**
+     * The velocity a ship actually takes this tick, from {@code have} toward {@code want} ({x, y, z}), changed by at
+     * most its card's {@link AirCard#accel} × {@code dt}: a levitite hull's momentum. A card with no accel takes want.
+     */
+    public static double[] steer(AirCard card, double[] have, double[] want, double dt) {
+        if (card.accel <= 0) {
+            return want;
+        }
+        double dx = want[0] - have[0], dy = want[1] - have[1], dz = want[2] - have[2];
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz), most = card.accel * dt;
+        if (d <= most) {
+            return want;
+        }
+        double k = most / d;
+        return new double[]{have[0] + dx * k, have[1] + dy * k, have[2] + dz * k};
+    }
+
     public static double[] want(AirCard card, double x, double y, double z, double[] goal, double groundBelow, double groundAhead) {
         double vx = 0, vz = 0, height = goal == null ? y : goal[1];
         if (goal != null) {

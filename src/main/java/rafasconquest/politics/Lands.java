@@ -109,6 +109,11 @@ public interface Lands {
         return false;
     }
 
+    /** About how much raw levitite a province's vein holds (its size times its purity; see LevititeVeins), or 0. */
+    default int levitite(int province) {
+        return 0;
+    }
+
     /** The counties whose seat cities a nation holds, its largest city first. */
     default java.util.List<Integer> cityCounties(int nation) {
         return java.util.List.of();

@@ -59,7 +59,17 @@ public final class AirGuns {
         if (size != null && "turreted".equals(card.style)) {
             return turreted(size.length, size.width, turretCount(card)).guns();
         }
-        return "broadside".equals(card.style) && size != null ? broadside(size.length, size.width, card.id.startsWith("light")) : of(card.id);
+        return "broadside".equals(card.style) && size != null ? broadside(size.length, size.width, size(card).equals("light")) : of(card.id);
+    }
+
+    /** A card's size, large, medium or light: from its id (large_turreted), else its hull (a levitite cruiser's large_airship). */
+    static String size(AirCard card) {
+        for (String size : new String[]{"large", "medium", "light"}) {
+            if (card.id.startsWith(size) || card.hull.startsWith(size)) {
+                return size;
+            }
+        }
+        return "light";
     }
 
     /**
@@ -118,7 +128,11 @@ public final class AirGuns {
 
     /** How many turrets a turreted card carries (the user's, 2026-11-25): large 5, medium 3, light (a gunboat) 2. */
     static int turretCount(AirCard card) {
-        return card.id.startsWith("large") ? 5 : card.id.startsWith("medium") ? 3 : 2;
+        return switch (size(card)) {
+            case "large" -> 5;
+            case "medium" -> 3;
+            default -> 2;
+        };
     }
 
     /** Blocks between a superfiring turret's middle and the lower one's before it. */

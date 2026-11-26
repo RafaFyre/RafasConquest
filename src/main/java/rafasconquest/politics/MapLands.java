@@ -285,6 +285,16 @@ public final class MapLands implements Lands {
     }
 
     @Override
+    public int levitite(int province) {
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null || province < 0 || province >= map.centres().size()) {
+            return 0;
+        }
+        rafasconquest.core.ProvinceMap.Centre c = map.centres().get(province);
+        return rafasconquest.core.LevititeVeins.of(server.overworld().getSeed(), c.x(), c.z()).richness();
+    }
+
+    @Override
     public List<Integer> cityCounties(int nation) {
         return map.cities().stream().filter(c -> owner(c.province()) == nation)
                 .sorted(java.util.Comparator.comparingInt((rafasconquest.core.SeatCities.City c) -> fort(c).half()).reversed())

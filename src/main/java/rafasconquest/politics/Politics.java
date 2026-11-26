@@ -340,6 +340,11 @@ public final class Politics {
         }
     }
 
+    /** Extra want for an average province's levitite vein; a rich one (purity 4, large) is worth about four times this. */
+    static final double LEVITITE_WANT = 0.5;
+    /** An average vein's raw levitite (about 1,200 ore blocks at purity 2). */
+    static final double LEVITITE_AVERAGE = 2400;
+
     /** A title worth fighting for: whose it mostly is, and how much the attacker wants it. */
     record Claim(Goal goal, int defender, double want) {
     }
@@ -525,6 +530,16 @@ public final class Politics {
         double share = mine / (double) provinces.size();
         double bridge = touched.size() > 1 ? 1 : 0;
         double want = 0.3 + 2.0 * enclosed + 1.5 * bridge + 1.0 * share;
+        if (lands.steamAge()) {
+            // levitite lifts airships: in the Steam and Levitite ages rich veins are worth a war
+            double levitite = 0;
+            for (int p : provinces) {
+                if (lands.owner(p) == defender) {
+                    levitite += lands.levitite(p);
+                }
+            }
+            want += LEVITITE_WANT * levitite / LEVITITE_AVERAGE;
+        }
         return new Claim(goal, defender, want);
     }
 

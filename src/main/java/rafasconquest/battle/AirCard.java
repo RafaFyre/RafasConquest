@@ -28,6 +28,10 @@ public final class AirCard {
     public static final AirCard LARGE_TURRETED = builtIn("large_turreted");
     public static final AirCard MEDIUM_TURRETED = builtIn("medium_turreted");
     public static final AirCard LIGHT_TURRETED = builtIn("light_turreted");
+    /** Levitite Age gunships: levitite cores, no balloon; fast, with momentum, fighting from a foe's weaker side. */
+    public static final AirCard LEVITITE_CORVETTE = builtIn("levitite_corvette");
+    public static final AirCard LEVITITE_FRIGATE = builtIn("levitite_frigate");
+    public static final AirCard LEVITITE_CRUISER = builtIn("levitite_cruiser");
 
     public final String id;
     private boolean builtIn;
@@ -62,8 +66,26 @@ public final class AirCard {
      * lays it out by card.
      */
     public String style = "";
-    /** Its balloon: "hanging", the ship hung under it on chains; "riding", the ship sitting on it ({@code style.AirBalloons}). */
+    /**
+     * Its balloon: "hanging", the ship hung under it on chains; "riding", the ship sitting on it; "levitite", no balloon
+     * but levitite cores down its keel (a Levitite Age gunship) ({@code style.AirBalloons}).
+     */
     public String balloon = "hanging";
+    /**
+     * How fast it can change its velocity, blocks a second each second; 0: at once (a balloon ship's old helm). A
+     * levitite hull carries its momentum: it drifts and swings wide, HighFleet-style.
+     */
+    public double accel = 0;
+    /**
+     * Its armour on top and underneath (1 = ordinary; more is thicker). Captains fight a foe from its weaker side, {@link
+     * #duelGap} blocks above or below it; 0 gap: it keeps its own height.
+     */
+    public double armourTop = 1, armourBelly = 1, duelGap = 0;
+
+    /** Whether it is a Levitite Age gunship (levitite cores, no balloon). */
+    public boolean levitite() {
+        return "levitite".equalsIgnoreCase(balloon);
+    }
 
     private AirCard(String id) {
         this.id = id;
