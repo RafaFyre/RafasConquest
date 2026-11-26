@@ -371,6 +371,8 @@ final class BattleShips {
             // told by a board of its own, so missiles, flak and fighters know friend from foe.
             AirshipLink.Craft craft = new AirshipLink.Craft(sub.getUniqueId(), card, 0);
             craft.passive = true;
+            craft.sail = (byte) h.sail();
+            craft.stripe = (byte) h.stripe();
             craft.board = new net.minecraft.core.BlockPos(SIDE_BOARD + h.side(), 0, battle.hashCode());
             craft.last = new net.minecraft.world.phys.Vec3(hull.x(), h.air(), hull.z());
             AirshipLink.crafts.put(sub.getUniqueId(), craft);

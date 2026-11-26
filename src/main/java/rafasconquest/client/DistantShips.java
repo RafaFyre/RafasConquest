@@ -271,6 +271,12 @@ final class DistantShips {
             if (levitite) {
                 rafasconquest.bridge.SableLink.encase(parts);
             }
+            if (card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER) {
+                // Its fighters parked on its deck, as the real one's are, not iron cased (the user's, 2026-11-26). A far carrier
+                // is no real one, and only a real one launches, so all six are aboard (CarrierWings.FIGHTERS).
+                // shortcut: a real one past this client's sight that has launched still shows them; send its count if that shows.
+                rafasconquest.style.CarrierDeck.fighters(6, DyeColor.byId(ship.sail()), DyeColor.byId(ship.stripe())).forEach(parts::addAll);
+            }
             // Each deck gun's cannon comes out of the hull, drawn turned to its aim; its mount block stays.
             List<Gun> out = new ArrayList<>();
             java.util.Set<Long> cannonCells = new java.util.HashSet<>();

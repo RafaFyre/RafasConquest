@@ -93,7 +93,9 @@ final class CarrierWings {
     static void tick(ServerLevel level) {
         long now = level.getGameTime();
         for (AirshipLink.Craft c : AirshipLink.crafts.values()) {
-            if (c.card.kind == AirCard.Kind.CARRIER && c.last != null && foe(c) != null && now >= nextLaunch.getOrDefault(c.id, 0L)) {
+            // A battle's carrier launches as the battle begins (the user's, 2026-11-26); any other once it has a foe.
+            boolean go = c.passive ? RecruitsBattle.fighting() : foe(c) != null;
+            if (c.card.kind == AirCard.Kind.CARRIER && c.last != null && go && now >= nextLaunch.getOrDefault(c.id, 0L)) {
                 int n = launch(level, c);
                 nextLaunch.put(c.id, now + (n % SQUAD == 0 ? SQUAD_EVERY : LAUNCH_EVERY)); // a squad close together, then a pause
             }
@@ -115,6 +117,55 @@ final class CarrierWings {
                 fly(level, j, sub, carrier, 1 / 20.0);
             }
         }
+        if (now % 10 == 0) {
+            sendFar(level);
+        }
+    }
+
+    /** The battle's fighters' view, as a sky battle's (SkyFigures): one id of its own, never a sky battle's. */
+    private static final long FAR_VIEW = Long.MIN_VALUE;
+    private static boolean farSent;
+
+    /**
+     * An air battle's fighters in flight to the players about them, as a sky battle's craft are: each marked real, so a
+     * client draws its sprite only where it has no Sable body there (past its render distance), where before it vanished.
+     */
+    private static void sendFar(ServerLevel level) {
+        List<Jet> shown = new ArrayList<>();
+        byte[] dyes = new byte[4];
+        for (Jet j : jets) {
+            AirshipLink.Craft c = AirshipLink.crafts.get(j.carrier);
+            if (c != null && c.passive && j.downed < 0 && j.age >= RISE) {
+                int side = side(c);
+                dyes[side * 2] = c.sail;
+                dyes[side * 2 + 1] = c.stripe;
+                shown.add(j);
+            }
+        }
+        if (shown.isEmpty() && !farSent) {
+            return;
+        }
+        farSent = !shown.isEmpty(); // an empty view once, to take them away
+        short[] row = new short[shown.size()];
+        byte[] kind = new byte[shown.size()];
+        float[] at = new float[shown.size() * 3];
+        for (int i = 0; i < shown.size(); i++) {
+            Jet j = shown.get(i);
+            row[i] = (short) (j.body.hashCode() & 0x7FFF); // shortcut: a row from its body, for easing between sendings; a clash only jumps a sprite
+            kind[i] = (byte) (3 | side(AirshipLink.crafts.get(j.carrier)) << 2 | 8);
+            at[i * 3] = (float) j.x;
+            at[i * 3 + 1] = (float) j.y;
+            at[i * 3 + 2] = (float) j.z;
+        }
+        rafasconquest.net.ConquestNetwork.SkyView view = new rafasconquest.net.ConquestNetwork.SkyView(FAR_VIEW, dyes, row, kind, at);
+        for (net.minecraft.server.level.ServerPlayer p : level.players()) {
+            rafasconquest.net.ConquestNetwork.skyView(p, view);
+        }
+    }
+
+    /** A battle craft's side (0 or 1), from the stand-in board BattleShips gave it. */
+    private static int side(AirshipLink.Craft c) {
+        return c.board == null ? 0 : Math.floorMod(c.board.getX() - BattleShips.SIDE_BOARD, 2);
     }
 
     // ---- hits: rounds, flak and blasts on fighters ----
@@ -234,7 +285,7 @@ final class CarrierWings {
             return t;
         }
         AirshipLink.Craft best = null;
-        double near = FOE_REACH * FOE_REACH;
+        double near = c.passive ? Double.MAX_VALUE : FOE_REACH * FOE_REACH; // a battle's fighters go for its foes wherever they are
         for (AirshipLink.Craft o : AirshipLink.crafts.values()) {
             if (o.last != null && !LevititeMissiles.sameSide(o.id, c.id) && o.last.distanceToSqr(c.last) < near) {
                 near = o.last.distanceToSqr(c.last);

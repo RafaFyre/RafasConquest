@@ -53,6 +53,8 @@ public final class AirshipLink {
         UUID leader;
         /** A battle's ship that the battle steers (BattleShips): known here for its missiles, fighters and side, never flown by us. */
         boolean passive;
+        /** A battle's ship's banner dyes (its fighters' far sprites take them). */
+        byte sail, stripe;
         /** The velocity it was last flown at {x, y, z} (its momentum, kept apart from gravity: Airships.flown); null until flown. */
         double[] flown;
 

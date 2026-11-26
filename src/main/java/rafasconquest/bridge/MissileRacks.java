@@ -167,6 +167,9 @@ final class MissileRacks {
             AirshipLink.Craft craft = AirshipLink.crafts.get(r.craft);
             ServerSubLevel self = body(container, r);
             ServerSubLevel hull = craft != null && container.getSubLevel(craft.body) instanceof ServerSubLevel h && !h.isRemoved() ? h : null;
+            if (self != null && hull != null && self.getUniqueId().equals(hull.getUniqueId())) {
+                return true; // Sable rebuilt the ship with this missile as part of it: nothing separate left to hold
+            }
             if (craft == null) {
                 if (self != null) {
                     container.removeSubLevel(self, SubLevelRemovalReason.REMOVED);
@@ -216,6 +219,9 @@ final class MissileRacks {
                 continue;
             }
             ServerSubLevel self = body(container, r);
+            if (self != null && self.getUniqueId().equals(hull.getUniqueId())) {
+                continue; // the hull itself (see tick)
+            }
             RigidBodyHandle body = self == null ? null : RigidBodyHandle.of(self);
             if (body == null || !body.isValid()) {
                 continue;

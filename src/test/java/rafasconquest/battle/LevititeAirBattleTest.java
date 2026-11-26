@@ -13,6 +13,15 @@ class LevititeAirBattleTest {
         assertEquals("levitite_corvette", AirGuns.styled("light_turreted", "levitite"));
     }
 
+    /** A Levitite fleet in layers by kind, three deep within one; anything else on the battle's line. */
+    @Test
+    void levititeShipsFlyInLayers() {
+        assertEquals(0, AirGuns.layer("levitite_corvette", 3));
+        assertEquals(40 + 16, AirGuns.layer("levitite_cruiser", 4));
+        assertEquals(135 + 32, AirGuns.layer("levitite_carrier", -1), "a negative id still lands in one of the three");
+        assertEquals(0, AirGuns.layer("large_turreted", 7));
+    }
+
     /** A Levitite air army: a carrier and a missile boat for every six gunships, one of each at least; none outside the age. */
     @Test
     void anAirArmyGetsCarriersAndMissileBoats() {

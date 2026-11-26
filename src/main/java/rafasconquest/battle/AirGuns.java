@@ -105,6 +105,24 @@ public final class AirGuns {
     }
 
     /**
+     * A Levitite air battle's ship's height over the battle's line, by its hull {@code hull} (the user's, 2026-11-26: the
+     * fleet in three dimensions): each kind its layer, as a sky battle's (Politics.DEEP: corvettes low, cruisers the middle,
+     * frigates over, missile boats higher, carriers highest; lifted so the lowest is the line itself), and within a kind
+     * three deep, 16 apart, by ship id {@code ship}. 0 for any other ship.
+     */
+    public static double layer(String hull, int ship) {
+        double kind = switch (hull) {
+            case "levitite_corvette" -> 0;
+            case "levitite_cruiser" -> 40;
+            case "levitite_frigate" -> 75;
+            case "levitite_missile_boat" -> 90;
+            case "levitite_carrier" -> 135;
+            default -> -1;
+        };
+        return kind < 0 ? 0 : kind + Math.floorMod(ship, 3) * 16;
+    }
+
+    /**
      * The card id of airship card {@code id}'s size (large, medium or light) in {@code style} ("" or "classic": the plain
      * card): {@code large_turreted}, say.
      */

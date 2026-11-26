@@ -54,7 +54,10 @@ public final class FarBlasts {
     public static void onJoin(EntityJoinLevelEvent event) {
         Entity e = event.getEntity();
         // No spent casings: the empty cartridges any autocannon or machine gun throws out never land.
-        if (e instanceof net.minecraft.world.entity.item.ItemEntity item && item.getItem().is(SPENT_CASINGS)) {
+        // Nor, in an air battle, any drop no player threw: shattered hull blocks fall hundreds of blocks and Sable
+        // loads every chunk they pass through on the server thread (Spark 2026-11-26: 43% of the tick, 26 s stalls).
+        if (e instanceof net.minecraft.world.entity.item.ItemEntity item && (item.getItem().is(SPENT_CASINGS)
+                || RecruitsBattle.airborne() && !(item.getOwner() instanceof net.minecraft.world.entity.player.Player))) {
             event.setCanceled(true);
             return;
         }

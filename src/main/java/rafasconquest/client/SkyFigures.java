@@ -129,10 +129,10 @@ public final class SkyFigures {
             double t = Math.min(1, (now - two[1].at()) / 1e9 / SENT_EVERY);
             Map<Short, Integer> before = two[0] == null ? Map.of() : index(two[0].view().row());
             for (int i = 0; i < next.row().length; i++) {
-                if ((next.kind()[i] & 8) != 0) {
-                    continue; // flown as a real Sable craft: Sable draws it
-                }
                 double x = next.at()[i * 3], y = next.at()[i * 3 + 1], z = next.at()[i * 3 + 2];
+                if ((next.kind()[i] & 8) != 0 && Math.hypot(x - eye.x, z - eye.z) < renderBlocks - 16) {
+                    continue; // flown as a real Sable craft this client has: Sable draws it (past render distance it has none: ours)
+                }
                 Integer j = before.get(next.row()[i]);
                 if (j != null) {
                     float[] was = two[0].view().at();
