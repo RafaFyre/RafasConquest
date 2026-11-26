@@ -39,6 +39,8 @@ import java.util.UUID;
 public final class AutoRounds {
     /** How far (blocks) round news is sent to players, as far blasts are; how near a ship's middle must be to be looked at. */
     static final double FAR = FarBlasts.FAR, SHIP_REACH = 160;
+    /** A fighter's or missile's half size, blocks: a fuze or burst reaches it this much further than its middle. */
+    static final double AIR_SIZE = 4;
 
     private static final class Round {
         final double[] r; // x y z vx vy vz
@@ -123,10 +125,21 @@ public final class AutoRounds {
         // Its first tick strikes no ship nor anyone: clear of its own gun, its crew and (fired off a ship's plot or not) its hull.
         boolean clear = r.age > 1;
         Object[] ship = clear ? SableLink.clipShips(level, from, reach, r.shooter, SHIP_REACH) : null;
+        UUID body = null;
         if (ship != null && ((Vec3) ship[1]).distanceToSqr(from) < best) {
             hitAt = (Vec3) ship[1];
             best = hitAt.distanceToSqr(from);
             block = (BlockPos) ship[0]; // in the ship's plot, where its blocks are
+            body = (UUID) ship[2];
+        }
+        // Flak's proximity fuze also wakes by a fighter or a missile it passes (small, fast: their blocks are easily missed).
+        if (clear && r.flak) {
+            Vec3 near = AirThreats.nearPath(level, from, reach, RoundFlight.FUZE_REACH + AIR_SIZE, r.shooter);
+            if (near != null && near.distanceToSqr(from) < best) {
+                hitAt = near;
+                best = near.distanceToSqr(from);
+                block = null;
+            }
         }
         for (Entity e : !clear ? List.<Entity>of() : level.getEntities((Entity) null, new AABB(from, reach).inflate(1),
                 e -> e instanceof LivingEntity l && l.isAlive() && !e.isSpectator())) {
@@ -147,6 +160,8 @@ public final class AutoRounds {
         }
         if (victim != null) {
             victim.hurt(level.damageSources().generic(), (float) r.damage);
+        } else if (body != null && AirThreats.struck(level, body, r.damage)) {
+            // a fighter (its hits) or a missile (downed): their blocks are left be
         } else if (block != null) {
             var state = level.getBlockState(block);
             if (RoundFlight.breaks(state.getDestroySpeed(level, block), r.penetration)) {
@@ -168,6 +183,7 @@ public final class AutoRounds {
                 e.hurt(level.damageSources().explosion(null, null), (float) hurt);
             }
         }
+        AirThreats.burst(level, at, RoundFlight.BURST_REACH + AIR_SIZE, r.damage); // fighters and missiles in it
         end(level, at, 1);
     }
 

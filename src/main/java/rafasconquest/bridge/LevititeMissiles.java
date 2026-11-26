@@ -14,7 +14,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
-import rafasconquest.battle.Calibre;
 import rafasconquest.battle.Missiles;
 import rafasconquest.net.LevititeNet;
 
@@ -42,10 +41,14 @@ final class LevititeMissiles {
      * user's 2026-11-25. Four TNTs' worth.
      */
     static final float MISSILE_BLAST = 16f;
+    /** How far (blocks) a missile's blast reaches fighters, and its damage to one at its heart (a fighter has 20). */
+    static final double BLAST_REACH = 14, BLAST_DAMAGE = 60;
+    /** A missile after a fighter bursts when it passes this near it (blocks): inside its blast's heart. */
+    static final double FIGHTER_FUZE = 8;
     /** Seconds a launched missile climbs straight up out of its cell, and its speed leaving it (blocks a second). */
     private static final double CLIMB = 0.6, LEAVE = 12;
     /** A missile boat (a card carrying this many or more) fires through the battle: one every this many ticks, at its target or the nearest foe. */
-    private static final int SUPPORT_MISSILES = 10, SUPPORT_EVERY = 20 * 6;
+    static final int SUPPORT_MISSILES = 10, SUPPORT_EVERY = 20 * 6;
     /** Each real missile in flight: its Sable body. */
     private static final java.util.Map<Missiles.Missile, UUID> REAL = new java.util.HashMap<>();
 
@@ -70,13 +73,8 @@ final class LevititeMissiles {
         if (MISSILES.flying().isEmpty()) {
             return;
         }
-        List<Missiles.Defence> defence = new ArrayList<>();
-        for (AirshipLink.Craft c : AirshipLink.crafts.values()) {
-            if (c.last != null) {
-                int[] guns = guns(c.id);
-                defence.add(new Missiles.Defence(c.id, c.last.x, c.last.y, c.last.z, guns[0], guns[1]));
-            }
-        }
+        // No numbered point defence: ships' autocannons fire real flak at missiles now (BigGuns, AirThreats), 2026-11-26.
+        List<Missiles.Defence> defence = List.of();
         for (Missiles.Event e : MISSILES.step(1 / 20.0, LevititeMissiles::where, defence, LevititeMissiles::sameSide, RANDOM)) {
             Missiles.Missile m = e.missile();
             ServerSubLevel real = realBody(level, m);
@@ -84,6 +82,7 @@ final class LevititeMissiles {
             switch (e.what()) {
                 case "hit" -> {
                     level.explode(null, at.x, at.y, at.z, real != null ? MISSILE_BLAST : BLAST, Level.ExplosionInteraction.BLOCK);
+                    CarrierWings.burst(level, new Vec3(at.x, at.y, at.z), BLAST_REACH, BLAST_DAMAGE);
                 }
                 case "shot down", "burst" -> {
                     level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0, 0, 0, 0);
@@ -102,12 +101,14 @@ final class LevititeMissiles {
 
     /** An AI levitite ship with a foe: a heat-seeker between volleys, an anti-air missile at whatever comes for it. */
     private static void ai(ServerLevel level, AirshipLink.Craft c, long now) {
-        // A missile boat fires through the battle in support, at its target or the nearest foe; any other between its volleys.
+        // A missile boat fires through the battle in support, at its target or the nearest foe, a ship or a fighter alike
+        // (the user's, 2026-11-26); any other between its volleys, at its target.
         boolean support = c.card.missiles >= SUPPORT_MISSILES;
         if (c.missilesLeft > 0 && now >= c.nextMissile && (support || c.target != null && BigGuns.reloading(c.id))) {
-            AirshipLink.Craft foe = AirshipLink.crafts.get(c.target != null ? c.target : support ? nearest(c) : null);
-            if (foe != null && foe.last != null && foe.last.distanceTo(c.last) < LAUNCH_REACH) {
-                launch(level, c, Missiles.Kind.HEAT, foe.id);
+            UUID foe = c.target != null ? c.target : support ? supportTarget(c) : null;
+            double[] at = foe == null ? null : where(foe);
+            if (at != null && c.last.distanceToSqr(at[0], at[1], at[2]) < LAUNCH_REACH * LAUNCH_REACH) {
+                launch(level, c, Missiles.Kind.HEAT, foe);
                 c.nextMissile = now + (support ? SUPPORT_EVERY : HEAT_EVERY);
             }
         }
@@ -185,6 +186,26 @@ final class LevititeMissiles {
         }
     }
 
+    /** A missile boat's target: the nearest enemy, ship or fighter alike, within its missiles' reach; null if none. */
+    private static UUID supportTarget(AirshipLink.Craft c) {
+        UUID ship = nearest(c);
+        UUID jet = CarrierWings.enemyFighterBody(c.id, c.last, LAUNCH_REACH);
+        double[] s = ship == null ? null : where(ship), j = jet == null ? null : where(jet);
+        if (s == null || j == null) {
+            return s != null ? ship : jet;
+        }
+        return c.last.distanceToSqr(j[0], j[1], j[2]) < c.last.distanceToSqr(s[0], s[1], s[2]) ? jet : ship;
+    }
+
+    /** Where a missile boat holds off its foe (blocks), well back of the gun line, and the foe it holds off from: its target or the nearest enemy ship. */
+    static final double STANDOFF = 350;
+
+    static Vec3 supportFoe(AirshipLink.Craft c) {
+        UUID foe = c.target != null ? c.target : nearest(c);
+        double[] at = foe == null ? null : where(foe);
+        return at == null ? null : new Vec3(at[0], at[1], at[2]);
+    }
+
     private static UUID nearest(AirshipLink.Craft c) {
         UUID best = null;
         double near = LAUNCH_REACH * LAUNCH_REACH;
@@ -212,6 +233,52 @@ final class LevititeMissiles {
         Vector3d at = body.logicalPose().transformPosition(MissileRacks.middle(body), new Vector3d());
         double s = m.speed();
         return s < 1e-6 ? at.add(0, 1.5, 0) : at.add(m.vx / s * 1.5, m.vy / s * 1.5, m.vz / s * 1.5);
+    }
+
+    // ---- missiles shot down by real fire (AirThreats) ----
+
+    /** The nearest heat-seeker within {@code reach} of {@code from} fired by a side other than {@code ship}'s: {where, velocity a tick}; null if none. */
+    @org.jetbrains.annotations.Nullable
+    static Vec3[] enemyMissile(UUID ship, Vec3 from, double reach) {
+        Missiles.Missile best = null;
+        double near = reach * reach;
+        for (Missiles.Missile m : MISSILES.flying()) {
+            if (m.kind == Missiles.Kind.HEAT && !sameSide(ship, m.shooter)) {
+                double d = from.distanceToSqr(m.x, m.y, m.z);
+                if (d < near) {
+                    near = d;
+                    best = m;
+                }
+            }
+        }
+        return best == null ? null : new Vec3[]{new Vec3(best.x, best.y, best.z), new Vec3(best.vx / 20, best.vy / 20, best.vz / 20)};
+    }
+
+    /** The real missile whose body is {@code body}, shot down by a round; true if it was one. */
+    static boolean downBody(ServerLevel level, UUID body) {
+        for (java.util.Map.Entry<Missiles.Missile, UUID> e : new ArrayList<>(REAL.entrySet())) {
+            if (e.getValue().equals(body)) {
+                shotDown(level, e.getKey());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A burst at {@code at}: every heat-seeker within {@code reach} of it shot down. */
+    static void burst(ServerLevel level, Vec3 at, double reach) {
+        for (Missiles.Missile m : new ArrayList<>(MISSILES.flying())) {
+            if (m.kind == Missiles.Kind.HEAT && at.distanceToSqr(m.x, m.y, m.z) <= reach * reach) {
+                shotDown(level, m);
+            }
+        }
+    }
+
+    private static void shotDown(ServerLevel level, Missiles.Missile m) {
+        level.sendParticles(ParticleTypes.EXPLOSION, m.x, m.y, m.z, 1, 0, 0, 0, 0);
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, m.x, m.y, m.z, 8, 1, 1, 1, 0.02);
+        level.playSound(null, m.x, m.y, m.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 2, 1.4f);
+        drop(level, m);
     }
 
     /** Missile {@code m} gone from the sky: its body, if real, taken away too. */
@@ -245,6 +312,7 @@ final class LevititeMissiles {
             Vector3d tip = new Vector3d(middle).fma(1.5, dir);
             if (m.climb <= 0 && struck(level, m, tip, dir, s / 20)) {
                 level.explode(null, tip.x, tip.y, tip.z, MISSILE_BLAST, Level.ExplosionInteraction.BLOCK);
+                CarrierWings.burst(level, new Vec3(tip.x, tip.y, tip.z), BLAST_REACH, BLAST_DAMAGE); // fighters caught in it
                 drop(level, m);
                 continue;
             }
@@ -266,6 +334,14 @@ final class LevititeMissiles {
     /** Whether a missile's tip, or anywhere it reaches this tick ({@code ahead} blocks on), is in a ship's blocks or the ground. */
     private static boolean struck(ServerLevel level, Missiles.Missile m, Vector3d tip, Vector3d dir, double ahead) {
         var container = SubLevelContainer.getContainer(level);
+        // After a fighter: its proximity fuze bursts it when it passes near enough (a fighter is small and very fast).
+        double[] jet = m.target instanceof UUID id && !AirshipLink.crafts.containsKey(id) ? CarrierWings.where(id) : null;
+        if (jet != null) {
+            Vec3 a = new Vec3(tip.x, tip.y, tip.z), on = AirThreats.closest(a, a.add(dir.x * ahead, dir.y * ahead, dir.z * ahead), new Vec3(jet[0], jet[1], jet[2]));
+            if (on.distanceTo(new Vec3(jet[0], jet[1], jet[2])) <= FIGHTER_FUZE) {
+                return true;
+            }
+        }
         for (double d = 0; d <= ahead + 0.01; d += 0.5) {
             Vector3d p = new Vector3d(tip).fma(d, dir);
             if (!level.getBlockState(BlockPos.containing(p.x, p.y, p.z)).isAir()) {
@@ -290,7 +366,10 @@ final class LevititeMissiles {
     private static double[] where(Object target) {
         if (target instanceof UUID id) {
             AirshipLink.Craft c = AirshipLink.crafts.get(id);
-            return c == null || c.last == null ? null : new double[]{c.last.x, c.last.y, c.last.z};
+            if (c == null) {
+                return CarrierWings.where(id); // a fighter
+            }
+            return c.last == null ? null : new double[]{c.last.x, c.last.y, c.last.z};
         }
         if (target instanceof Missiles.Missile m) {
             return MISSILES.flying().contains(m) ? new double[]{m.x, m.y, m.z} : null;
@@ -308,17 +387,6 @@ final class LevititeMissiles {
         }
         AirshipLink.Craft a = AirshipLink.crafts.get(owner), b = AirshipLink.crafts.get(shooter);
         return a != null && b != null && (a.board != null && a.board.equals(b.board) || a.leader != null && a.leader.equals(b.leader));
-    }
-
-    /** Ship {@code ship}'s point defence: its light guns (autocannons) and its heavier ones, manned. */
-    private static int[] guns(UUID ship) {
-        int[] n = new int[2];
-        for (BigGuns.Gun g : BigGuns.guns.values()) {
-            if (g.ship.equals(ship) && g.gunner != null) {
-                n[g.calibre == Calibre.LIGHT ? 0 : 1]++;
-            }
-        }
-        return n;
     }
 
     /** Every missile to players near one, and each pilot whether one is locked on them and how near. */

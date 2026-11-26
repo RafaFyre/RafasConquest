@@ -32,6 +32,8 @@ public final class BigGuns {
      * its own ship. shortcut: guesses, until tuned in game.
      */
     private static final int RELOAD = 20 * 8;
+    /** How far (blocks) an autocannon looks for a fighter or missile to fire on. */
+    static final double AA_REACH = 220;
     /** Ticks between an autocannon's shots: its loader feeds a round in each (a guess, until tested). */
     private static final int AUTO_RELOAD = 10;
     private static final float ARC = 70;
@@ -58,6 +60,8 @@ public final class BigGuns {
         boolean armed, ready;
         int held, aim;
         Vec3 mark;
+        /** Whether it is laid on a fighter or a missile now (an autocannon's): it fires as it bears, out of its ship's volley. */
+        boolean air;
         float yaw, pitch;
         /** The last aim solution (yaw, pitch), kept between {@link #AIM_EVERY} solves; null: nothing to lay on. */
         float[] want;
@@ -132,6 +136,12 @@ public final class BigGuns {
     static boolean manned(BlockPos mount) {
         Gun g = guns.get(mount);
         return g != null && g.gunner != null;
+    }
+
+    /** Where the gun on {@code mount} is laid if it is on a fighter or missile now (its turret swings to it), else null. */
+    static Vec3 airMark(BlockPos mount) {
+        Gun g = mount == null ? null : guns.get(mount);
+        return g != null && g.air ? g.mark : null;
     }
 
     /** What ship {@code ship}'s guns fire on: the test order, else the ship its crews were ordered to fire on; or null. */
@@ -246,6 +256,16 @@ public final class BigGuns {
             return true;
         }
         if (aimNow) {
+            // An autocannon lays on what is fastest and nearest first: an enemy missile, else an enemy fighter (the user's,
+            // 2026-11-26), leading it; then on its ship's mark as any gun does.
+            Vec3[] air = g.auto && order == null ? AirThreats.target(g.ship, SableLink.outOfPlot(level, Vec3.atCenterOf(g.mount)), AA_REACH) : null;
+            g.air = air != null;
+            if (air != null) {
+                g.want = CannonLink.aimAt(level, g.mount, air[0], air[1], false);
+                g.mark = air[0];
+            }
+        }
+        if (aimNow && !g.air) {
             Vec3 mark = order != null ? order : AirshipLink.targetOf(level, g.ship);
             if (mark == null && !g.musters) {
                 mark = BattleShips.foeOf(g.ship); // a battle's airship: the nearest enemy one, at its deck
@@ -276,7 +296,7 @@ public final class BigGuns {
             g.aim = 0;
             return true;
         }
-        if (g.card.levitite()) {
+        if (g.card.levitite() && !g.air) {
             // HighFleet's rhythm: a dancer's guns wait for the full volley; every gun shows its red aim before it fires.
             g.held++;
             if (g.aim == 0) {

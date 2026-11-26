@@ -176,7 +176,10 @@ final class AirTurrets {
         double rel = wrap(yaw(self.logicalPose().orientation()) - shipYaw);
         double want = rel; // unmanned, it stands as it is
         if (t.lead != null && BigGuns.manned(t.lead)) {
-            Vec3 mark = BigGuns.mark(level, t.hull);
+            Vec3 mark = BigGuns.airMark(t.lead); // its gun on a fighter or missile: the turret swings to it
+            if (mark == null) {
+                mark = BigGuns.mark(level, t.hull);
+            }
             if (mark == null) {
                 mark = BattleShips.foeOf(t.hull); // a battle's airship: the nearest enemy one
             }

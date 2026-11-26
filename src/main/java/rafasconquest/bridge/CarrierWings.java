@@ -45,6 +45,8 @@ final class CarrierWings {
      * carrier {@link #ORBIT} off (no tighter than its turn allows at its speed).
      */
     private static final double BREAK = 60, OUT = 400, GUN_REACH = 180, GUN_CONE = 0.25, ORBIT = 400;
+    /** In a dogfight, how near (blocks) an enemy fighter may come before it breaks off a moment so as not to ram it. */
+    private static final double RAM = 25;
     /** A wingman's place off its leader: this far out to its side and back, a place further each. */
     private static final double WING = 15;
     /** Ticks between its bursts (a round from each gun): ten a second, as it closes fast. */
@@ -56,6 +58,10 @@ final class CarrierWings {
         double x, y, z, vx, vy, vz, age, out;
         /** Its squad (by launch) and place in it: 0 its leader, 1 and 2 its wingmen, left and right. */
         int squad, slot;
+        /** Its hits left (its card's), and seconds since it was shot down (below 0: flying). */
+        double hp = AirCard.FIGHTER.hits, downed = -1;
+        /** Where its guns are laid on now (its squad's mark: an enemy fighter or ship), or null. */
+        @Nullable Vector3d mark;
 
         Jet(UUID carrier, UUID body, double x, double y, double z, double vx, double vy, double vz) {
             this.carrier = carrier;
@@ -103,8 +109,121 @@ final class CarrierWings {
                 jets.remove(j);
                 continue;
             }
-            fly(level, j, sub, carrier, 1 / 20.0);
+            if (j.downed >= 0) {
+                fall(level, j, sub, 1 / 20.0);
+            } else {
+                fly(level, j, sub, carrier, 1 / 20.0);
+            }
         }
+    }
+
+    // ---- hits: rounds, flak and blasts on fighters ----
+
+    /** Seconds a downed fighter falls, burning, before it is gone; how hard it drops (blocks a second, each second). */
+    private static final double FALL = 8, DROP = 12;
+
+    /** Whether Sable body {@code body} is a fighter in flight. */
+    static boolean isJet(UUID body) {
+        return jets.stream().anyMatch(j -> j.body.equals(body));
+    }
+
+    /** {@code damage} to the fighter whose body is {@code body} (a round in it); true if it is one. */
+    static boolean damage(ServerLevel level, UUID body, double damage) {
+        for (Jet j : jets) {
+            if (j.body.equals(body)) {
+                hurt(level, j, damage);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A burst (flak, a missile) of {@code damage} at {@code at}: every fighter within {@code reach} takes its share, less further off. */
+    static void burst(ServerLevel level, Vec3 at, double reach, double damage) {
+        for (Jet j : new ArrayList<>(jets)) {
+            double d = at.distanceTo(new Vec3(j.x, j.y, j.z));
+            if (d < reach) {
+                hurt(level, j, damage * (1 - d / reach));
+            }
+        }
+    }
+
+    private static void hurt(ServerLevel level, Jet j, double damage) {
+        if (j.downed >= 0) {
+            return;
+        }
+        j.hp -= damage;
+        level.sendParticles(ParticleTypes.SMOKE, j.x, j.y, j.z, 4, 0.5, 0.5, 0.5, 0.02);
+        if (j.hp <= 0) {
+            j.downed = 0; // shot down: it falls burning
+            level.sendParticles(ParticleTypes.EXPLOSION, j.x, j.y, j.z, 1, 0, 0, 0, 0);
+            level.playSound(null, j.x, j.y, j.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 2, 1.2f);
+        }
+    }
+
+    /** A downed fighter: on along its way, dropping ever faster, smoke and flame behind; gone with a blast on the ground or after {@link #FALL}. */
+    private static void fall(ServerLevel level, Jet j, ServerSubLevel sub, double dt) {
+        j.downed += dt;
+        j.vy -= DROP * dt;
+        j.vx *= 1 - 0.3 * dt;
+        j.vz *= 1 - 0.3 * dt;
+        j.x += j.vx * dt;
+        j.y += j.vy * dt;
+        j.z += j.vz * dt;
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, j.x, j.y, j.z, 3, 0.3, 0.3, 0.3, 0.02);
+        level.sendParticles(ParticleTypes.FLAME, j.x, j.y, j.z, 2, 0.2, 0.2, 0.2, 0.02);
+        if (j.downed > FALL || j.y <= groundY(level, j) + 1) {
+            level.explode(null, j.x, j.y, j.z, 2f, Level.ExplosionInteraction.BLOCK);
+            SubLevelContainer.getContainer(level).removeSubLevel(sub, SubLevelRemovalReason.REMOVED);
+            jets.remove(j);
+            return;
+        }
+        steer(level, sub, j);
+    }
+
+    /** The nearest enemy fighter in flight within {@code reach} of {@code at}, for craft {@code side}'s side; null if none. */
+    @Nullable
+    private static Jet enemyJet(UUID side, Vector3d at, double reach) {
+        Jet best = null;
+        double near = reach * reach;
+        for (Jet o : jets) {
+            if (o.downed < 0 && o.age >= RISE && !LevititeMissiles.sameSide(o.carrier, side)) {
+                double d = at.distanceSquared(o.x, o.y, o.z);
+                if (d < near) {
+                    near = d;
+                    best = o;
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * For ship {@code ship}'s gunners (the user's, 2026-11-26: ship autocannons fire on fighters): the nearest enemy
+     * fighter within {@code reach} of {@code from}, {its middle, its velocity in blocks a tick}; null if none.
+     */
+    @Nullable
+    static Vec3[] enemyFighter(UUID ship, Vec3 from, double reach) {
+        Jet j = enemyJet(ship, new Vector3d(from.x, from.y, from.z), reach);
+        return j == null ? null : new Vec3[]{new Vec3(j.x, j.y, j.z), new Vec3(j.vx / 20, j.vy / 20, j.vz / 20)};
+    }
+
+    /** Where the fighter whose body is {@code body} is, or null (a missile's target). */
+    @Nullable
+    static double[] where(UUID body) {
+        for (Jet j : jets) {
+            if (j.body.equals(body) && j.downed < 0) {
+                return new double[]{j.x, j.y, j.z};
+            }
+        }
+        return null;
+    }
+
+    /** The nearest enemy fighter's body within {@code reach} of {@code at} for {@code side}, or null (a missile boat's target). */
+    @Nullable
+    static UUID enemyFighterBody(UUID side, Vec3 at, double reach) {
+        Jet j = enemyJet(side, new Vector3d(at.x, at.y, at.z), reach);
+        return j == null ? null : j.body;
     }
 
     /** The carrier's foe: its ordered target, else the nearest ship of another side within {@link #FOE_REACH}. */
@@ -170,7 +289,7 @@ final class CarrierWings {
             dir = new Vector3d(heading.x, 0.1, heading.z).normalize(); // ahead, as it was parked: along its carrier's bow run
         } else {
             Vector3d aim;
-            Jet lead = leader(j);
+            Jet lead = leader(j), enemy;
             if (lead != null) {
                 // A wingman: in echelon off its leader's quarter (its first wingman left, its second right), where it will be.
                 double h = Math.max(1e-6, Math.hypot(lead.vx, lead.vz)), fx = lead.vx / h, fz = lead.vz / h;
@@ -178,8 +297,21 @@ final class CarrierWings {
                 aim = new Vector3d(lead.x + lead.vx * 0.3 + fz * side + fx * back, lead.y + lead.vy * 0.3,
                         lead.z + lead.vz * 0.3 - fx * side + fz * back);
                 speed = Math.min(card.speed * 1.15, speed + card.speed * dt); // a little faster, to keep up
+                j.mark = lead.mark; // its guns on its leader's mark
+            } else if ((enemy = enemyJet(j.carrier, new Vector3d(j.x, j.y, j.z), FOE_REACH)) != null) {
+                // A dogfight: after the nearest enemy fighter, aimed where it will be; breaking off only short of ramming it.
+                double lead2 = Math.min(1, new Vector3d(enemy.x, enemy.y, enemy.z).distance(j.x, j.y, j.z) / Math.max(1, speed));
+                aim = new Vector3d(enemy.x + enemy.vx * lead2, enemy.y + enemy.vy * lead2, enemy.z + enemy.vz * lead2);
+                j.mark = new Vector3d(aim);
+                if (j.out > 0) {
+                    j.out -= dt;
+                    aim = new Vector3d(j.x + j.vx, j.y + 10, j.z + j.vz);
+                } else if (aim.distance(j.x, j.y, j.z) < RAM) {
+                    j.out = 0.5;
+                }
             } else if (foe != null) {
                 aim = new Vector3d(foe.last.x, foe.last.y + 6, foe.last.z);
+                j.mark = new Vector3d(aim);
                 double d = aim.distance(j.x, j.y, j.z);
                 if (j.out > 0) {
                     j.out -= dt; // past it: flying on before coming round
@@ -188,6 +320,7 @@ final class CarrierWings {
                     j.out = OUT / Math.max(1, speed); // its break-away, as far whatever its speed
                 }
             } else { // no foe: circling its carrier
+                j.mark = null;
                 double t = j.age * card.speed / ORBIT + j.squad * Math.PI; // the two squads on opposite sides
                 aim = new Vector3d(carrier.last.x + Math.cos(t) * ORBIT, carrier.last.y + 40, carrier.last.z + Math.sin(t) * ORBIT);
             }
@@ -195,8 +328,8 @@ final class CarrierWings {
                 aim.y = groundY(level, j) + 25; // never into the ground
             }
             dir = turn(new Vector3d(j.vx, j.vy, j.vz), aim.sub(j.x, j.y, j.z), Math.toRadians(card.turn) * dt);
-            if (foe != null && (lead != null ? lead.out <= 0 : j.out <= 0) && level.getGameTime() % BURST_EVERY == 0) {
-                guns(level, j, sub, heading, foe);
+            if (j.mark != null && (lead != null ? lead.out <= 0 : j.out <= 0) && level.getGameTime() % BURST_EVERY == 0) {
+                guns(level, j, sub, heading, j.mark);
             }
         }
         j.vx = dir.x * speed;
@@ -251,8 +384,8 @@ final class CarrierWings {
     }
 
     /** A burst, if its foe lies ahead within reach: a Big Cannons AP autocannon round from each of its guns (fire). */
-    private static void guns(ServerLevel level, Jet j, ServerSubLevel sub, Vector3d heading, AirshipLink.Craft foe) {
-        Vector3d to = new Vector3d(foe.last.x - j.x, foe.last.y - j.y, foe.last.z - j.z);
+    private static void guns(ServerLevel level, Jet j, ServerSubLevel sub, Vector3d heading, Vector3d mark) {
+        Vector3d to = new Vector3d(mark).sub(j.x, j.y, j.z);
         if (to.length() > GUN_REACH + 40 || heading.angle(to) > GUN_CONE) {
             return;
         }

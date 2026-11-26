@@ -314,7 +314,9 @@ public final class Sky {
                 // Airships: a station at three quarters of their guns' reach from their foe, off its beam, above it.
                 int f = foe[lead];
                 double dx = x[lead] - x[f], dz = z[lead] - z[f], d = Math.max(1, Math.hypot(dx, dz));
-                double reach = card[lead].gunRange * 0.75;
+                // A missile boat or a carrier holds well back of the gun line (the user's, 2026-11-26); others at three quarters of their guns' reach.
+                double reach = card[lead].kind == AirCard.Kind.CARRIER ? CARRIER_STANDOFF
+                        : card[lead].missiles >= SUPPORT_MISSILES ? SUPPORT_STANDOFF : card[lead].gunRange * 0.75;
                 double[] goal = goals.get(q);
                 if (card[lead].levitite()) {
                     // A Levitite squadron holds its station in three dimensions (the user's, 2026-11-26): its bearing off
@@ -343,6 +345,20 @@ public final class Sky {
     /** Squadron {@code q}'s station: {its turn off the line to its foe, its height over the foe}, in turn round the tables. */
     static double[] station(int q) {
         return new double[]{STATION_TURN[q % STATION_TURN.length], STATION_TIER[(q / 2 + q) % STATION_TIER.length]};
+    }
+
+    /** The nearest enemy in the fight, of any kind; -1 if none. */
+    private int nearestAny(int i) {
+        int best = -1;
+        double bestD = Double.MAX_VALUE;
+        for (int j = 0; j < n; j++) {
+            double d = sq(x[j] - x[i], y[j] - y[i], z[j] - z[i]);
+            if (side[j] != side[i] && prey(j) && d < bestD) {
+                bestD = d;
+                best = j;
+            }
+        }
+        return best;
     }
 
     /** The nearest foe in the fight: fighters go for fighters first, airships for airships first. */
@@ -543,6 +559,8 @@ public final class Sky {
     /** A missile boat (a card carrying this many or more): seconds between its missiles, as LevititeMissiles fires a real one's. */
     static final int SUPPORT_MISSILES = 10;
     static final double SUPPORT_EVERY = 6;
+    /** How far off its foe a missile boat and a carrier hold their stations; a missile's burst on a fighter it passes this near. */
+    static final double SUPPORT_STANDOFF = 350, CARRIER_STANDOFF = 500, FIGHTER_FUZE = 8;
     /** How long a rocket run rattles a ship, and how much likelier it is hit meanwhile. */
     static final double RATTLE = 6, RATTLED = 1.5;
     /** How much faster the bait runs ahead of its squadron. */
@@ -613,9 +631,10 @@ public final class Sky {
         if (fighter(i) || fleeing[side[i]]) {
             return;
         }
-        int f = foe[i];
+        // A missile boat fires at the nearest enemy, ship or fighter alike (the user's, 2026-11-26); any other at its foe.
+        int f = card[i].missiles >= SUPPORT_MISSILES ? nearestAny(i) : foe[i];
         if (missilesLeft[i] > 0 && time >= nextMissile[i] && f >= 0 && prey(f) && Math.sqrt(sq(x[f] - x[i], y[f] - y[i], z[f] - z[i])) < MISSILE_REACH) {
-            missiles.add(new double[]{i, f, x[i], y[i] + 2, z[i]});
+            missiles.add(new double[]{i, f, x[i], y[i] + 2, z[i], time});
             missilesLeft[i]--;
             nextMissile[i] = time + (card[i].missiles >= SUPPORT_MISSILES ? SUPPORT_EVERY : MISSILE_EVERY); // a missile boat fires through the battle
         }
@@ -682,8 +701,12 @@ public final class Sky {
                 it.remove();
                 continue;
             }
+            if (time - m[5] > Missiles.FUEL) {
+                it.remove(); // burnt out (a fighter it chased outran it)
+                continue;
+            }
             double step = Missiles.HEAT_SPEED * dt;
-            if (d <= Math.max(step, Missiles.HIT)) {
+            if (d <= Math.max(step, fighter(t) ? FIGHTER_FUZE : Missiles.HIT)) {
                 hp[t] -= Calibre.through(Missiles.DAMAGE, armour(card[t], -dy));
                 if (hp[t] <= 0) {
                     out[t] = 1;

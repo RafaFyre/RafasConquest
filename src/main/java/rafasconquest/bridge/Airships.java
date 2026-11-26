@@ -157,6 +157,17 @@ final class Airships {
             want[0] = round[0];
             want[2] = round[1];
         }
+        // A missile boat or a carrier holds well back of the gun line (the user's, 2026-11-26): off its foe, on its own side.
+        boolean support = c.card.missiles >= LevititeMissiles.SUPPORT_MISSILES || c.card.kind == AirCard.Kind.CARRIER;
+        Vec3 held = support && c.goal == null ? LevititeMissiles.supportFoe(c) : null;
+        if (held != null) {
+            double off = c.card.kind == AirCard.Kind.CARRIER ? CARRIER_STANDOFF : LevititeMissiles.STANDOFF;
+            double dx = at.x - held.x, dz = at.z - held.z, d = Math.max(1, Math.hypot(dx, dz));
+            double gx = held.x + dx / d * off - at.x, gz = held.z + dz / d * off - at.z, g = Math.hypot(gx, gz);
+            double pace = Math.min(c.card.speed, g * AirHelm.CATCH_UP);
+            want[0] = g < 1e-6 ? 0 : gx / g * pace;
+            want[2] = g < 1e-6 ? 0 : gz / g * pace;
+        }
         // A levitite gunship fights from its foe's weaker side: above a thin-topped foe, under a thin-bellied one.
         if (foe != null && c.goal == null && c.card.duelGap > 0) {
             AirshipLink.Craft enemy = AirshipLink.crafts.get(c.target);
@@ -194,6 +205,9 @@ final class Airships {
         apply(body, pose, c, want, yaw, velocity);
         return true;
     }
+
+    /** How far (blocks) a carrier holds off its foe: behind the missile boats. */
+    static final double CARRIER_STANDOFF = 500;
 
     /** Ticks a dodge holds one way before it breaks the other. */
     private static final int JINK_EVERY = 30;

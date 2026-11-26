@@ -302,7 +302,7 @@ public final class SableLink {
 
     /**
      * The first ship block a straight flight from {@code from} to {@code to} (world points) meets, ship {@code skip}'s
-     * aside: {its plot's block pos, the world point}; null if none. Ships whose middle is further than {@code reach} from
+     * aside: {its plot's block pos, the world point, the ship's body}; null if none. Ships whose middle is further than {@code reach} from
      * {@code from} aren't looked at.
      */
     @org.jetbrains.annotations.Nullable
@@ -334,7 +334,7 @@ public final class SableLink {
                     double d = hit.getLocation().distanceToSqr(a);
                     if (d < bestD) {
                         bestD = d;
-                        best = new Object[]{hit.getBlockPos(), pose.transformPosition(hit.getLocation())};
+                        best = new Object[]{hit.getBlockPos(), pose.transformPosition(hit.getLocation()), sub.getUniqueId()};
                     }
                 }
             }
