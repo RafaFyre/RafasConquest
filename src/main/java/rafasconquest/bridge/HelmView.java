@@ -35,16 +35,8 @@ final class HelmView {
             if (c.pilot == null || !(level.getPlayerByUUID(c.pilot) instanceof ServerPlayer p)) {
                 continue;
             }
-            AirshipLink.Craft foe = c.target == null ? null : AirshipLink.crafts.get(c.target);
-            if (foe == null && c.last != null) {
-                double best = NEAREST * NEAREST;
-                for (AirshipLink.Craft other : AirshipLink.crafts.values()) {
-                    if (other != c && other.last != null && other.last.distanceToSqr(c.last) < best) {
-                        best = other.last.distanceToSqr(c.last);
-                        foe = other;
-                    }
-                }
-            }
+            UUID foeId = target(c);
+            AirshipLink.Craft foe = foeId == null ? null : AirshipLink.crafts.get(foeId);
             int[] own = new int[3];
             byte[] ownCells = side(level, c, own);
             int[] theirs = new int[3];
@@ -116,6 +108,29 @@ final class HelmView {
             return Silhouette.ARMOUR;
         }
         return Silhouette.HULL;
+    }
+
+    /**
+     * The ship a pilot's monitor shows as their target: theirs if it fires on one, else the nearest ship that isn't in
+     * their own squadron; null with none near.
+     */
+    static UUID target(AirshipLink.Craft c) {
+        if (c.target != null && AirshipLink.crafts.containsKey(c.target)) {
+            return c.target;
+        }
+        if (c.last == null) {
+            return null;
+        }
+        UUID foe = null;
+        double best = NEAREST * NEAREST;
+        for (AirshipLink.Craft other : AirshipLink.crafts.values()) {
+            if (other != c && other.last != null && (c.pilot == null || !c.pilot.equals(other.leader))
+                    && other.last.distanceToSqr(c.last) < best) {
+                best = other.last.distanceToSqr(c.last);
+                foe = other.id;
+            }
+        }
+        return foe;
     }
 
     /** Where a pilot's ship is now, for anyone who needs it. */

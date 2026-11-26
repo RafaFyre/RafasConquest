@@ -49,6 +49,8 @@ public final class AirshipLink {
         /** Its missiles, anti-air missiles and flares left, and when (game ticks) its AI may next launch each. */
         int missilesLeft, aaLeft, flaresLeft;
         long nextMissile, nextAa;
+        /** The player whose squadron it flies in (a major or above at a helm), or null. */
+        UUID leader;
 
         Craft(UUID body, AirCard card, double bowYaw) {
             this.id = body;
@@ -195,13 +197,16 @@ public final class AirshipLink {
                                   java.util.List<RecruitsBattle.UnitOrder> orders, java.util.List<Vec3> places) {
         BlockPos board = opened.get(player.getUUID());
         ServerLevel level = player.serverLevel();
+        boolean mayCommand = rafasconquest.battle.AirRanks.commandsFromTable(Squadrons.rank(player));
         for (int k = 0; k < units.size(); k++) {
             int[] numbers = units.get(k);
             java.util.List<Integer> rest = new java.util.ArrayList<>();
             for (int n : numbers) {
                 Craft c = n >= FIRST_NUMBER ? byNumber(n) : null;
                 if (n >= FIRST_NUMBER) {
-                    if (c != null && c.board != null && (c.board.equals(board) || c.board.closerThan(player.blockPosition(), BOARD_REACH))) {
+                    if (!mayCommand) {
+                        player.displayClientMessage(net.minecraft.network.chat.Component.literal("Only a Colonel or above orders airships from the battle table"), true);
+                    } else if (c != null && c.board != null && (c.board.equals(board) || c.board.closerThan(player.blockPosition(), BOARD_REACH))) {
                         order(level, c, orders.get(k), places.get(k));
                     }
                 } else {
@@ -384,6 +389,7 @@ public final class AirshipLink {
             }
             GunCues.tick(level);
             HelmView.tick(level);
+            Squadrons.tick(level);
             LevititeMissiles.tick(level);
         } catch (LinkageError e) {
             crafts.clear();
@@ -406,7 +412,7 @@ public final class AirshipLink {
                     c.keys = 0;
                 }
             }
-            String said = Airships.helm(level, pos, state, player.getUUID());
+            String said = Airships.helm(level, pos, state, player.getUUID(), Squadrons.rank(player));
             if (said != null && pilotOf(player.getUUID()) == null) {
                 rafasconquest.net.LevititeNet.helmState(player, rafasconquest.net.LevititeNet.HelmState.NONE);
             }

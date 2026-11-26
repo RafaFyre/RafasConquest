@@ -252,7 +252,8 @@ final class Airships {
      * yet flown is taken as a levitite corvette, its bow the way the Helm faces. A message for the player, or null when
      * the Helm isn't on a Sable body.
      */
-    static String helm(ServerLevel level, BlockPos pos, net.minecraft.world.level.block.state.BlockState state, java.util.UUID player) {
+    static String helm(ServerLevel level, BlockPos pos, net.minecraft.world.level.block.state.BlockState state, java.util.UUID player,
+                       rafasconquest.character.Rank rank) {
         if (!(Sable.HELPER.getContaining(level, pos) instanceof ServerSubLevel sub) || sub.isRemoved()) {
             return null;
         }
@@ -267,6 +268,10 @@ final class Airships {
             c = new AirshipLink.Craft(sub.getUniqueId(), AirCard.LEVITITE_CORVETTE, Math.atan2(front.getStepX(), front.getStepZ()));
             AirshipLink.crafts.put(sub.getUniqueId(), c);
             SubLevelContainer.getContainer(level).addForceLoadTicket(sub, SubLevelLoadingTicketType.COMMAND_FORCED, net.minecraft.util.Unit.INSTANCE);
+        }
+        if (!player.equals(c.pilot) && !rafasconquest.battle.AirRanks.mayCaptain(rank, c.card)) {
+            return "A " + rank.title() + " serves as " + rafasconquest.battle.AirRanks.role(rank) + ": the " + c.card.name
+                    + " needs a " + rafasconquest.battle.AirRanks.captains(c.card).title() + " or above at its helm";
         }
         if (player.equals(c.pilot)) {
             c.pilot = null;
