@@ -124,6 +124,27 @@ final class CannonMounts {
      * cannon or it couldn't be loaded.
      */
     static boolean reload(ServerLevel level, BlockPos pos) {
+        return reload(level, pos, "createbigcannons:solid_shot");
+    }
+
+    /**
+     * The calibre class of the cannon on the mount at {@code pos}, from its blocks' ids (Calibre.of): a thick chamber
+     * super-heavy, a built-up one heavy, an autocannon light.
+     */
+    static rafasconquest.battle.Calibre calibre(ServerLevel level, BlockPos pos) {
+        PitchOrientedContraptionEntity entity = cannon(level, pos);
+        if (entity == null || !(entity.getContraption() instanceof AbstractMountedCannonContraption cannon)) {
+            return rafasconquest.battle.Calibre.MEDIUM;
+        }
+        List<String> ids = new java.util.ArrayList<>();
+        for (var info : cannon.getBlocks().values()) {
+            ids.add(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(info.state().getBlock()).toString());
+        }
+        return rafasconquest.battle.Calibre.of(ids);
+    }
+
+    /** As {@link #reload(ServerLevel, BlockPos)}, the shot before the cartridge {@code shell}, fuzed to burst on impact. */
+    static boolean reload(ServerLevel level, BlockPos pos, String shell) {
         PitchOrientedContraptionEntity entity = cannon(level, pos);
         if (entity == null || !(entity.getContraption() instanceof AbstractMountedCannonContraption cannon)) {
             return false;
@@ -157,7 +178,7 @@ final class CannonMounts {
                         block("big_cartridge").setValue(facing, along).setValue(filled, true), power));
             }
             if (slot.block().state().isAir()) {
-                slot.tryLoadingBlock(new StructureTemplate.StructureBlockInfo(front, block("solid_shot").setValue(facing, along), null));
+                slot.tryLoadingBlock(new StructureTemplate.StructureBlockInfo(front, shellBlock(shell).setValue(facing, along), fuzed(level, shell)));
             }
             for (BlockEntity be : cannon.presentBlockEntities.values()) {
                 if (be instanceof rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity breech
@@ -169,6 +190,28 @@ final class CannonMounts {
             return now.hasProperty(filled) && now.getValue(filled) && !slot.block().state().isAir();
         }
         return false;
+    }
+
+    /** A shell's block by id (createbigcannons:he_shell); solid shot when it isn't one. */
+    private static net.minecraft.world.level.block.state.BlockState shellBlock(String id) {
+        var b = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(id));
+        var state = b.map(net.minecraft.world.level.block.Block::defaultBlockState).orElse(null);
+        return state != null && state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING) ? state : block("solid_shot");
+    }
+
+    /**
+     * A fuzed shell's block data: an impact fuze in it (an HE or AP shell without one never bursts); none for shot.
+     * shortcut: the "Fuze" tag is Big Cannons' fuzed block entity's, as read from its saves; check a heavy gun's shells burst.
+     */
+    private static net.minecraft.nbt.CompoundTag fuzed(ServerLevel level, String shell) {
+        if (shell.endsWith("shot")) {
+            return null;
+        }
+        var fuze = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
+                .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("createbigcannons", "impact_fuze")));
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.put("Fuze", fuze.save(level.registryAccess()));
+        return tag;
     }
 
     /** Big cartridge power loaded into a fitted gun. shortcut: a guess (the cartridge's full power), until tested. */

@@ -334,10 +334,11 @@ final class BattleShips {
                 : rafasconquest.battle.AirGuns.of(card).stream().filter(g -> g.big() || !card.style.isEmpty()).toList();
         List<rafasconquest.battle.AirGuns.Turret> turrets = card == null ? List.of() : rafasconquest.battle.AirGuns.turrets(card);
         List<ServerSubLevel> turretBodies = new ArrayList<>();
-        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, SableLink.outfit(size(h), guns, turrets,
-                style == rafasconquest.style.AirBalloons.Style.RIDING ? "riding" : "hanging",
-                net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe())), h.nation(), h.air(),
-                turrets.stream().map(SableLink::turret).toList(), turretBodies);
+        rafasconquest.battle.Calibre calibre = card == null ? rafasconquest.battle.Calibre.MEDIUM : card.bigCalibre;
+        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, SableLink.refit(SableLink.outfit(size(h), guns, turrets,
+                card != null && card.levitite() ? "levitite" : style == rafasconquest.style.AirBalloons.Style.RIDING ? "riding" : "hanging",
+                net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe())), calibre), h.nation(), h.air(),
+                turrets.stream().map(t -> SableLink.refit(SableLink.turret(t), calibre)).toList(), turretBodies);
         if (sub == null) {
             return false;
         }

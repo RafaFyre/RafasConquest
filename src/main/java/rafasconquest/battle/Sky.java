@@ -431,7 +431,7 @@ public final class Sky {
             }
         }
         if (hits > 0) {
-            hp[f] -= hits * c.gunDamage;
+            hp[f] -= hits * Calibre.through(c.gunDamage, armour(card[f], dy));
             breakUntil[f] = time + BREAK_AWAY;
             if (hp[f] <= 0) {
                 out[f] = 1;
@@ -527,5 +527,16 @@ public final class Sky {
         order = Arrays.copyOf(order, size);
         cellX = Arrays.copyOf(cellX, size);
         cellZ = Arrays.copyOf(cellZ, size);
+    }
+
+    /** A levitite hull's armour, in damage taken off each hit, times its card's armour value. shortcut: a guess. */
+    static final double ARMOUR_POINTS = 4;
+
+    /**
+     * The armour a shot from {@code dy} below the target ({@code dy} the target's height less the shooter's) meets: its
+     * top when fired on from above, its belly from below. Only levitite hulls carry rated armour; others none (as before).
+     */
+    static double armour(AirCard target, double dy) {
+        return target.levitite() ? ARMOUR_POINTS * (dy < 0 ? target.armourTop : target.armourBelly) : 0;
     }
 }

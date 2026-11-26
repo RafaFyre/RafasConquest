@@ -81,6 +81,8 @@ public final class AirCard {
      * #duelGap} blocks above or below it; 0 gap: it keeps its own height.
      */
     public double armourTop = 1, armourBelly = 1, duelGap = 0;
+    /** Its Big Cannons' calibre class ({@link Calibre}): medium unless the card says heavy or super_heavy. */
+    public Calibre bigCalibre = Calibre.MEDIUM;
 
     /** Whether it is a Levitite Age gunship (levitite cores, no balloon). */
     public boolean levitite() {

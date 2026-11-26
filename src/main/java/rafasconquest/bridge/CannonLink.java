@@ -30,6 +30,18 @@ public final class CannonLink {
         return enabled;
     }
 
+    /** The calibre class of the cannon on the mount at {@code pos}, from its blocks; medium when it can't be read. */
+    public static rafasconquest.battle.Calibre calibre(ServerLevel level, BlockPos pos) {
+        if (!enabled) {
+            return rafasconquest.battle.Calibre.MEDIUM;
+        }
+        try {
+            return CannonMounts.calibre(level, pos);
+        } catch (LinkageError e) {
+            return rafasconquest.battle.Calibre.MEDIUM;
+        }
+    }
+
     /** The mount at {@code pos} (a ship's plot position for a mount aboard); null when none is there or it has no cannon. */
     public static Gun gun(ServerLevel level, BlockPos pos) {
         if (!enabled) {
@@ -171,11 +183,16 @@ public final class CannonLink {
 
     /** Reloads the assembled cannon on the mount at {@code pos} ({@link CannonMounts#reload}); false with none, or already loaded. */
     public static boolean reload(ServerLevel level, BlockPos pos) {
+        return reload(level, pos, "createbigcannons:solid_shot");
+    }
+
+    /** As above, with {@code shell} (a Big Cannons shell block id, fuzed to burst on impact) before the cartridge. */
+    public static boolean reload(ServerLevel level, BlockPos pos, String shell) {
         if (!enabled) {
             return false;
         }
         try {
-            return CannonMounts.reload(level, pos);
+            return CannonMounts.reload(level, pos, shell);
         } catch (LinkageError | IllegalArgumentException e) {
             RafasConquest.LOGGER.warn("Couldn't reload a Big Cannon", e);
             return false;

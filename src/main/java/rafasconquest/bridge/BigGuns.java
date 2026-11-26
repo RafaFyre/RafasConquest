@@ -49,6 +49,8 @@ public final class BigGuns {
         final float restYaw;
         /** An autocannon: a round a shot, fired and fed fast ({@link #AUTO_RELOAD}). */
         final boolean auto;
+        /** Its calibre class, read from its blocks: how fast it is laid and reloaded, and the shell its crew loads. */
+        rafasconquest.battle.Calibre calibre = rafasconquest.battle.Calibre.MEDIUM;
         float yaw, pitch;
         /** The last aim solution (yaw, pitch), kept between {@link #AIM_EVERY} solves; null: nothing to lay on. */
         float[] want;
@@ -93,7 +95,9 @@ public final class BigGuns {
     static void add(ServerLevel level, UUID ship, BlockPos mount, Direction along, AirCard card) {
         CannonLink.Gun gun = CannonLink.gun(level, mount);
         if (gun != null) {
-            guns.put(mount, new Gun(ship, mount, along, card, gun.yaw(), gun.pitch(), gun.auto()));
+            Gun g = new Gun(ship, mount, along, card, gun.yaw(), gun.pitch(), gun.auto());
+            g.calibre = CannonLink.calibre(level, mount);
+            guns.put(mount, g);
         }
     }
 
@@ -198,10 +202,10 @@ public final class BigGuns {
         // The loader reloads; with none at the gun, it stays as it is.
         if (loader != null && g.reload > 0 && --g.reload == 0) {
             // From his pack, which never runs dry: a cartridge and a shot for each loading; tried again shortly if it fails.
-            stock(loader, g.auto);
-            g.loaded = CannonLink.reload(level, g.mount);
+            stock(loader, g);
+            g.loaded = CannonLink.reload(level, g.mount, g.calibre.shell);
             if (g.loaded) {
-                for (String id : g.auto ? AUTO_AMMO : BIG_AMMO) {
+                for (String id : ammo(g)) {
                     take(loader, id);
                 }
             } else {
@@ -228,8 +232,9 @@ public final class BigGuns {
         }
         float wantPitch = (float) Math.max(g.card.minElevation, Math.min(g.card.maxElevation, want[1]));
         float wasYaw = g.yaw, wasPitch = g.pitch;
-        g.yaw += Math.max(-SLEW, Math.min(SLEW, net.minecraft.util.Mth.wrapDegrees(want[0] - g.yaw)));
-        g.pitch += Math.max(-SLEW, Math.min(SLEW, wantPitch - g.pitch));
+        float slew = g.calibre.slew; // the bigger the gun, the slower it is laid (HighFleet's rule)
+        g.yaw += Math.max(-slew, Math.min(slew, net.minecraft.util.Mth.wrapDegrees(want[0] - g.yaw)));
+        g.pitch += Math.max(-slew, Math.min(slew, wantPitch - g.pitch));
         if (g.yaw != wasYaw || g.pitch != wasPitch) { // each lay sends the mount to every player near: only when it moves
             CannonLink.lay(level, g.mount, g.yaw, g.pitch);
         }
@@ -241,7 +246,7 @@ public final class BigGuns {
                 traceRound(level, g, before);
             }
             g.loaded = false;
-            g.reload = g.auto ? AUTO_RELOAD : RELOAD;
+            g.reload = g.auto ? AUTO_RELOAD : g.calibre.reload;
         }
         return true;
     }
@@ -301,9 +306,14 @@ public final class BigGuns {
     private static final String[] AUTO_AMMO = {"createbigcannons:autocannon_cartridge"};
     private static final int STOCK = 16, LOW = 4;
 
-    /** Tops up {@code loader}'s pack of cartridges and shot: a bottomless supply. */
-    private static void stock(AbstractRecruitEntity loader, boolean auto) {
-        for (String id : auto ? AUTO_AMMO : BIG_AMMO) {
+    /** What gun {@code g}'s loader puts in for each loading: a big cartridge and its calibre's shell, or an autocannon's round. */
+    private static String[] ammo(Gun g) {
+        return g.auto ? AUTO_AMMO : new String[]{BIG_AMMO[0], g.calibre.shell};
+    }
+
+    /** Tops up {@code loader}'s pack of cartridges and shells for gun {@code g}: a bottomless supply. */
+    private static void stock(AbstractRecruitEntity loader, Gun g) {
+        for (String id : ammo(g)) {
             net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id));
             if (item == net.minecraft.world.item.Items.AIR) {
                 continue;
@@ -352,7 +362,7 @@ public final class BigGuns {
         engineer.setMoral(100);
         engineer.setHoldPos(post);
         engineer.setFollowState(3);
-        stock(engineer, false); // an autocannon loader gets his rounds at his first reload // a loader's pack; a gunner carries it too, should he take over
+        // his pack is filled at his first reload, with his gun's calibre of shell
         if (!level.addFreshEntity(engineer)) {
             return null;
         }

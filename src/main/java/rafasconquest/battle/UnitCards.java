@@ -273,6 +273,7 @@ public final class UnitCards {
         c.armourTop = Math.max(0, num(o, "armour_top", c.armourTop));
         c.armourBelly = Math.max(0, num(o, "armour_belly", c.armourBelly));
         c.duelGap = Math.max(0, num(o, "duel_gap", c.duelGap));
+        c.bigCalibre = Calibre.parse(str(o, "big_calibre", c.bigCalibre.name()), c.bigCalibre);
         c.groundDamage = Math.max(0, num(o, "ground_damage", c.groundDamage));
         c.groundReload = Math.max(0.5, num(o, "ground_reload", c.groundReload));
         c.groundShells = Math.max(0, (int) num(o, "ground_shells", c.groundShells));

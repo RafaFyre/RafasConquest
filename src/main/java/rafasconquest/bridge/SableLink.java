@@ -336,7 +336,39 @@ public final class SableLink {
         List<rafasconquest.battle.AirGuns.Turret> turrets = rafasconquest.battle.AirGuns.turrets(card);
         List<ShipHulls.Part> parts = new java.util.ArrayList<>(outfit(size, guns, turrets, card.balloon, sail, stripe));
         turrets.forEach(t -> parts.addAll(turret(t))); // a battle's craft's turrets stand fast, part of it
-        return parts;
+        return refit(parts, card.bigCalibre);
+    }
+
+    /**
+     * Its Big Cannons made {@code calibre} (the user's mapping): a heavy gun's chamber Big Cannons' built-up one, a
+     * super-heavy's the thick one, and their barrels built-up; medium and light stay as they are.
+     */
+    public static List<ShipHulls.Part> refit(List<ShipHulls.Part> parts, rafasconquest.battle.Calibre calibre) {
+        if (calibre != rafasconquest.battle.Calibre.HEAVY && calibre != rafasconquest.battle.Calibre.SUPER_HEAVY) {
+            return parts;
+        }
+        String chamber = calibre == rafasconquest.battle.Calibre.HEAVY ? "built_up_steel_cannon_chamber" : "thick_steel_cannon_chamber";
+        List<ShipHulls.Part> out = new java.util.ArrayList<>(parts.size());
+        for (ShipHulls.Part p : parts) {
+            var key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(p.state().getBlock());
+            String to = !"createbigcannons".equals(key.getNamespace()) ? null
+                    : key.getPath().equals("steel_cannon_chamber") ? chamber
+                    : key.getPath().equals("steel_cannon_barrel") ? "built_up_steel_cannon_barrel" : null;
+            var swap = to == null ? java.util.Optional.<net.minecraft.world.level.block.Block>empty()
+                    : net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("createbigcannons", to));
+            if (swap.isEmpty()) {
+                out.add(p);
+                continue;
+            }
+            var state = swap.get().defaultBlockState();
+            var facing = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+            if (p.state().hasProperty(facing) && state.hasProperty(facing)) {
+                state = state.setValue(facing, p.state().getValue(facing));
+            }
+            out.add(new ShipHulls.Part(p.x(), p.y(), p.z(), state));
+        }
+        return out;
     }
 
     /**
