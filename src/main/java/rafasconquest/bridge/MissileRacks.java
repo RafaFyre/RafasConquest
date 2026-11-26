@@ -194,6 +194,9 @@ final class MissileRacks {
             if (each instanceof ServerSubLevel sub && !sub.isRemoved() && sub.getUserDataTag() != null && sub.getUserDataTag().contains(TAG)
                     && !ours.contains(sub.getUserDataTag().getString(TAG)) && !flying.contains(sub.getUniqueId())) {
                 strays.add(sub);
+            } else if (each instanceof ServerSubLevel sub && !sub.isRemoved() && sub.getUserDataTag() != null
+                    && sub.getUserDataTag().contains(SkyMissiles.TAG) && !SkyMissiles.flying(sub.getUniqueId())) {
+                strays.add(sub); // a sky battle's missile left from before
             }
         }
         strays.forEach(s -> container.removeSubLevel(s, SubLevelRemovalReason.REMOVED));

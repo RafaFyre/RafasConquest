@@ -117,6 +117,29 @@ class AirFleetTest {
         assertTrue(carrierY > cruiserY + 60, "and above it");
     }
 
+    /** A Levitite fleet's fighters start on its carriers' decks, just over them, six to a carrier. */
+    @Test
+    void fightersStartOnTheirCarriers() {
+        AirFleet a = AirFleet.raise(new Random(31), true), d = AirFleet.raise(new Random(32), true);
+        rafasconquest.battle.Sky sky = Politics.sky(a, d, rafasconquest.battle.Sky.altitude(64), 1, 0, 0, Politics.LEVITITE_AIR_CARDS);
+        java.util.List<double[]> carriers = new java.util.ArrayList<>();
+        for (int i = 0; i < sky.size(); i++) {
+            if (sky.side(i) == 0 && sky.card(i) == rafasconquest.battle.AirCard.LEVITITE_CARRIER) {
+                carriers.add(new double[]{sky.x(i), sky.y(i), sky.z(i)});
+            }
+        }
+        int fighters = 0;
+        for (int i = 0; i < sky.size(); i++) {
+            if (sky.side(i) == 0 && sky.card(i) == rafasconquest.battle.AirCard.FIGHTER) {
+                fighters++;
+                int at = i;
+                assertTrue(carriers.stream().anyMatch(c -> Math.abs(sky.x(at) - c[0]) <= 35 && Math.abs(sky.z(at) - c[2]) <= 15
+                        && sky.y(at) > c[1] && sky.y(at) - c[1] < 12), "fighter " + i + " on a carrier's deck");
+            }
+        }
+        assertEquals(AirFleet.FIGHTERS_A_CARRIER * carriers.size(), fighters);
+    }
+
     @Test
     void sentOutLosesCraftComesHomeAndRebuilds() {
         AirFleet home = AirFleet.raise(new Random(7));

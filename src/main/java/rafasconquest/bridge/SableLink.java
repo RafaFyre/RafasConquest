@@ -63,6 +63,19 @@ public final class SableLink {
         CarrierWings.fire(level, new org.joml.Vector3d(x, y, z), bow, new net.minecraft.world.phys.Vec3(vx, vy, vz));
     }
 
+    /** A sky battle's missiles made real near players (SkyMissiles): each {.., x, y, z at 2..4}, whether its launcher is real, its mark now. */
+    public static void skyMissiles(ServerLevel level, List<double[]> missiles, List<Boolean> real, List<double[]> marks) {
+        if (!enabled) {
+            return;
+        }
+        try {
+            SkyMissiles.tick(level, missiles, real, marks);
+        } catch (LinkageError e) {
+            enabled = false;
+            RafasConquest.LOGGER.warn("Sable found, but its API doesn't match; no real ships will sail", e);
+        }
+    }
+
     public static void flySky(ServerLevel level, List<Flyer> flyers) {
         if (!enabled) {
             return;

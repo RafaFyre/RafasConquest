@@ -68,6 +68,7 @@ public final class SkyBattles {
     /** Each tick: every live battle steps; its craft are sent now and then; one over goes back to its war. */
     public static void tick(MinecraftServer server) {
         support(server);
+        realMissiles(server.overworld()); // before the early return: a last battle's missiles still go away
         if (live.isEmpty() && !flew) {
             return;
         }
@@ -222,6 +223,28 @@ public final class SkyBattles {
     static final int REAL_FIGHTERS = 12;
     /** Whether any craft flew real last tick, so the last are taken away once their battles are over. */
     private static boolean flew;
+
+    /** Whether any missile flew real last tick (so the last are taken away once none are left). */
+    private static boolean missilesFlew;
+
+    /** Every live battle's missiles to SkyMissiles: those from launchers flying real are made real Light Missiles. */
+    private static void realMissiles(ServerLevel level) {
+        List<double[]> missiles = new ArrayList<>(), marks = new ArrayList<>();
+        List<Boolean> real = new ArrayList<>();
+        for (Live l : live) {
+            Sky s = l.sky();
+            for (double[] m : s.missiles()) {
+                int t = (int) m[1];
+                missiles.add(m);
+                real.add(l.real().get((int) m[0]));
+                marks.add(new double[]{s.x(t), s.y(t), s.z(t)});
+            }
+        }
+        if (!missiles.isEmpty() || missilesFlew) {
+            rafasconquest.bridge.SableLink.skyMissiles(level, missiles, real, marks);
+        }
+        missilesFlew = !missiles.isEmpty();
+    }
 
     /** Picks the craft to fly real this tick and flies them as their rows do ({@link SableLink#flySky}). */
     private static void flyReal(ServerLevel level) {

@@ -1368,6 +1368,8 @@ public final class Politics {
      */
     static final double[][] DEEP = {{0, 0}, {60, 35}, {-60, -40}, {80, 110}, {120, 75}, {180, 50}, {320, 95}};
     static final double DEEP_ACROSS = 60, DEEP_UP = 16;
+    /** A parked fighter's height over its carrier's row (its keel's): the carrier's deck over its levitite cores, and one more. */
+    static final double ON_DECK = rafasconquest.style.CarrierDeck.Y + 2;
 
     /** As above, each of an air fleet's kinds flying as {@code cards} says (a test battle's broadside ships, say). */
     public static rafasconquest.battle.Sky sky(AirFleet a, AirFleet d, double altitude, long seed, double x, double z,
@@ -1378,6 +1380,21 @@ public final class Politics {
             AirFleet f = s == 0 ? a : d;
             int row = 0;
             for (int k = 0; k < AirFleet.KINDS; k++) {
+                if (deep && k == AirFleet.FIGHTERS && f.has[AirFleet.CARRIERS] > 0) {
+                    // Its fighters start on its carriers' decks (the user's, 2026-11-26), six to a carrier at their parking
+                    // places, and launch from there: real near players, as the carrier's own fighters are.
+                    int carriers = f.has[AirFleet.CARRIERS];
+                    double[] at = DEEP[AirFleet.CARRIERS];
+                    double facing = s == 0 ? 1 : -1;
+                    for (int c = 0; c < f.has[k]; c++) {
+                        int on = Math.min(carriers - 1, c / AirFleet.FIGHTERS_A_CARRIER);
+                        int[] slot = rafasconquest.style.CarrierDeck.SLOTS[c % rafasconquest.style.CarrierDeck.SLOTS.length];
+                        double across = (on / 3 - (carriers - 1) / 3 / 2.0) * DEEP_ACROSS + slot[0];
+                        double deck = altitude + at[1] + (on % 3) * DEEP_UP + ON_DECK;
+                        sky.add(s, cards[k], x - facing * (400 + at[0]) + facing * slot[1], deck, z + across, facing, 0);
+                    }
+                    continue;
+                }
                 if (deep) {
                     for (int c = 0; c < f.has[k]; c++) {
                         double[] at = DEEP[k];
