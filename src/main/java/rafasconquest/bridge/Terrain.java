@@ -38,10 +38,17 @@ final class Terrain implements GroundPlan.Ground {
     private final ServerLevel level;
     private final int step;
     private final Map<Long, Cell> cells = new HashMap<>();
+    /** An air battle's: shores from the map too, never the slow world generator (airships fly 200 over, coasts don't matter). */
+    private final boolean mapShores;
 
     Terrain(ServerLevel level, int step) {
+        this(level, step, false);
+    }
+
+    Terrain(ServerLevel level, int step, boolean mapShores) {
         this.level = level;
         this.step = step;
+        this.mapShores = mapShores;
     }
 
     /** A grid fine enough for a battle of this many soldiers, and coarse enough to read quickly. */
@@ -176,7 +183,7 @@ final class Terrain implements GroundPlan.Ground {
             return null;
         }
         int bpp = map.blocksPerPixel();
-        for (int dx = -bpp; dx <= bpp; dx += bpp) {
+        for (int dx = -bpp; dx <= bpp && !mapShores; dx += bpp) { // an air battle takes the map's word on shores too
             for (int dz = -bpp; dz <= bpp; dz += bpp) {
                 int j = map.pixelAt(x + dx, z + dz);
                 if (j < 0 || map.wet()[j] != map.wet()[i]) {

@@ -235,6 +235,65 @@ public final class ShipHulls {
             posts.add(new SeaLanes.Size.Post(post.x(), post.y(), post.z(), gun));
         }
         size.posts = List.copyOf(posts);
+        fitAirship(size);
+    }
+
+    /**
+     * An air battle's airship (a card of the same id, {@link rafasconquest.battle.AirCard}): its guns are its card's Big
+     * Cannons, each counted in the numbers as a Medium Cannon (shortcut: no Big Cannon engine card yet; give it its own
+     * once its numbers are tuned), and its crew two at each, the gunner two blocks behind the breech and the loader beside
+     * him, where {@code bridge.BigGuns} holds them.
+     */
+    private static void fitAirship(SeaLanes.Size size) {
+        rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(size.id);
+        if (card == null || card.hull.isEmpty()) {
+            return;
+        }
+        String gun = rafasconquest.battle.Machine.MEDIUM_CANNON.id;
+        List<String> right = new ArrayList<>(), left = new ArrayList<>(), bow = new ArrayList<>();
+        List<SeaLanes.Size.Post> posts = new ArrayList<>();
+        boolean styled = !card.style.isEmpty(); // a broadside's or turreted ship's autocannons are built and crewed too
+        for (rafasconquest.battle.AirGuns.Gun g : rafasconquest.battle.AirGuns.of(card)) {
+            if (!g.big() && !styled) {
+                continue;
+            }
+            Direction along = g.facing() == rafasconquest.battle.AirGuns.Facing.BOW ? Direction.SOUTH : g.x() > 0 ? Direction.EAST : Direction.WEST;
+            if (g.big()) { // autocannons aren't counted in the numbers: shortcut, until they have an engine card of their own
+                (along == Direction.SOUTH ? bow : g.x() > 0 ? left : right).add(gun);
+            }
+            // Feet where its mount stands (RecruitsBattle.deckY puts a post's crewman at post.y + 2 over the keel).
+            airPosts(posts, g.x(), DECK + 1 + g.up(), g.z(), along, g.big() ? gun : "");
+        }
+        // A turret's two men at its lead gun (as bridge.SkyShips.lead picks it: one whose loader stands clear of its walls);
+        // its Big Cannons turn, so each counts on both sides.
+        for (rafasconquest.battle.AirGuns.Turret t : rafasconquest.battle.AirGuns.turrets(card)) {
+            Direction along = t.facing() == rafasconquest.battle.AirGuns.Facing.AFT ? Direction.NORTH : Direction.SOUTH;
+            int lead = Integer.MAX_VALUE;
+            for (int x : t.gunXs()) {
+                if (Math.abs(x + along.getClockWise().getStepX()) < t.halfWidth() && Math.abs(x) < Math.abs(lead)) {
+                    lead = x; // the middlemost whose loader stands inside the walls
+                }
+            }
+            if (!t.auto()) {
+                for (int i = 0; i < t.gunXs().length; i++) {
+                    right.add(gun);
+                    left.add(gun);
+                }
+            }
+            airPosts(posts, lead, DECK + 2 + t.raise(), t.z(), along, t.auto() ? "" : gun);
+        }
+        size.gunsRight = List.copyOf(right);
+        size.gunsLeft = List.copyOf(left);
+        size.gunsBow = List.copyOf(bow);
+        size.posts = List.copyOf(posts);
+    }
+
+    /** A gun's two posts, its mount at (x, mountY, z) pointing {@code along}: its gunner two behind it, his loader beside him. */
+    private static void airPosts(List<SeaLanes.Size.Post> posts, int x, int mountY, int z, Direction along, String gun) {
+        int gx = x - along.getStepX() * 2, gz = z - along.getStepZ() * 2;
+        Direction beside = along.getClockWise();
+        posts.add(new SeaLanes.Size.Post(gx, mountY - 2, gz, gun));
+        posts.add(new SeaLanes.Size.Post(gx + beside.getStepX(), mountY - 2, gz + beside.getStepZ(), gun));
     }
 
     /** The engine a gun block holds, by id (the Medium Cannon: ships carry only our own guns); null for any other block. */

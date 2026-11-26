@@ -846,6 +846,18 @@ class FieldBattleTest {
     }
 
     @Test
+    void battleLinesMeetingHeadOnPassAstride() {
+        // Two leaders bow to bow, a hair off one line: each steers to pass the other, and their marks part, not meet.
+        Point a = new Point(0, 0);
+        Point b = new Point(1, 200);
+        Point ma = FieldBattle.passingMark(a, 0, 1, b, 30, 20);
+        Point mb = FieldBattle.passingMark(b, 0, -1, a, 30, 20);
+        assertTrue(ma.x() < -20 && mb.x() > 20, "not passing astride: " + ma + " " + mb);
+        // Each keeps the other on the same hand it first lay on, the pass 30 off its middle.
+        assertEquals(30, Math.abs(ma.x() - b.x()), 1);
+    }
+
+    @Test
     void aGunpowderFleetDeploysItsGunshipsInBattleLines() {
         int[] mine = new int[BattlePlan.Arm.values().length];
         mine[BattlePlan.Arm.GUNSHIP.ordinal()] = 40;
@@ -864,6 +876,23 @@ class FieldBattleTest {
         double screen = ships.stream().filter(b -> b.ship() != null && b.ship() != FieldBlock.ShipKind.GUNSHIP)
                 .mapToDouble(b -> b.pos().x()).min().orElse(Double.MAX_VALUE);
         assertTrue(line.stream().allMatch(b -> b.pos().x() < screen), "the smaller ships not ahead of the battle lines");
+    }
+
+    @Test
+    void theTwoFleetsLinesStartOppositeGapsNotEachOther() {
+        int[] mix = new int[BattlePlan.Arm.values().length];
+        mix[BattlePlan.Arm.GUNSHIP.ordinal()] = 40;
+        FieldBattle battle = new FieldBattle(0, 0, new Point(0, 0), 1, 0, 3, FieldRules.RATES, WarPlan.NONE, WarPlan.NONE, mix, mix.clone());
+        battle.setType(BattleType.OCEAN);
+        java.util.function.IntFunction<java.util.Set<Long>> lines = side -> battle.army(side).blocks().stream()
+                .filter(b -> battle.holder(b) == b && b.role() == FieldBlock.FleetRole.LINE)
+                .map(b -> Math.round(b.pos().z())).collect(java.util.stream.Collectors.toSet()); // across the battle: z
+        assertTrue(lines.apply(0).size() > 1 && lines.apply(1).size() > 1, "not several lines a side");
+        for (long a : lines.apply(0)) {
+            for (long b : lines.apply(1)) {
+                assertTrue(Math.abs(a - b) > FieldBattle.shipBeam(), "a line at " + a + " bow to bow with an enemy line at " + b);
+            }
+        }
     }
 
     @Test

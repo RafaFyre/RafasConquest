@@ -19,6 +19,9 @@ public class StrategyBoardBlock extends Block {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            rafasconquest.bridge.AirshipLink.opened(sp, pos); // its battle screen shows the airships answering to this board
+        }
         if (level.isClientSide) {
             if (FMLEnvironment.dist == Dist.CLIENT) {
                 rafasconquest.client.BattleScreen.open();

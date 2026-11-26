@@ -112,6 +112,7 @@ public final class ClientEvents {
             DistantOcclusion.begin();
             DistantArmyRenderer.render(event.getPoseStack(), event.getCamera(), event.getFrustum(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             DistantArmyRenderer.renderShips(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            SkyFigures.render(event.getPoseStack(), event.getCamera()); // before drawFar: it puts in the airships' hulls
             OarFigures.drawFar(event.getPoseStack()); // far ships' hulls and oars, put in by renderShips
             // Inside the distant pass: figures' flags share their depth and far plane.
             FarFlags.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
@@ -129,6 +130,7 @@ public final class ClientEvents {
                 ClientTownsfolk.render(event.getPoseStack(), event.getCamera(), event.getFrustum(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             }
             ArrowVolleys.render(event.getPoseStack(), event.getCamera(), event.getFrustum());
+            FarSmoke.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             BattleSpotRing.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             BattleScreen.renderSelection(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             CityManagerScreen.renderWorld(event.getPoseStack(), event.getCamera());
@@ -188,6 +190,7 @@ public final class ClientEvents {
         rafasconquest.client.cloth.ClothRenderer.tick();
         CannonControl.tick();
         NationInformationView.tick();
+        FarSmoke.tick();
     }
 
     /** A battle soldier (or its horse) past the handover is hidden; its figure stands in for it. */

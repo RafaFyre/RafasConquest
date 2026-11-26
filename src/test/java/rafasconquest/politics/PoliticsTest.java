@@ -188,6 +188,20 @@ class PoliticsTest {
             return ports[nation];
         }
 
+        /** Whether the world reaches the Steam age, and each nation's cities' counties, largest first. */
+        boolean steam;
+        final java.util.Map<Integer, List<Integer>> cities = new java.util.HashMap<>();
+
+        @Override
+        public boolean steamAge() {
+            return steam;
+        }
+
+        @Override
+        public List<Integer> cityCounties(int nation) {
+            return cities.getOrDefault(nation, List.of());
+        }
+
         /** A nation with a port has one at its capital, of one district (two ships). */
         @Override
         public List<Fort> ports(int nation) {
@@ -314,6 +328,106 @@ class PoliticsTest {
     }
 
     /** Runs the politics on, a twentieth of a day at a time, until the war is over (or {@code days} pass). */
+    @Test
+    void nationsBuildAirfieldsLargestCityFirstButNotInPlayersCities() {
+        Row lands = row();
+        lands.cities.put(0, List.of(1, 0));
+        lands.cities.put(1, List.of(3, 2, 4));
+        Politics p = new Politics();
+        p.buildAirfields(lands, Set.of(3), new Random(1));
+        assertEquals(Set.of(1, 2), p.airfields().keySet(), "each nation's largest; a player's city is left to its lord");
+        p.buildAirfields(lands, Set.of(3), new Random(1));
+        assertEquals(Set.of(0, 1, 2, 4), p.airfields().keySet());
+        // Only in the Steam age, every few days.
+        Politics before = new Politics();
+        before.day(Politics.AIRFIELD_DAYS, lands, new Random(1), FAR);
+        assertTrue(before.airfields().isEmpty(), "no airfields before the Steam age");
+        lands.steam = true;
+        before.day(Politics.AIRFIELD_DAYS * 2, lands, new Random(1), FAR);
+        assertEquals(2, before.airfields().size());
+    }
+
+    @Test
+    void airWingsFlyToTheBattleAndTheBeatenOneGoesHome() {
+        Row lands = row();
+        lands.forts[0] = new Lands.Fort("Aerie", 0, 0, 60, false, 0, 0);
+        lands.forts[4] = new Lands.Fort("Eyrie", 8000, 0, 60, false, 0, 0);
+        Politics p = new Politics();
+        Random random = new Random(5);
+        p.addAirfield(0, random);
+        p.addAirfield(4, random);
+        int before = craft(p, null);
+        War w = p.declare(0, 1, new Goal(false, 2), 1, lands, new Random(1), FAR);
+        assertNotNull(w);
+        for (int step = 1; step <= 400 && p.chronicle().stream().noneMatch(e -> e.text().contains("from the skies")); step++) {
+            p.fly(w, 1 + step / 20.0, 1 / 20.0, lands, random, FAR);
+        }
+        assertTrue(p.chronicle().stream().anyMatch(e -> e.text().contains("from the skies")),
+                "no air battle: " + p.chronicle().stream().map(Politics.Event::text).toList());
+        assertTrue(w.air(true) == null || w.air(false) == null, "the beaten wing flew home");
+        assertTrue(craft(p, w) < before, "craft were lost");
+    }
+
+    @Test
+    void aWatchedAirBattleWaitsForItsLiveResult() {
+        Row lands = row();
+        lands.forts[0] = new Lands.Fort("Aerie", 0, 0, 60, false, 0, 0);
+        lands.forts[4] = new Lands.Fort("Eyrie", 8000, 0, 60, false, 0, 0);
+        Politics p = new Politics();
+        Random random = new Random(5);
+        p.addAirfield(0, random);
+        p.addAirfield(4, random);
+        rafasconquest.battle.Sky[] handed = new rafasconquest.battle.Sky[1];
+        Politics.Front watched = new Politics.Front() {
+            @Override
+            public boolean fightForReal(War war, int attackers, int defenders) {
+                return false;
+            }
+
+            @Override
+            public void raised(War war, boolean attacking) {
+            }
+
+            @Override
+            public boolean airForReal(War war, rafasconquest.battle.Sky sky) {
+                handed[0] = sky;
+                return true;
+            }
+
+            @Override
+            public double ground(double x, double z) {
+                return 90;
+            }
+        };
+        War w = p.declare(0, 1, new Goal(false, 2), 1, lands, new Random(1), FAR);
+        for (int step = 1; step <= 400 && handed[0] == null; step++) {
+            p.fly(w, 1 + step / 20.0, 1 / 20.0, lands, random, watched);
+        }
+        assertNotNull(handed[0], "the air battle was never handed over");
+        assertTrue(handed[0].y(0) >= 290, "it starts 200 above the ground (90): " + handed[0].y(0));
+        assertTrue(p.chronicle().stream().noneMatch(e -> e.text().contains("from the skies")), "settled before it was fought");
+        while (!handed[0].over()) {
+            handed[0].step(0.25);
+        }
+        p.airBattleOver(w.id(), handed[0], 20, lands);
+        assertTrue(p.chronicle().stream().anyMatch(e -> e.text().contains("from the skies")));
+        assertTrue(w.air(true) == null || w.air(false) == null, "the beaten wing flew home");
+    }
+
+    /** Every craft, at the airfields and (with {@code w}) in its wings. */
+    private static int craft(Politics p, War w) {
+        int n = 0;
+        for (AirFleet f : p.airfields().values()) {
+            n += f.airships() + f.fighters();
+        }
+        for (boolean attacking : new boolean[]{true, false}) {
+            if (w != null && w.air(attacking) != null) {
+                n += w.air(attacking).fleet().airships() + w.air(attacking).fleet().fighters();
+            }
+        }
+        return n;
+    }
+
     static void runWar(Politics p, Row lands, Random random, double from, int days) {
         for (int step = 1; step <= days * 20 && !p.wars().isEmpty(); step++) {
             double now = from + step / 20.0;
@@ -581,5 +695,24 @@ class PoliticsTest {
         assertEquals(Feud.Kind.DUEL, back.feuds().get(0).clash().kind());
         assertEquals(p.feuds.lords, back.feuds.lords);
         assertEquals(p.feuds.fallen, back.feuds.fallen);
+    }
+
+    @Test
+    void aWingHoldingTheSkyOverABattleStrikesForItsSide() {
+        Politics p = new Politics();
+        Row lands = row();
+        War w = new War(1, 0, 1, new Goal(false, 2), 0);
+        w.siteX = 100;
+        w.siteZ = 50;
+        AirFleet fleet = AirFleet.raise(new Random(2));
+        w.air(true, new War.Wing(0, fleet, 100, 50, 0));
+        double worth = p.airSupport(w, true, lands, new Random(1));
+        assertTrue(worth > 0, "its strikes count as soldiers: " + worth);
+        assertEquals(0, p.airSupport(w, false, lands, new Random(1)), "no wing, no strikes");
+        w.air(false, new War.Wing(1, AirFleet.raise(new Random(3)), 100, 50, 0));
+        assertEquals(0, p.airSupport(w, true, lands, new Random(1)), "the foe's wing is over the field too: they fight first");
+        w.air(false, null);
+        w.air(true).x = 0;
+        assertEquals(0, p.airSupport(w, true, lands, new Random(1)), "not over the field yet");
     }
 }

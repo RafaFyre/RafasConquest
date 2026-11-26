@@ -224,7 +224,7 @@ public final class Machine {
                 case LAND -> e.field;
                 case SIEGE -> defending ? e.defence : e.attack;
                 case AMPHIBIOUS -> defending && e.defence;
-                case OCEAN -> false;
+                case OCEAN, AIR -> false;
             };
             if (serves && reached.compareTo(e.age) >= 0 && (e.homeland == null || e.homeland == land)) {
                 out.add(e);

@@ -80,6 +80,20 @@ public final class SeaLanes {
         public static final Size TREBUCHET_GALLEY = builtIn("trebuchet_galley");
         public static final Size BALLISTA_GALLEY = builtIn("ballista_galley");
         public static final Size CATAPULT_GALLEY = builtIn("catapult_galley");
+        /**
+         * An air battle's airships (AirCard of the same id: its Big Cannons and balloon), gunships all: each its sea hull
+         * unmasted, its guns and crew posts from the card ({@link rafasconquest.style.ShipHulls}). Never on the lanes.
+         */
+        public static final Size LARGE_AIRSHIP = builtIn("large_airship");
+        public static final Size MEDIUM_AIRSHIP = builtIn("medium_airship");
+        public static final Size LIGHT_AIRSHIP = builtIn("light_airship");
+        /** The same hulls as a nation's broadside or turreted airships (AirCard of the same id; AirGuns.styled). */
+        public static final Size LARGE_BROADSIDE = builtIn("large_broadside");
+        public static final Size MEDIUM_BROADSIDE = builtIn("medium_broadside");
+        public static final Size LIGHT_BROADSIDE = builtIn("light_broadside");
+        public static final Size LARGE_TURRETED = builtIn("large_turreted");
+        public static final Size MEDIUM_TURRETED = builtIn("medium_turreted");
+        public static final Size LIGHT_TURRETED = builtIn("light_turreted");
 
         public final String id;
         private int ordinal;

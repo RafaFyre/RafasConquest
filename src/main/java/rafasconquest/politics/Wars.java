@@ -53,6 +53,11 @@ public final class Wars {
     private Wars() {
     }
 
+    /** The war whose battle is being fought for real now, or -1. Its attacker is the battle's first side. */
+    static long realWar() {
+        return pendingWar;
+    }
+
     /** Puts the conquests back on a freshly loaded map. */
     public static void restore(ServerLevel overworld, BaseMap map) {
         PoliticsData.get(overworld).politics.conquered().forEach((p, n) -> {
@@ -105,6 +110,7 @@ public final class Wars {
 
     /** Every tick: every few seconds, the armies march on, and battles are fought where they meet. */
     public static void tick(MinecraftServer server) {
+        SkyBattles.tick(server);
         BaseMap map = ConquestRuntime.map();
         if (map != null && server.overworld().getGameTime() % MusterBars.EVERY == 0) {
             MusterBars.update(server, map, PoliticsData.get(server).politics);
@@ -127,6 +133,18 @@ public final class Wars {
         PoliticsSync.toAll(server); // the armies have moved
     }
 
+    /** A war's live air battle is over: its result to the war. */
+    static void airBattleOver(MinecraftServer server, long war, rafasconquest.battle.Sky sky) {
+        BaseMap map = ConquestRuntime.map();
+        if (map == null) {
+            return;
+        }
+        PoliticsData data = PoliticsData.get(server);
+        data.politics.airBattleOver(war, sky, now(server), MapLands.of(map));
+        data.setDirty();
+        PoliticsSync.toAll(server);
+    }
+
     static Politics.Front front(MinecraftServer server, BaseMap map) {
         return new Politics.Front() {
             @Override
@@ -137,6 +155,23 @@ public final class Wars {
             @Override
             public void raised(War war, boolean attacking) {
                 call(server, map, war, attacking);
+            }
+
+            @Override
+            public boolean airForReal(War war, rafasconquest.battle.Sky sky) {
+                if (!SkyBattles.watched(server, war.siteX(), war.siteZ())) {
+                    return false;
+                }
+                SkyBattles.start(war.id(), sky, war.siteX(), war.siteZ(), war.attacker(), war.defender());
+                return true;
+            }
+
+            @Override
+            public double ground(double x, double z) {
+                net.minecraft.server.level.ServerLevel level = server.overworld();
+                net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(x, 0, z);
+                return level.hasChunkAt(at) ? level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, at.getX(), at.getZ())
+                        : level.getSeaLevel();
             }
 
             @Override

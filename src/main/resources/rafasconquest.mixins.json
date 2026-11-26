@@ -27,7 +27,8 @@
     "SodiumShaderLoaderMixin",
     "ShoulderSurfingPickMixin",
     "LocalPlayerCameraMixin",
-    "PlayerSkinMixin"
+    "PlayerSkinMixin",
+    "ContraptionRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 0

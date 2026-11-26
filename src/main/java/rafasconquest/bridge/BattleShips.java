@@ -54,6 +54,29 @@ final class BattleShips {
     private static final Map<Integer, Double> decks = new HashMap<>();
     /** Each ship's deck height above its keel, its card's. */
     private static final Map<Integer, Integer> deckHeights = new HashMap<>();
+    /** Each ship's formation id this tick, by its Sable body's id. */
+    private static final Map<java.util.UUID, Integer> formations = new HashMap<>();
+
+    /** The middle of the deck of the nearest ship of the other side to the ship whose body is {@code sub}; null if none (or not a battle ship). */
+    @org.jetbrains.annotations.Nullable
+    static net.minecraft.world.phys.Vec3 foeOf(java.util.UUID sub) {
+        Integer id = formations.get(sub);
+        Ramming.Hull me = id == null ? null : hulls.get(id);
+        if (me == null) {
+            return null;
+        }
+        net.minecraft.world.phys.Vec3 best = null;
+        double nearest = Double.MAX_VALUE;
+        for (Map.Entry<Integer, Ramming.Hull> e : hulls.entrySet()) {
+            Ramming.Hull o = e.getValue();
+            double d = Math.hypot(o.x() - me.x(), o.z() - me.z());
+            if (!sides.getOrDefault(e.getKey(), -1).equals(sides.get(id)) && decks.containsKey(e.getKey()) && d < nearest) {
+                nearest = d;
+                best = new net.minecraft.world.phys.Vec3(o.x(), decks.get(e.getKey()), o.z());
+            }
+        }
+        return best;
+    }
 
     private BattleShips() {
     }
@@ -100,6 +123,7 @@ final class BattleShips {
         Set<String> wanted = new HashSet<>();
         Map<Integer, SableLink.Helm> sailing = new HashMap<>();
         hulls.clear();
+        formations.clear();
         decks.clear();
         deckHeights.clear();
         sides.clear();
@@ -115,7 +139,9 @@ final class BattleShips {
                 }
             } else {
                 hulls.put(h.id(), hull(sub, h)); // where it lies, steered or not, so none is built on it
-                decks.put(h.id(), middle(sub).y + size(h).deck + 1);
+                formations.put(sub.getUniqueId(), h.id());
+                decks.put(h.id(), middle(sub).y + size(h).deck + 1 // a riding balloon hangs under the keel
+                        + (h.airship() ? rafasconquest.style.AirBalloons.below(rafasconquest.style.AirBalloons.of(h.nation())) : 0));
                 RigidBodyHandle body = RigidBodyHandle.of(sub);
                 if (body != null && body.isValid()) {
                     sailing.put(h.id(), h);
@@ -128,6 +154,7 @@ final class BattleShips {
         for (SableLink.Helm h : unbuilt) {
             double[] at = clearSpot(h);
             if (at != null && build(level, battle, h, at[0], at[1])) {
+                builtAt.put(key(h), level.getGameTime());
                 hulls.put(h.id(), footprint(h, at[0], at[1])); // so none built after it this tick lies on it
             }
         }
@@ -151,6 +178,7 @@ final class BattleShips {
         for (Map.Entry<String, ServerSubLevel> e : new HashMap<>(ships).entrySet()) {
             if (!wanted.contains(e.getKey())) {
                 ships.remove(e.getKey());
+                builtAt.remove(e.getKey());
                 if (!e.getValue().isRemoved()) {
                     container.removeSubLevel(e.getValue(), SubLevelRemovalReason.REMOVED);
                 }
@@ -164,6 +192,21 @@ final class BattleShips {
     static double[] where(int id) {
         Ramming.Hull h = hulls.get(id);
         return h == null ? null : new double[]{h.x(), h.z(), h.dirX(), h.dirZ(), decks.getOrDefault(id, Double.NaN)};
+    }
+
+    /** When each ship was built, by its key; a ship loaded back from a save has none, and counts as long settled. */
+    private static final Map<String, Long> builtAt = new HashMap<>();
+    /** Ticks a new ship stands, its blocks and body in place, before its crew come aboard. */
+    private static final long SETTLE_TICKS = 40;
+
+    /** Whether formation {@code id}'s ship is built, its Sable body live, and {@link #SETTLE_TICKS} old: crew spawned now land on its deck. */
+    static boolean settled(int id, long now) {
+        ServerSubLevel sub = ships.get("battle-" + id);
+        if (sub == null || sub.isRemoved() || !hulls.containsKey(id)) {
+            return false;
+        }
+        RigidBodyHandle body = RigidBodyHandle.of(sub);
+        return body != null && body.isValid() && now - builtAt.getOrDefault("battle-" + id, Long.MIN_VALUE / 2) >= SETTLE_TICKS;
     }
 
     /** Formation {@code id}'s Sable ship's id (as its clients have it too); null with no ship sailing. */
@@ -241,6 +284,9 @@ final class BattleShips {
         double length = Math.max(1e-6, Math.hypot(h.faceX(), h.faceZ()));
         SeaLanes.Ship hull = new SeaLanes.Ship(key(h), x, z, h.faceX() / length, h.faceZ() / length, 0, 0, true,
                 size(h), "", "");
+        if (h.airship()) {
+            return buildAirship(level, battle, h, hull);
+        }
         ServerSubLevel sub = SableShips.assemble(level, hull, TAG, ShipHulls.battle(size(h),
                 net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe())), h.nation());
         if (sub == null) {
@@ -271,6 +317,87 @@ final class BattleShips {
             double sin = Math.sin(hull.yaw());
             body.teleport(new Vector3d(x - (ox * cos + oz * sin), sub.getUserDataTag().getDouble("y"), z - (oz * cos - ox * sin)),
                     new Quaterniond().rotationY(hull.yaw()));
+        }
+        return true;
+    }
+
+    /**
+     * An air battle's airship for formation {@code h}: its card's hull, balloon (in its nation's style, {@link
+     * rafasconquest.style.AirBalloons#of}) and Big Cannons, each cannon assembled and worked by the two of its crew at its
+     * posts ({@link BigGuns}); its keel at the battle's height, heading as {@code hull} does.
+     */
+    private static boolean buildAirship(ServerLevel level, String battle, SableLink.Helm h, SeaLanes.Ship hull) {
+        rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(size(h).id);
+        rafasconquest.style.AirBalloons.Style style = rafasconquest.style.AirBalloons.of(h.nation());
+        // A broadside's or turreted ship's every gun (autocannons too, and a turreted one's turrets); a classic one's Big Cannons.
+        List<rafasconquest.battle.AirGuns.Gun> guns = card == null ? List.of()
+                : rafasconquest.battle.AirGuns.of(card).stream().filter(g -> g.big() || !card.style.isEmpty()).toList();
+        List<rafasconquest.battle.AirGuns.Turret> turrets = card == null ? List.of() : rafasconquest.battle.AirGuns.turrets(card);
+        List<ServerSubLevel> turretBodies = new ArrayList<>();
+        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, SableLink.outfit(size(h), guns, turrets,
+                style == rafasconquest.style.AirBalloons.Style.RIDING ? "riding" : "hanging",
+                net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe())), h.nation(), h.air(),
+                turrets.stream().map(SableLink::turret).toList(), turretBodies);
+        if (sub == null) {
+            return false;
+        }
+        CompoundTag tag = sub.getUserDataTag().copy();
+        tag.putString(BATTLE, battle);
+        sub.setUserDataTag(tag);
+        SubLevelContainer.getContainer(level).addForceLoadTicket(sub, SubLevelLoadingTicketType.COMMAND_FORCED, net.minecraft.util.Unit.INSTANCE);
+        ships.put(key(h), sub);
+        for (int i = 0; i < turrets.size(); i++) {
+            ServerSubLevel turret = turretBodies.get(i);
+            if (turret == null) {
+                continue;
+            }
+            AirTurrets.Turret t = AirTurrets.add(level, sub, turret, battle + "/" + key(h) + "#" + i,
+                    turrets.get(i).facing() == rafasconquest.battle.AirGuns.Facing.AFT ? Math.PI : 0, card.turretTurn);
+            if (CannonLink.available()) {
+                BoundingBox3ic tb = turret.getPlot().getBoundingBox();
+                List<net.minecraft.core.BlockPos> mounts = new ArrayList<>();
+                CannonLink.fit(level, new net.minecraft.core.BlockPos(tb.minX(), tb.minY(), tb.minZ()),
+                        new net.minecraft.core.BlockPos(tb.maxX(), tb.maxY(), tb.maxZ()), mounts);
+                for (net.minecraft.core.BlockPos mount : mounts) {
+                    BigGuns.addCrewed(level, sub.getUniqueId(), mount, SkyShips.facing(level, mount), card);
+                }
+                t.lead = SkyShips.lead(level, mounts);
+                for (net.minecraft.core.BlockPos mount : mounts) {
+                    BigGuns.share(t.lead, mount); // two men to a turret, the battle's, at its lead gun's posts
+                }
+            }
+        }
+        if (card != null && CannonLink.available()) {
+            BoundingBox3ic box = sub.getPlot().getBoundingBox();
+            List<net.minecraft.core.BlockPos> mounts = new ArrayList<>();
+            CannonLink.fit(level, new net.minecraft.core.BlockPos(box.minX(), box.minY(), box.minZ()),
+                    new net.minecraft.core.BlockPos(box.maxX(), box.maxY(), box.maxZ()), mounts);
+            for (net.minecraft.core.BlockPos mount : mounts) {
+                var state = level.getBlockState(mount);
+                net.minecraft.core.Direction along = state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
+                        ? state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
+                        : net.minecraft.core.Direction.SOUTH;
+                BigGuns.addCrewed(level, sub.getUniqueId(), mount, along, card); // its crew are the battle's, at its posts
+            }
+        }
+        RigidBodyHandle body = RigidBodyHandle.of(sub);
+        if (body != null && body.isValid()) {
+            // Turned to its heading about the point it turns on, its middle where its formation is and its keel (its lowest
+            // block, less a riding balloon under it) at the battle's height; held there by steer.
+            Pose3dc pose = sub.logicalPose();
+            Vector3d middle = middle(sub);
+            double ox = middle.x - pose.position().x();
+            double oz = middle.z - pose.position().z();
+            double cos = Math.cos(hull.yaw());
+            double sin = Math.sin(hull.yaw());
+            double y = pose.position().y() + h.air() - (middle.y + rafasconquest.style.AirBalloons.below(style));
+            CompoundTag held = sub.getUserDataTag().copy();
+            held.putDouble("y", y);
+            sub.setUserDataTag(held);
+            Vector3d to = new Vector3d(hull.x() - (ox * cos + oz * sin), y, hull.z() - (oz * cos - ox * sin));
+            Quaterniond turned = new Quaterniond().rotationY(hull.yaw());
+            AirTurrets.follow(level, sub, to, turned); // its turrets with it, where they stand
+            body.teleport(to, turned);
         }
         return true;
     }
@@ -332,18 +459,29 @@ final class BattleShips {
         double heading = Math.atan2(me.dirX(), me.dirZ());
         // Floats on the swell: up and down with it, pulled back to it, and rolling and pitching with it. Grappled ships
         // ride it as one: each on the water under the middle of all those lashed together.
-        double[] on = grappledMiddle(h, sailing);
-        Swell.Ride ride = SableShips.ride(sub, on[0], on[1], me.dirX(), me.dirZ(), me.halfLength(), me.halfBeam(), time);
-        double waterline = ride.rise() + (y + ride.offset() - pose.position().y()) * PULL;
+        double waterline;
+        double[] slope;
+        if (h.airship()) { // held level at its height: no swell in the air
+            waterline = (y - pose.position().y()) * PULL;
+            slope = new double[]{0, 0};
+        } else {
+            double[] on = grappledMiddle(h, sailing);
+            Swell.Ride ride = SableShips.ride(sub, on[0], on[1], me.dirX(), me.dirZ(), me.halfLength(), me.halfBeam(), time);
+            waterline = ride.rise() + (y + ride.offset() - pose.position().y()) * PULL;
+            slope = ride.slope();
+        }
         if (h.lashed().stream().anyMatch(sailing::containsKey)) {
             // Grappled: it lies still alongside, or bow in, as it is.
-            body.addLinearAndAngularVelocity(new Vector3d(0, waterline, 0).sub(velocity), SableShips.spinToward(pose, heading, spin, ride.slope()));
+            body.addLinearAndAngularVelocity(new Vector3d(0, waterline, 0).sub(velocity), SableShips.spinToward(pose, heading, spin, slope));
             return;
         }
         if (Math.hypot(me.x() - h.x(), me.z() - h.z()) > SNAP && clearAt(h, h.x(), h.z())) {
             // Moved as it lies, so the middle of its hull is where its formation is.
-            body.teleport(new Vector3d(pose.position().x() + h.x() - me.x(), y, pose.position().z() + h.z() - me.z()),
-                    new Quaterniond(pose.orientation()));
+            Vector3d to = new Vector3d(pose.position().x() + h.x() - me.x(), y, pose.position().z() + h.z() - me.z());
+            if (h.airship()) {
+                AirTurrets.follow((ServerLevel) sub.getLevel(), sub, to, new Quaterniond(pose.orientation()));
+            }
+            body.teleport(to, new Quaterniond(pose.orientation()));
             body.addLinearAndAngularVelocity(velocity.negate(), spin.negate());
             return;
         }
@@ -408,7 +546,7 @@ final class BattleShips {
             double haul = Math.min(FieldBattle.HAUL_SPEED, d * PULL);
             want.add(dx / d * haul, 0, dz / d * haul);
         }
-        body.addLinearAndAngularVelocity(want.sub(velocity), SableShips.spinToward(pose, heading + turn, spin, ride.slope()));
+        body.addLinearAndAngularVelocity(want.sub(velocity), SableShips.spinToward(pose, heading + turn, spin, slope));
     }
 
     /**

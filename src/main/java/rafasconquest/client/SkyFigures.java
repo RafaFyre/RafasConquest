@@ -1,0 +1,187 @@
+package rafasconquest.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+import rafasconquest.net.ConquestNetwork;
+
+import rafasconquest.style.ShipHulls;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Air battles near us ({@code politics.SkyBattles}): each craft drawn as a flat figure turned to the camera, instanced
+ * as far soldiers are, slid between the server's sendings (twice a second). Each side flies its nation's banner as its
+ * ships' sails do: an airship is an envelope of its banner's base dye banded with its first layer's, over a gondola,
+ * sized by its kind; a fighter a small cross, wings of the base, body of the band.
+ * Within {@link DistantShips#SPRITE_PAST} an airship is its real blocks, instanced as far sea ships are; the nearest are the real Sable craft.
+ */
+public final class SkyFigures {
+    /** Seconds between the server's sendings (it sends every 10 ticks), and after which a battle not heard from is gone. */
+    private static final double SENT_EVERY = 0.5, GONE_AFTER = 5;
+    /** Palette slots: the banner's base dye, and its band (first layer). */
+    private static final int BASE = SoldierFigure.SLOT, BAND = SoldierFigure.SLOT | 1;
+    private static final int GONDOLA = 0x3A2A1A;
+    /** Each airship kind's envelope length (blocks): large, medium, light. */
+    private static final float[] LENGTH = {28, 18, 12};
+
+    /** A sending, when it came, each side's palette from its dyes, and each craft's heading (from how it moved since the last). */
+    private record Seen(ConquestNetwork.SkyView view, long at, int[][] palettes, float[] yaw) {
+    }
+
+    /** An airship's blocks as the server builds the real one ({@code SableLink.skyCraft}), and its lowest block's height. */
+    private record Hull(List<ShipHulls.Part> parts, int bottom) {
+    }
+
+    /** Each kind and pair of dyes' hull, made once. */
+    private static final Map<Integer, Hull> HULLS = new HashMap<>();
+
+    /** Each battle's last two sendings. */
+    private static final Map<Long, Seen[]> battles = new HashMap<>();
+
+    private SkyFigures() {
+    }
+
+    public static void receive(ConquestNetwork.SkyView view) {
+        if (view.row().length == 0) {
+            battles.remove(view.battle());
+            return;
+        }
+        Seen[] two = battles.computeIfAbsent(view.battle(), k -> new Seen[2]);
+        two[0] = two[1];
+        float[] yaw = new float[view.row().length];
+        Map<Short, Integer> before = two[0] == null ? Map.of() : index(two[0].view().row());
+        for (int i = 0; i < yaw.length; i++) {
+            Integer j = before.get(view.row()[i]);
+            if (j == null) {
+                continue;
+            }
+            float[] was = two[0].view().at(), now = view.at();
+            double dx = now[i * 3] - was[j * 3], dz = now[i * 3 + 2] - was[j * 3 + 2];
+            // Bow along its course (+z turned to it, as the real craft are); hovering, as it was.
+            yaw[i] = dx * dx + dz * dz > 0.01 ? (float) Math.atan2(dx, dz) : two[0].yaw()[j];
+        }
+        two[1] = new Seen(view, System.nanoTime(), new int[][]{palette(view.dyes()[0], view.dyes()[1]), palette(view.dyes()[2], view.dyes()[3])}, yaw);
+    }
+
+    private static Map<Short, Integer> index(short[] rows) {
+        Map<Short, Integer> at = new HashMap<>();
+        for (int i = 0; i < rows.length; i++) {
+            at.put(rows[i], i);
+        }
+        return at;
+    }
+
+    /** The card a craft of {@code kind} flies (0–2 airships, 16 a broadside), as the server sent it. */
+    private static rafasconquest.battle.AirCard card(int kind) {
+        boolean broadside = (kind & 16) != 0;
+        return switch (kind & 3) {
+            case 0 -> broadside ? rafasconquest.battle.AirCard.LARGE_BROADSIDE : rafasconquest.battle.AirCard.LARGE;
+            case 1 -> broadside ? rafasconquest.battle.AirCard.MEDIUM_BROADSIDE : rafasconquest.battle.AirCard.MEDIUM;
+            default -> rafasconquest.battle.AirCard.LIGHT;
+        };
+    }
+
+    private static Hull hull(int kind, byte sail, byte stripe) {
+        return HULLS.computeIfAbsent((kind & 19) | (sail & 0xFF) << 8 | (stripe & 0xFF) << 16, k -> {
+            List<ShipHulls.Part> parts = rafasconquest.bridge.SableLink.skyCraft(card(kind),
+                    net.minecraft.world.item.DyeColor.byId(sail), net.minecraft.world.item.DyeColor.byId(stripe));
+            return new Hull(parts, parts.stream().mapToInt(ShipHulls.Part::y).min().orElse(0));
+        });
+    }
+
+    /** Draws every craft about us, where it is between its last two sendings. */
+    public static void render(PoseStack pose, Camera camera) {
+        if (battles.isEmpty()) {
+            return;
+        }
+        long now = System.nanoTime();
+        battles.values().removeIf(two -> (now - two[1].at()) / 1e9 > GONE_AFTER);
+        Vector3f left = camera.getLeftVector();
+        double length = Math.hypot(left.x(), left.z());
+        if (battles.isEmpty() || length < 1e-6) {
+            return;
+        }
+        float rightX = (float) (-left.x() / length);
+        float rightZ = (float) (-left.z() / length);
+        Minecraft mc = Minecraft.getInstance();
+        double renderBlocks = mc.options.getEffectiveRenderDistance() * 16.0;
+        Vec3 eye = camera.getPosition();
+        int lit = FigureBatches.lightColour(LightTexture.FULL_SKY);
+        FigureBatches.begin();
+        for (Seen[] two : battles.values()) {
+            ConquestNetwork.SkyView next = two[1].view();
+            double t = Math.min(1, (now - two[1].at()) / 1e9 / SENT_EVERY);
+            Map<Short, Integer> before = two[0] == null ? Map.of() : index(two[0].view().row());
+            for (int i = 0; i < next.row().length; i++) {
+                if ((next.kind()[i] & 8) != 0) {
+                    continue; // flown as a real Sable craft: Sable draws it
+                }
+                double x = next.at()[i * 3], y = next.at()[i * 3 + 1], z = next.at()[i * 3 + 2];
+                Integer j = before.get(next.row()[i]);
+                if (j != null) {
+                    float[] was = two[0].view().at();
+                    // Where it was sent last, eased on to where it was sent now: half a second behind, but smooth.
+                    x = was[j * 3] + (x - was[j * 3]) * t;
+                    y = was[j * 3 + 1] + (y - was[j * 3 + 1]) * t;
+                    z = was[j * 3 + 2] + (z - was[j * 3 + 2]) * t;
+                }
+                int shape = next.kind()[i] & 3, side = next.kind()[i] >> 2 & 1;
+                double dx = x - eye.x, dy = y - eye.y, dz = z - eye.z;
+                float scale = (float) DistantOcclusion.scale(Math.sqrt(dx * dx + dy * dy + dz * dz), renderBlocks);
+                if (shape < 3 && Math.hypot(dx, dz) <= DistantShips.SPRITE_PAST) {
+                    // Within a far ship's level of detail: its real blocks (guns and balloon too), instanced as sea ships' hulls are.
+                    Hull h = hull(next.kind()[i], next.dyes()[side * 2], next.dyes()[side * 2 + 1]);
+                    if (!h.parts().isEmpty()) {
+                        float yaw = two[1].yaw()[i];
+                        if (j != null) {
+                            float was = two[0].yaw()[j];
+                            yaw = (float) (was + Math.IEEEremainder(yaw - was, 2 * Math.PI) * t);
+                        }
+                        // The real craft's lowest block sits at its row's height (SkyShips.place).
+                        OarFigures.skyHull(DistantShips.hullKey(h.parts()), h.parts(), yaw, (float) dx * scale,
+                                (float) (dy - h.bottom()) * scale, (float) dz * scale, scale, lit);
+                        continue;
+                    }
+                }
+                Craft craft = CRAFT[shape];
+                FigureBatches.add(craft, craft::model, two[1].palettes()[side], (float) dx * scale, (float) dy * scale, (float) dz * scale, scale,
+                        rightZ, -rightX, lit, 0);
+            }
+        }
+        FigureBatches.draw(pose.last().pose());
+    }
+
+    private static final Craft[] CRAFT = {new Craft(0), new Craft(1), new Craft(2), new Craft(3)};
+
+    /** A side's palette: slot 0 its banner's base dye, slot 1 its band's, as their dyes' colours (as a sail's wool). */
+    private static int[] palette(byte base, byte band) {
+        int[] p = new int[8];
+        java.util.Arrays.fill(p, net.minecraft.world.item.DyeColor.byId(base).getTextureDiffuseColor() & 0xFFFFFF);
+        p[1] = net.minecraft.world.item.DyeColor.byId(band).getTextureDiffuseColor() & 0xFFFFFF;
+        return p;
+    }
+
+    /** A craft's flat model, one per shape (0–2 airships, large to light; 3 a fighter). */
+    private record Craft(int shape) {
+        int[] model() {
+            FigureBatches.Corners f = new FigureBatches.Corners();
+            if (shape == 3) {
+                f.rect(0, 0, 5, 0.7F, BASE); // the wings
+                f.rect(0, -0.6F, 0.8F, 2, BAND); // the body
+                return f.model();
+            }
+            float len = LENGTH[shape], tall = len * 0.32F;
+            f.rect(0, tall * 0.35F, len, tall * 0.65F, BASE);
+            f.rect(0, tall * 0.15F, len * 0.85F, tall * 0.25F, BASE);
+            f.rect(0, tall * 0.45F, len * 0.9F, tall * 0.18F, BAND); // the banner's band along its side
+            f.rect(0, -tall * 0.25F, len * 0.35F, tall * 0.3F, GONDOLA);
+            return f.model();
+        }
+    }
+}

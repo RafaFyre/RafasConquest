@@ -510,7 +510,6 @@ public final class DistantArmyRenderer {
         Vec3 eye = camera.getPosition();
         float rightX = (float) (-left.x() / length);
         float rightZ = (float) (-left.z() / length);
-        double dy = DistantShips.keel() - eye.y;
         int lit = FigureBatches.lightColour(LightTexture.FULL_SKY);
         FigureBatches.begin();
         for (DistantShips.Far ship : ships) {
@@ -520,6 +519,7 @@ public final class DistantArmyRenderer {
             if (ship.shownReal(flat)) {
                 continue; // Sable draws it
             }
+            double dy = ship.keelY() - eye.y; // the sea's, or an airship's height
             double distance = Math.hypot(flat, dy);
             float scale = (float) DistantOcclusion.scale(distance, renderBlocks);
             if (ship.real()) {
@@ -534,6 +534,9 @@ public final class DistantArmyRenderer {
                 List<ShipHulls.Part> parts = ship.parts(); // keyed by its parts: a lane's list is rebuilt every few seconds
                 OarFigures.hull(DistantShips.hullKey(parts), parts, ship, x, y, z, scale, lit);
                 OarFigures.far(ship, parts, x, y, z, scale, lit, partialTick);
+                if (ship.want() != null && ship.want().key() instanceof Integer id) {
+                    OarFigures.farGuns(ship, x, y, z, scale, lit, ArrowVolleys.aim(id)); // its deck guns laid at what it shoots
+                }
             } else { // too far for its tilt or bob to show
                 ShipSprite sprite = new ShipSprite(ship.size().length, ship.warship());
                 FigureBatches.add(sprite, sprite::model, NO_PALETTE, x, y, z, scale, rightZ, -rightX, lit, 0);

@@ -56,10 +56,20 @@ final class DistantShips {
             return lane == null || lane.warship();
         }
 
+        /** Where its keel lies on a still sea, or an air battle's airship's keel in the air. */
+        double keelY() {
+            return want != null && want.airship() ? want.air() : keel();
+        }
+
         /** Its hull's blocks, in its own frame, as the real one is built. */
         List<ShipHulls.Part> parts() {
-            return lane != null ? laneHull(lane)
+            return want != null && want.airship() ? airship(size, battle).hull() : lane != null ? laneHull(lane)
                     : ShipHulls.battle(size,DyeColor.byId(battle.sail()), DyeColor.byId(battle.stripe()));
+        }
+
+        /** An airship's deck guns, drawn apart from its hull to turn to their aim ({@link OarFigures#farGuns}); none for any other ship. */
+        List<Gun> guns() {
+            return want != null && want.airship() ? airship(size, battle).guns() : List.of();
         }
 
         /** Whether Sable's real ship shows for itself, {@code flat} blocks from the camera: the client has it, within {@link #REAL_WITHIN}. */
@@ -182,12 +192,14 @@ final class DistantShips {
         Map<UUID, double[]> real = SableSeen.ships(mc.level, partialTick);
         List<Want> wants = new ArrayList<>();
         for (SeaLanes.Ship s : lanes(partialTick)) {
-            wants.add(new Want(s.id(), s.x(), s.z(), s.yaw(), s.size(), s, null));
+            wants.add(new Want(s.id(), s.x(), s.z(), s.yaw(), s.size(), s, null, Double.NaN));
         }
         for (FormationSnapshot f : DistantArmies.now()) {
             if (f.ship() != null && f.ship().hull() >= 0) { // one hull to a ship, drawn by the block sailing it
-                wants.add(new Want(f.id(), f.x(), f.z(), Math.atan2(f.facingX(), f.facingZ()),
-                        SeaLanes.Size.get(f.ship().hull()), null, f.ship()));
+                SeaLanes.Size size = SeaLanes.Size.get(f.ship().hull());
+                // An airship's keel: its formation stands on its deck (snapshot y = the battle's line + deck), a block over the keel line.
+                double air = rafasconquest.battle.AirCard.byId(size.id) != null ? f.y() - size.deck - 1 : Double.NaN;
+                wants.add(new Want(f.id(), f.x(), f.z(), Math.atan2(f.facingX(), f.facingZ()), size, null, f.ship(), air));
             }
         }
         double[][] owns = match(wants, real);
@@ -217,10 +229,61 @@ final class DistantShips {
     /**
      * A ship that should be at (x, z): where the client's real one is and lying as it lies, if it has one there; else
      * where it should be, riding the swell as the server rides the real ones ({@link Swell.Ride}). {@code key} names it
-     * from frame to frame (a lane ship's id, a battle formation's).
+     * from frame to frame (a lane ship's id, a battle formation's). {@code air}: an air battle's airship's keel height,
+     * flown level there; NaN for a ship on the sea.
      */
     record Want(Object key, double x, double z, double yaw, SeaLanes.Size size, @Nullable SeaLanes.Ship lane,
-                        @Nullable FormationSnapshot.Ship battle) {
+                        @Nullable FormationSnapshot.Ship battle, double air) {
+        boolean airship() {
+            return !Double.isNaN(air) && battle != null;
+        }
+    }
+
+    /** An air battle's airships' blocks, by kind, sail, stripe and style: as the server builds them (BattleShips.buildAirship). Client thread only. */
+    private static final Map<String, Outfit> AIRSHIPS = new HashMap<>();
+
+    /** A far airship: its hull without its deck guns' cannons, and those guns. */
+    record Outfit(List<ShipHulls.Part> hull, List<Gun> guns) {
+    }
+
+    /**
+     * A deck gun: its mount's block at (x, y, z) in the hull's frame, its turn at rest ({@code rest}, radians, as a ship's
+     * heading: 0 to the bow), and its cannon's blocks laid to the bow about its pivot block, the one over the mount's axle.
+     */
+    record Gun(int x, int y, int z, double rest, List<ShipHulls.Part> cannon) {
+    }
+
+    private static Outfit airship(SeaLanes.Size size, FormationSnapshot.Ship ship) {
+        return AIRSHIPS.computeIfAbsent(size.id + "/" + ship.sail() + "/" + ship.stripe() + "/" + ship.riding(), k -> {
+            rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(size.id);
+            List<rafasconquest.battle.AirGuns.Gun> guns = card == null ? List.of()
+                    : rafasconquest.battle.AirGuns.of(card).stream().filter(g -> g.big() || !card.style.isEmpty()).toList();
+            List<rafasconquest.battle.AirGuns.Turret> turrets = card == null ? List.of() : rafasconquest.battle.AirGuns.turrets(card);
+            List<ShipHulls.Part> parts = new java.util.ArrayList<>(rafasconquest.bridge.SableLink.outfit(size, guns, turrets,
+                    ship.riding() ? "riding" : "hanging", DyeColor.byId(ship.sail()), DyeColor.byId(ship.stripe())));
+            turrets.forEach(t -> parts.addAll(rafasconquest.bridge.SableLink.turret(t))); // shortcut: far off, turrets stay at rest; turn them as deck guns are if missed
+            // Each deck gun's cannon comes out of the hull, drawn turned to its aim; its mount block stays.
+            List<Gun> out = new ArrayList<>();
+            java.util.Set<Long> cannonCells = new java.util.HashSet<>();
+            for (rafasconquest.battle.AirGuns.Gun g : guns) {
+                // Laid as SableLink.outfit lays it.
+                net.minecraft.core.Direction along = g.facing() == rafasconquest.battle.AirGuns.Facing.BOW ? net.minecraft.core.Direction.SOUTH
+                        : g.x() > 0 ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.WEST;
+                int y = ShipHulls.DECK + 1 + g.up();
+                List<ShipHulls.Part> laid = g.big() ? rafasconquest.bridge.CannonLink.bigCannon(g.x(), y, g.z(), along)
+                        : rafasconquest.bridge.CannonLink.autocannon(g.x(), y, g.z(), along);
+                List<ShipHulls.Part> toBow = g.big() ? rafasconquest.bridge.CannonLink.bigCannon(0, -2, 0, net.minecraft.core.Direction.SOUTH)
+                        : rafasconquest.bridge.CannonLink.autocannon(0, -2, 0, net.minecraft.core.Direction.SOUTH);
+                if (laid.isEmpty()) {
+                    continue; // no Big Cannons
+                }
+                laid.stream().filter(p -> p.y() == y + 2).forEach(p -> cannonCells.add(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())));
+                out.add(new Gun(g.x(), y, g.z(), along == net.minecraft.core.Direction.SOUTH ? 0 : along == net.minecraft.core.Direction.EAST ? Math.PI / 2 : -Math.PI / 2,
+                        toBow.stream().filter(p -> p.y() == 0).toList()));
+            }
+            parts.removeIf(p -> cannonCells.contains(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())));
+            return new Outfit(parts, out);
+        });
     }
 
     /**
@@ -279,8 +342,10 @@ final class DistantShips {
         // Floating every lane ship in the world was a sixth of a sea battle's frame.
         double flat = Math.hypot(x - eye.x, z - eye.z);
         // A real ship lies as Sable has it: heaved off where its keel sits on a still sea, so its deck's figures ride with it.
-        double heave = own != null ? own[5] - keel() : 0;
-        if (flat > SPRITE_PAST || own != null && flat < REAL_WITHIN) {
+        // (An airship's lowest block is a riding balloon's, under its keel; it flies level at its height, no swell, no oars.)
+        double bottom = w.airship() && w.battle.riding() ? rafasconquest.style.AirBalloons.below(rafasconquest.style.AirBalloons.Style.RIDING) : 0;
+        double heave = own != null ? own[5] + bottom - (w.airship() ? w.air : keel()) : 0;
+        if (flat > SPRITE_PAST || own != null && flat < REAL_WITHIN || w.airship()) {
             return new Far(x, z, yaw, size, own != null, lane, battle, own != null ? own[3] : 0, own != null ? own[4] : 0, heave, 0, 0, w);
         }
         Riding r = ride(w.key, x, z, yaw, size);

@@ -139,6 +139,15 @@ public class TitleLayer implements MapLayer {
             }
             int colour = 0xFF000000 | map.color(map.base.nations().get(army[0]).id());
             boolean fleet = army.length > 8 && army[8] == 1;
+            if (army.length > 8 && army[8] == 2) {
+                airWing(g, x, y, colour);
+                if (Math.abs(mouseX - x) <= 6 && Math.abs(mouseY - y + 6) <= 4) {
+                    hovered = "Air fleet of " + map.base.nations().get(army[0]).name() + ": " + army[1] + " airships, " + army[9] + " fighters, "
+                            + (army[4] == 1 ? "mustering" : "in the air");
+                    hoveredProvince = -1;
+                }
+                continue;
+            }
             if (army[4] != 0) {
                 armyTent(g, x, y, colour);
             } else {
@@ -235,6 +244,15 @@ public class TitleLayer implements MapLayer {
     }
 
     /** A mustering army: a tent in its nation's colour, its door dark, on the spot it musters at. */
+    /** An air fleet: an airship's envelope in its nation's colour, a gondola hung under it, above the spot it flies over. */
+    private static void airWing(GuiGraphics g, int x, int y, int colour) {
+        g.fill(x - 5, y - 9, x + 6, y - 4, OUTLINE);
+        g.fill(x - 6, y - 8, x + 7, y - 5, OUTLINE);
+        g.fill(x - 4, y - 8, x + 5, y - 5, colour);
+        g.fill(x - 5, y - 7, x + 6, y - 6, colour);
+        g.fill(x - 1, y - 4, x + 2, y - 2, OUTLINE); // the gondola
+    }
+
     private static void armyTent(GuiGraphics g, int x, int y, int colour) {
         for (int row = 0; row <= 6; row++) {
             g.fill(x - row - 1, y - 6 + row, x + row + 2, y - 5 + row, OUTLINE);

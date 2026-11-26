@@ -87,6 +87,11 @@ public final class FieldBattle {
         return type;
     }
 
+    /** Whether both sides fight as fleets throughout: a sea battle, or an air battle fought as one ({@link BattleType#fleets}). */
+    private boolean fleets() {
+        return type.fleets();
+    }
+
     /** A siege's own rules ({@link Siege}), or null in any other battle. */
     @Nullable
     private Siege siege;
@@ -129,7 +134,7 @@ public final class FieldBattle {
         this.type = type;
         crews.clear();
         for (FieldArmy army : armies) {
-            if (type == BattleType.OCEAN || type == BattleType.AMPHIBIOUS && army.side == 0) {
+            if (fleets() || type == BattleType.AMPHIBIOUS && army.side == 0) {
                 // No horses or engines on a fighting deck, and no supply ships to carry them: they stay out of the battle.
                 List<FieldBlock> ashore = army.blocks.stream().filter(b -> (b.arm.engine() || b.arm.mounted())
                         && b.duty != Duty.GENERAL && b.duty != Duty.GUARD && b.duty != Duty.BEARER).toList();
@@ -143,7 +148,7 @@ public final class FieldBattle {
             java.util.Map<Integer, List<FieldBlock>> byShip = new java.util.LinkedHashMap<>();
             java.util.Map<Integer, FieldBlock.ShipKind> kinds = new java.util.HashMap<>();
             for (FieldBlock b : army.blocks) {
-                b.afloat = type == BattleType.OCEAN || type == BattleType.AMPHIBIOUS && army.side == 0;
+                b.afloat = fleets() || type == BattleType.AMPHIBIOUS && army.side == 0;
                 b.ship = null;
                 b.role = null;
                 b.wedgeAt = null;
@@ -189,7 +194,7 @@ public final class FieldBattle {
                 }
                 crews.put(crew.get(0).id, crew);
             }
-            if (type == BattleType.OCEAN) {
+            if (fleets()) {
                 formFleet(army, fleetsApart() / 2);
                 for (List<FieldBlock> crew : byShip.values()) {
                     for (FieldBlock c : crew) { // everyone aboard has its ship's part, whoever sails it later
@@ -412,12 +417,27 @@ public final class FieldBattle {
      * boarding the facing sides of two neighbours never make for the same water between them.
      */
     private static double formationBeam(List<FieldBlock> fleet) {
-        return 3.0 * fleet.stream().mapToInt(b -> b.hull.width).max().orElse(rafasconquest.core.SeaLanes.Size.unitShip().width) + 3;
+        return airSpread(fleet) * (3.0 * fleet.stream().mapToInt(b -> b.hull.width).max().orElse(rafasconquest.core.SeaLanes.Size.unitShip().width) + 3);
     }
 
     /** Room fore and aft between two ships' middles in a fleet's formation: its longest ship and ten blocks. */
     private static double formationLength(List<FieldBlock> fleet) {
-        return fleet.stream().mapToInt(b -> b.hull.length).max().orElse(rafasconquest.core.SeaLanes.Size.unitShip().length) + 10;
+        return airSpread(fleet) * (fleet.stream().mapToInt(b -> b.hull.length).max().orElse(rafasconquest.core.SeaLanes.Size.unitShip().length) + 10);
+    }
+
+    /** An air fleet deploys twice as spread out as a sea fleet (the user's, 2026-11-25). */
+    private static double airSpread(List<FieldBlock> fleet) {
+        return fleet.stream().anyMatch(FieldBattle::airship) ? 2 : 1;
+    }
+
+    /** Whether {@code b} sails an airship (its hull an air card's). */
+    public static boolean airship(FieldBlock b) {
+        return AirCard.byId(b.hull.id) != null;
+    }
+
+    /** How far a ship's gun {@code m} reaches: an airship's twice as far, so air fleets fight further apart (the user's, 2026-11-25). */
+    static double reach(FieldBlock b, Machine m) {
+        return airship(b) ? 2 * m.reach : m.reach;
     }
 
     /**
@@ -441,7 +461,7 @@ public final class FieldBattle {
             int row = i / cols;
             int inRow = row == rows - 1 ? n - lastRow : cols;
             FieldBlock b = order.get(i);
-            place(army, b, (i % cols - (inRow - 1) / 2.0) * beam, back + row * length);
+            place(army, b, (i % cols - (inRow - 1) / 2.0) * beam + (army.side == 1 ? beam / 2 : 0), back + row * length); // staggered: into the gaps
             // The back rows: every other ship follows the front to help; the rest, and the admiral, wait.
             b.role = row == 0 ? FieldBlock.FleetRole.FRONT
                     : !flagship(army, b) && behind++ % 2 == 0 ? FieldBlock.FleetRole.SUPPORT : FieldBlock.FleetRole.RESERVE;
@@ -466,15 +486,18 @@ public final class FieldBattle {
         fleet.stream().filter(b -> flagship(army, b)).forEach(a -> guns.add(Math.min(guns.size(), before + sizes[middle] / 2), a));
         double beam = formationBeam(fleet);
         double length = formationLength(fleet);
+        // The second fleet stands half a line's gap aside, so each line heads for a gap in the enemy's, not bow to bow
+        // into a line (the user's, 2026-11-25).
+        double stagger = army.side == 1 ? beam : 0;
         boolean screened = !screen.isEmpty();
         for (int i = 0; i < screen.size(); i++) {
-            place(army, screen.get(i), (i - (screen.size() - 1) / 2.0) * beam, back);
+            place(army, screen.get(i), (i - (screen.size() - 1) / 2.0) * beam + stagger, back);
             screen.get(i).role = FieldBlock.FleetRole.SCREEN;
         }
         for (int k = 0, i = 0; k < lines; k++) {
             for (int j = 0; j < sizes[k]; j++, i++) {
                 FieldBlock b = guns.get(i);
-                place(army, b, (k - (lines - 1) / 2.0) * 2 * beam, back + ((screened ? 1 : 0) + j) * length);
+                place(army, b, (k - (lines - 1) / 2.0) * 2 * beam + stagger, back + ((screened ? 1 : 0) + j) * length);
                 b.role = FieldBlock.FleetRole.LINE;
                 b.battleLine = k;
                 b.lineIndex = j;
@@ -613,7 +636,7 @@ public final class FieldBattle {
     /** How far off its mark a gunship lies: within its shortest gun's reach (bow range with no guns). */
     static double gunRange(FieldBlock b) {
         double reach = java.util.stream.Stream.concat(b.hull.gunsRight.stream(), b.hull.gunsLeft.stream())
-                .map(Machine::byId).filter(java.util.Objects::nonNull).mapToDouble(m -> m.reach).min().orElse(0);
+                .map(Machine::byId).filter(java.util.Objects::nonNull).mapToDouble(m -> reach(b, m)).min().orElse(0);
         return reach > 0 ? reach * GUN_STANDOFF : ARCHER_STANDOFF * b.hull.archerReach;
     }
 
@@ -647,7 +670,7 @@ public final class FieldBattle {
         List<Machine> fired = new ArrayList<>();
         for (String id : guns) {
             Machine m = Machine.byId(id);
-            if (m != null && d <= m.reach && random.nextDouble() < 1 / Math.max(1, m.reload)) {
+            if (m != null && d <= reach(b, m) && random.nextDouble() < 1 / Math.max(1, m.reload)) {
                 damage += m.damage;
                 fired.add(m);
             }
@@ -793,8 +816,10 @@ public final class FieldBattle {
                     .sorted(Comparator.comparingInt(b -> b.lineIndex))
                     .forEach(b -> lines.computeIfAbsent(b.battleLine, k -> new ArrayList<>()).add(b));
             List<FieldBlock> order = new ArrayList<>(armies[side].blocks);
-            // The front claims its enemies first, then those helping it, then the reserve; shock ships first in each.
-            order.sort(Comparator.comparingInt((FieldBlock b) -> b.role == FieldBlock.FleetRole.SUPPORT ? 1 : b.role == FieldBlock.FleetRole.RESERVE ? 2 : 0)
+            // A ship a player sent at an enemy claims first (their order beats its captains'); then the front, those helping
+            // it, the reserve; shock ships first in each.
+            order.sort(Comparator.comparingInt((FieldBlock b) -> b.led && b.ledCharge && b.ledTarget != null ? 0 : 1)
+                    .thenComparingInt((FieldBlock b) -> b.role == FieldBlock.FleetRole.SUPPORT ? 1 : b.role == FieldBlock.FleetRole.RESERVE ? 2 : 0)
                     .thenComparingInt(b -> b.ship == FieldBlock.ShipKind.SHOCK ? 0 : 1));
             for (FieldBlock b : order) {
                 FieldBlock previous = b.prey;
@@ -1133,9 +1158,7 @@ public final class FieldBattle {
             b.settleZ = a.facingZ;
             return;
         }
-        if (b.wedgeAt == null || b.pos.distanceTo(b.wedgeAt) < shipLength()) {
-            b.wedgeAt = wedge(b, enemy);
-        }
+        b.wedgeAt = pass(b, enemy); // every second: the ships it passes move too
         if (b.wedgeAt == null) {
             b.line = b.pos;
             return;
@@ -1147,43 +1170,38 @@ public final class FieldBattle {
     }
 
     /**
-     * Where a battle line's leader {@code b} makes for: two ship lengths beyond the middle of the nearest gap between two
-     * enemy ships (no wider than six ships abreast), a gap ahead of its bow before one behind; with no such gap, past the
-     * nearest enemy ship at half its gun range. Null with no enemy ship afloat.
+     * Where a battle line's leader {@code b} makes for: past the nearest enemy ship ahead of its bow (else the nearest, and
+     * it comes about), alongside it at {@link #passingGap}, two ship lengths on. The foe is kept on the side it already lies
+     * on, so two lines meeting each see the other on the same hand and pass astride, broadsides blazing, never bow into
+     * bow (the user's rule, 2026-11-25). Null with no enemy ship afloat.
      */
     @Nullable
-    private Point wedge(FieldBlock b, FieldArmy enemy) {
-        List<FieldBlock> foes = enemy.blocks.stream().filter(e -> e.alive > 0 && e.afloat && e == holder(e)).toList();
-        if (foes.isEmpty()) {
+    private Point pass(FieldBlock b, FieldArmy enemy) {
+        FieldBlock e = enemy.blocks.stream().filter(f -> f.alive > 0 && f.afloat && f == holder(f)
+                        && (f.pos.x() - b.pos.x()) * b.facingX + (f.pos.z() - b.pos.z()) * b.facingZ > 0)
+                .min(Comparator.comparingDouble(f -> f.pos.distanceTo(b.pos))).orElse(nearestShip(b, enemy));
+        if (e == null) {
             return null;
         }
-        Point mid = null;
-        double best = Double.MAX_VALUE;
-        for (int i = 0; i < foes.size(); i++) {
-            for (int j = i + 1; j < foes.size(); j++) {
-                Point p = foes.get(i).pos;
-                Point q = foes.get(j).pos;
-                if (p.distanceTo(q) > 6 * shipBeam()) {
-                    continue;
-                }
-                Point m = new Point((p.x() + q.x()) / 2, (p.z() + q.z()) / 2);
-                boolean ahead = (m.x() - b.pos.x()) * b.facingX + (m.z() - b.pos.z()) * b.facingZ > 0;
-                double score = b.pos.distanceTo(m) + (ahead ? 0 : 1000);
-                if (score < best) {
-                    best = score;
-                    mid = m;
-                }
-            }
-        }
-        if (mid == null) {
-            FieldBlock e = nearestShip(b, enemy);
-            double d = Math.max(1e-6, b.pos.distanceTo(e.pos));
-            double ux = (e.pos.x() - b.pos.x()) / d;
-            double uz = (e.pos.z() - b.pos.z()) / d;
-            mid = e.pos.plus(-uz * gunRange(b) / 2, ux * gunRange(b) / 2); // off its side, guns bearing as it passes
-        }
-        double d = Math.max(1e-6, b.pos.distanceTo(mid));
-        return mid.plus((mid.x() - b.pos.x()) / d * 2 * shipLength(), (mid.z() - b.pos.z()) / d * 2 * shipLength());
+        return passingMark(b.pos, b.facingX, b.facingZ, e.pos, passingGap(b, e), 2 * shipLength());
+    }
+
+    /** How far off an enemy's middle a battle line passes it: half its guns' reach, and never nearer than hull clear of hull. */
+    static double passingGap(FieldBlock b, FieldBlock e) {
+        return Math.max(gunRange(b) / 2, (b.hull.width + e.hull.width) / 2.0 + shipBeam());
+    }
+
+    /**
+     * The mark a ship at {@code at} heading ({@code fx}, {@code fz}) steers for to pass {@code foe} {@code gap} off its
+     * middle on the side the foe lies on now (to the (-z, x) side on a dead-ahead tie), {@code on} beyond it.
+     */
+    static Point passingMark(Point at, double fx, double fz, Point foe, double gap, double on) {
+        double d = Math.max(1e-6, at.distanceTo(foe));
+        double ux = (foe.x() - at.x()) / d;
+        double uz = (foe.z() - at.z()) / d;
+        double side = ux * -fz + uz * fx >= 0 ? 1 : -1; // the foe off its (-z, x) side (1) or the other
+        // Beside the foe, away from the side it lies on (across its bearing, -uz, ux), then on past it.
+        return foe.plus(side * uz * gap + ux * on, -side * ux * gap + uz * on);
     }
 
     /** Whether {@code at} lies within a ship's length of any of {@code spots}. */
@@ -1283,7 +1301,7 @@ public final class FieldBattle {
 
     /** Whether a side began the battle aboard its ships. */
     public boolean afloat(int side) {
-        return type == BattleType.OCEAN || type == BattleType.AMPHIBIOUS && side == 0;
+        return fleets() || type == BattleType.AMPHIBIOUS && side == 0;
     }
 
     /** Where a block is making for this second: its prey, if it has charged one, else its place in the line. */
@@ -1683,6 +1701,19 @@ public final class FieldBattle {
         }
     }
 
+    /**
+     * Side {@code side}'s airships made {@code style}'s (broadside, turreted or classic: {@link AirGuns#styled}): the same
+     * hulls, so the fleet keeps its places, with that style's guns and crew posts.
+     */
+    public void restyleAirships(int side, String style) {
+        for (FieldBlock b : army(side).blocks) {
+            if (AirCard.byId(b.hull.id) != null) {
+                rafasconquest.core.SeaLanes.Size styled = rafasconquest.core.SeaLanes.Size.byId(AirGuns.styled(b.hull.id, style));
+                b.hull = styled != null ? styled : b.hull;
+            }
+        }
+    }
+
     public FieldArmy army(int side) {
         return armies[side];
     }
@@ -1829,7 +1860,7 @@ public final class FieldBattle {
             placeFromBodies();
         }
         index();
-        if (type == BattleType.OCEAN) {
+        if (fleets()) {
             captains(); // at sea the ships' captains decide everything: none of the land's generalship applies
         } else {
             for (int side = 0; side < 2; side++) {
@@ -1866,7 +1897,7 @@ public final class FieldBattle {
         for (FieldArmy army : armies) {
             morale(army, armies[1 - army.side]);
         }
-        if (!finalMelee && siege == null && type != BattleType.OCEAN && BattlePlan.stalled(seconds, lastFall)) {
+        if (!finalMelee && siege == null && !fleets() && BattlePlan.stalled(seconds, lastFall)) {
             finalMelee = true;
             calls.add(new Order(0, Call.FINAL_CHARGE));
             calls.add(new Order(1, Call.FINAL_CHARGE));
@@ -4061,7 +4092,7 @@ public final class FieldBattle {
                 }
                 boolean holding = !block.charged && !block.approaching && block.duty != Duty.LINE && block.duty != Duty.GENERAL && block.duty != Duty.GUARD;
                 double reach = holding ? FieldRules.HOLDING_REACH : FieldRules.CLOSE_REACH;
-                FieldBlock foe = block.afloat && type == BattleType.OCEAN
+                FieldBlock foe = block.afloat && fleets()
                         ? boarded(block) // at sea, hand to hand only once grappled
                         : hunted(block.prey) && block.distanceTo(block.prey) <= reach ? block.prey : nearestWithin(block, enemy, reach);
                 if (foe != null && siege != null && !siege.reaches(block, foe)) {
@@ -4086,7 +4117,7 @@ public final class FieldBattle {
                         }
                     }
                     double fighters = block.champion ? rates.warriorFightsAs() : swung >= 0 ? swung : block.alive;
-                    if (block.live && foe.live && (type == BattleType.OCEAN || !block.afloat && !foe.afloat)) {
+                    if (block.live && foe.live && (fleets() || !block.afloat && !foe.afloat)) {
                         // Real soldiers on both sides: Recruits fights it out between them. Those of the block still
                         // only numbers fight on as numbers.
                         int figures = block.alive - block.real;
@@ -4149,6 +4180,23 @@ public final class FieldBattle {
         }
     }
 
+    /**
+     * An air strike on {@code target} ({@code politics.SkyBattles}): its damage taken as a volley's is, by the real
+     * soldiers of a live block, and the first strike on a block is a fright shock to it.
+     */
+    public void airStrike(FieldBlock target, double damage) {
+        lastHurt[target.side] = seconds;
+        if (target.live) {
+            target.liveDamage += damage;
+        } else if (target.takeDamage(damage, random) > 0) {
+            lastFall = seconds;
+        }
+        if (!target.bombed) {
+            target.bombed = true;
+            target.frightUntil = seconds + FieldRules.FRIGHT_SECONDS;
+        }
+    }
+
     // ---- bodies: every soldier of a watched battle as a body (Bodies), Total War style ----
 
     /** The bodies of a watched battle's soldiers, or null: a battle nobody watches is fought as numbers alone. */
@@ -4170,7 +4218,7 @@ public final class FieldBattle {
      */
     public void bodiesTick() {
         if (bodies == null) {
-            if (siege != null || type == BattleType.OCEAN) {
+            if (siege != null || fleets()) {
                 return;
             }
             bodies = new Bodies();
@@ -4350,7 +4398,7 @@ public final class FieldBattle {
         }
         FieldBlock led = archers.ledCharge ? archers.ledTarget : null; // a player's target comes first, once in range
         FieldBlock foe = led != null && led.alive > 0 && archers.pos.distanceTo(led.pos) <= reach ? led
-                : type == BattleType.OCEAN
+                : fleets()
                 ? (archers.prey != null && archers.prey.alive > 0 && archers.pos.distanceTo(archers.prey.pos) <= reach ? archers.prey : null)
                 : army.plan.has(Strategy.MASS_CASUALTIES) ? mostSoldiers(enemy, archers.pos, reach) : null;
         if (foe == null) {

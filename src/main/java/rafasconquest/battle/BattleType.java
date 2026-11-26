@@ -8,7 +8,9 @@ public enum BattleType {
     OCEAN("Sea battle", 1.0),
     LAND("Battle", 1.15),
     SIEGE("Siege", 2.0),
-    AMPHIBIOUS("Amphibious assault", 2.4);
+    AMPHIBIOUS("Amphibious assault", 2.4),
+    /** Airship fleets at a height over the land, fought as a sea battle is (flat: every airship at one height). */
+    AIR("Air battle", 1.0);
 
     private final String title;
     private final double defenderEdge;
@@ -25,6 +27,11 @@ public enum BattleType {
     /** How much each defender counts for, against an attacker, when the battle is worked out by strength alone. */
     public double defenderEdge() {
         return defenderEdge;
+    }
+
+    /** Whether both sides fight as fleets the whole battle: at sea, or airships in the air. */
+    public boolean fleets() {
+        return this == OCEAN || this == AIR;
     }
 
     /** Whether the defenders hold walls: they never come out past them, and are hard to hurt behind them. */

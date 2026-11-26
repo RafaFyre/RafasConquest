@@ -57,12 +57,14 @@ public final class BattleScreen extends Screen {
         String name = a == null ? "?" : a.title().toUpperCase(java.util.Locale.ROOT);
         return name.length() > 14 ? name.substring(0, 13) + "." : name;
     }
-    private static final String[] MODES = {"FOLLOWING", "HOLDING", "MOVING", "CHARGING", "YOUR ORDERS"};
+    private static final String[] MODES = {"FOLLOWING", "HOLDING", "MOVING", "CHARGING", "YOUR ORDERS", "RELOADING"};
     private static final String[] WINGS = {"L", "C", "R"};
     private static final String[] WING_NAMES = {"Left wing", "Centre", "Right wing"};
     private static final double REACH = 960;
     private static final double TURN = 0.35;
     private static final int PICK = 18;
+    /** Pixels about an airship's middle that pick it, past {@link #PICK}: a hull is wide where a soldier is a point. */
+    private static final int AIRSHIP_PICK = 30;
     private static final int TEXT = 0xFF3A2A10;
     private static final int GOLD = 0xFFFFB000;
     /**
@@ -87,6 +89,8 @@ public final class BattleScreen extends Screen {
     private static boolean heard;
     /** The wind's way in a battle with ships (toward, as an angle, {@link rafasconquest.battle.Wind}); NaN ashore. */
     private static float wind = Float.NaN;
+    /** Enemy airships about the player: x, y, z of each one's deck middle, to right-click as a target. */
+    private static float[] foes = new float[0];
     /** The wind vane's radius and top edge, top middle of the screen, under the help line. */
     private static final int VANE_R = 16;
     private static final int VANE_TOP = 18;
@@ -166,10 +170,11 @@ public final class BattleScreen extends Screen {
         }
     }
 
-    /** The server's answer: the player's units now (none: no battle for them). */
-    public static void receive(List<UnitInfo> latest, float windNow) {
+    /** The server's answer: the player's units now (none: no battle for them), and the enemy airships about them. */
+    public static void receive(List<UnitInfo> latest, float windNow, float[] foesNow) {
         units = latest;
         wind = windNow;
+        foes = foesNow;
         heard = true;
     }
 
@@ -190,7 +195,7 @@ public final class BattleScreen extends Screen {
         }
         Set<Integer> blocks = new HashSet<>();
         for (UnitInfo u : units) {
-            if (screen.selected.contains(u.number()) && shipOf(u) == null) { // at sea the ship is outlined, not its crew
+            if (screen.selected.contains(u.number()) && shipOf(u) == null && !airship(u)) { // at sea the ship is outlined, not its crew
                 blocks.add(u.block());
             }
         }
@@ -663,9 +668,12 @@ public final class BattleScreen extends Screen {
         for (int i = 1; i < arms.length; i++) {
             arm = arms[i] > arms[arm] ? i : arm;
         }
-        String status = (fighting ? "FIGHTING" : MODES[Mth.clamp(first.mode(), 0, MODES.length - 1)]) + (tired ? ", TIRED" : "");
+        // An airship reloading says so, fighting or not.
+        String status = (first.mode() == rafasconquest.bridge.AirshipLink.RELOADING ? "RELOADING" : fighting ? "FIGHTING"
+                : MODES[Mth.clamp(first.mode(), 0, MODES.length - 1)]) + (tired ? ", TIRED" : "");
         g.fill(x, y + 9, x + w, y + 10, 0xFFE0D090);
-        small(g, armName(arm) + (first.split() ? "*" : ""), x + w / 2, y + 3, 0.6F);
+        String name = first.name().isEmpty() ? armName(arm) : first.name().toUpperCase(java.util.Locale.ROOT);
+        small(g, name + (first.split() ? "*" : ""), x + w / 2, y + 3, 0.6F);
         Integer group = groups.get(first.number());
         if (group != null) {
             small(g, "GROUP " + group, x + w / 2, y + h / 2 - 3, 0.5F);
@@ -959,6 +967,13 @@ public final class BattleScreen extends Screen {
     /** How far, in pixels, the mouse is from the nearest soldier of a unit on screen. */
     private double pickDistance(UnitInfo u, double mx, double my) {
         double best = Double.MAX_VALUE;
+        if (!Double.isNaN(u.y())) {
+            // An airship: clicked anywhere about its middle where it flies, crew or none.
+            double[] at = project(new Vec3(u.x(), u.y(), u.z()));
+            if (at != null) {
+                best = Math.max(0, Math.hypot(at[0] - mx, at[1] - my) - AIRSHIP_PICK);
+            }
+        }
         for (Vec3 mark : marks(u)) {
             double[] at = project(mark);
             if (at != null) {
@@ -1156,6 +1171,15 @@ public final class BattleScreen extends Screen {
             }
             return;
         }
+        // An enemy airship right-clicked where it flies, with airships selected: they fire on it.
+        Vec3 foe = foeAt(mx, my);
+        List<Integer> flyers = units.stream().filter(u -> selected.contains(u.number()) && airship(u)).map(UnitInfo::number).toList();
+        if (foe != null && !flyers.isEmpty()) {
+            BattleSpotRing.flash(foe);
+            send(flyers, UnitOrder.GO, foe); // the server takes a place on an enemy airship as the order to fire on it
+            play(ORDER_ATTACK);
+            return;
+        }
         if (at == null) {
             return;
         }
@@ -1258,7 +1282,7 @@ public final class BattleScreen extends Screen {
     private void glow() {
         Set<Integer> now = new HashSet<>();
         for (UnitInfo u : units) {
-            if (selected.contains(u.number()) && shipOf(u) == null) { // a selected ship is outlined itself (renderSelection)
+            if (selected.contains(u.number()) && shipOf(u) == null && !airship(u)) { // a selected ship is outlined itself (renderSelection)
                 for (int id : u.ids()) {
                     now.add(id);
                 }
@@ -1343,5 +1367,42 @@ public final class BattleScreen extends Screen {
                 BattleSpotRing.strip(pose, cam.getPosition(), corner[i], corner[(i + 1) % 4], 0.3F, GOLD);
             }
         }
+        // Each selected airship: the same outline about its hull at its deck, where it flies.
+        for (UnitInfo u : units) {
+            if (!screen.selected.contains(u.number()) || !airship(u) || u.hull().length < 4) {
+                continue;
+            }
+            double l = u.hull()[0] / 2.0 + 1, w = u.hull()[1] / 2.0 + 1, fx = u.hull()[2], fz = u.hull()[3];
+            Vec3[] corner = new Vec3[4];
+            for (int i = 0; i < 4; i++) {
+                double a = i == 0 || i == 3 ? l : -l; // bow, stern, stern, bow
+                double b = i < 2 ? w : -w;
+                corner[i] = new Vec3(u.x() + fx * a - fz * b, u.y(), u.z() + fz * a + fx * b);
+            }
+            for (int i = 0; i < 4; i++) {
+                BattleSpotRing.strip(pose, cam.getPosition(), corner[i], corner[(i + 1) % 4], 0.3F, GOLD);
+            }
+        }
+    }
+
+    /** The enemy airship (its deck middle) nearest the mouse on screen, within {@link #AIRSHIP_PICK} + {@link #PICK}; null for none. */
+    @Nullable
+    private Vec3 foeAt(double mx, double my) {
+        Vec3 best = null;
+        double nearest = AIRSHIP_PICK + PICK;
+        for (int i = 0; i + 2 < foes.length; i += 3) {
+            Vec3 at = new Vec3(foes[i], foes[i + 1], foes[i + 2]);
+            double[] p = project(at);
+            if (p != null && Math.hypot(p[0] - mx, p[1] - my) < nearest) {
+                nearest = Math.hypot(p[0] - mx, p[1] - my);
+                best = at;
+            }
+        }
+        return best;
+    }
+
+    /** Whether a unit is an airship: it flies, so it has a height, and is outlined as a ship is, not by its crew. */
+    private static boolean airship(UnitInfo u) {
+        return !Double.isNaN(u.y());
     }
 }

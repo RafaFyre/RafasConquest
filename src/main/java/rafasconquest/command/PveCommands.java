@@ -258,6 +258,92 @@ public final class PveCommands {
                         .then(Commands.literal("cityterrain").executes(PveCommands::cityTerrain))
                         // A castle 35 blocks ahead, its gate toward you.
                         .then(Commands.literal("castle").executes(PveCommands::castle))
+                        // The Big Cannons mount you look at (on land or aboard a ship): what it reads, laid to land its
+                        // shell on a point (low shot, or lob), or fired.
+                        .then(Commands.literal("cannon")
+                                .then(Commands.literal("info").executes(ctx -> cannon(ctx, null, false, false)))
+                                .then(Commands.literal("fire").executes(ctx -> cannon(ctx, null, false, true)))
+                                .then(Commands.literal("aim")
+                                        .then(Commands.argument("target", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3())
+                                                .executes(ctx -> cannon(ctx, net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(ctx, "target"), false, false))))
+                                .then(Commands.literal("lob")
+                                        .then(Commands.argument("target", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3())
+                                                .executes(ctx -> cannon(ctx, net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(ctx, "target"), true, false)))))
+                        // Turrets: add the mount you look at (inside its own Sable body), then aim them all at a point
+                        // (or lob), follow you, open or hold fire, or clear them.
+                        .then(Commands.literal("turret")
+                                .then(Commands.literal("add").executes(PveCommands::turretAdd))
+                                .then(Commands.literal("aim")
+                                        .then(Commands.argument("target", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3())
+                                                .executes(ctx -> say(ctx, rafasconquest.bridge.TurretLink.aim(
+                                                        net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(ctx, "target"), null, false) + " turrets aiming"))))
+                                .then(Commands.literal("lob")
+                                        .then(Commands.argument("target", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3())
+                                                .executes(ctx -> say(ctx, rafasconquest.bridge.TurretLink.aim(
+                                                        net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(ctx, "target"), null, true) + " turrets lobbing"))))
+                                .then(Commands.literal("follow").executes(ctx -> say(ctx, rafasconquest.bridge.TurretLink.aim(
+                                        null, ctx.getSource().getPlayerOrException().getUUID(), false) + " turrets following you")))
+                                .then(Commands.literal("fire").executes(ctx -> say(ctx, rafasconquest.bridge.TurretLink.fire(true) + " turrets firing")))
+                                .then(Commands.literal("hold").executes(ctx -> say(ctx, rafasconquest.bridge.TurretLink.fire(false) + " turrets holding fire")))
+                                .then(Commands.literal("clear").executes(ctx -> {
+                                    rafasconquest.bridge.TurretLink.clear();
+                                    return say(ctx, "Turrets cleared");
+                                })))
+                        // Airships: take over the Sable body you look at (an Aeronautics airship), its bow the way you
+                        // look, flown as an air card says (airship unless named); send them all to a point, hover, or
+                        // let them go.
+                        .then(Commands.literal("airship")
+                                .then(Commands.literal("take")
+                                        .executes(ctx -> airshipTake(ctx, "airship"))
+                                        .then(Commands.argument("card", StringArgumentType.word())
+                                                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(
+                                                        rafasconquest.battle.AirCard.values().stream().map(c -> c.id), b))
+                                                .executes(ctx -> airshipTake(ctx, StringArgumentType.getString(ctx, "card")))))
+                                .then(Commands.literal("goto")
+                                        .then(Commands.argument("goal", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3())
+                                                .executes(ctx -> say(ctx, rafasconquest.bridge.AirshipLink.go(
+                                                        net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(ctx, "goal")) + " airships under way"))))
+                                // A card's airship armed with its first Big Cannon, 30 ahead of you and 15 up, bow away from you.
+                                .then(Commands.literal("spawn")
+                                        .executes(ctx -> airshipSpawn(ctx, "large_airship", true))
+                                        .then(Commands.argument("card", StringArgumentType.word())
+                                                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(
+                                                        rafasconquest.battle.AirCard.values().stream().map(c -> c.id), b))
+                                                .executes(ctx -> airshipSpawn(ctx, StringArgumentType.getString(ctx, "card"), true))))
+                                // An unarmed, uncrewed airship hovering 30 ahead of you and 15 up: a target to shoot at.
+                                .then(Commands.literal("dummy")
+                                        .executes(ctx -> airshipSpawn(ctx, "medium_airship", false))
+                                        .then(Commands.argument("card", StringArgumentType.word())
+                                                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(
+                                                        rafasconquest.battle.AirCard.values().stream().map(c -> c.id), b))
+                                                .executes(ctx -> airshipSpawn(ctx, StringArgumentType.getString(ctx, "card"), false))))
+                                // Every airship we fly: its body (found or not), its board and what it is doing.
+                                .then(Commands.literal("list").executes(ctx -> {
+                                    if (!(ctx.getSource().getEntity() instanceof ServerPlayer player)) {
+                                        return say(ctx, "Only a player can list them");
+                                    }
+                                    rafasconquest.bridge.AirshipLink.list(player).forEach(line -> say(ctx, line));
+                                    return 1;
+                                }))
+                                // Every airship gun crew fires on a point; stop: each on their own target again.
+                                .then(Commands.literal("shoot")
+                                        .then(Commands.literal("stop").executes(ctx -> say(ctx,
+                                                rafasconquest.bridge.BigGuns.order(null) + " gun crews back on their own targets")))
+                                        .then(Commands.argument("at", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3())
+                                                .executes(ctx -> say(ctx, rafasconquest.bridge.BigGuns.order(
+                                                        net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(ctx, "at")) + " gun crews ordered to fire"))))
+                                .then(Commands.literal("hover").executes(ctx -> say(ctx, rafasconquest.bridge.AirshipLink.go(null) + " airships hovering")))
+                                .then(Commands.literal("release").executes(ctx -> {
+                                    rafasconquest.bridge.AirshipLink.release(ctx.getSource().getLevel());
+                                    return say(ctx, "Airships let go");
+                                })))
+                        // The nearest Let it Walk! walker (32 blocks) walks, turns or jumps until stopped; gear 1..5.
+                        .then(Commands.literal("walker")
+                                .then(Commands.argument("move", StringArgumentType.word())
+                                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(List.of("forward", "back", "left", "right", "jump", "stop"), b))
+                                        .executes(ctx -> walker(ctx, StringArgumentType.getString(ctx, "move"), 2))
+                                        .then(Commands.argument("gear", IntegerArgumentType.integer(1, 5))
+                                                .executes(ctx -> walker(ctx, StringArgumentType.getString(ctx, "move"), IntegerArgumentType.getInteger(ctx, "gear"))))))
                         .then(Commands.literal("column")
                                 .then(Commands.argument("x", IntegerArgumentType.integer())
                                         .then(Commands.argument("z", IntegerArgumentType.integer())
@@ -301,8 +387,38 @@ public final class PveCommands {
                                                                                 IntegerArgumentType.getInteger(ctx, "attackers"), null, null)))))))
                                 // A test battle of one kind: ocean, land, siege or amphibious (the second side defends).
                                 .then(Commands.literal("type")
+                                        // An air battle fought as a sea battle is, 200 over the ground: as "type ocean", but each
+                                        // side's number is its airships (a sixth large, a third medium, the rest light), the defenders' first.
+                                        .then(Commands.literal("airbattle")
+                                                .executes(ctx -> airBattle(ctx, null, AIRSHIPS, null, AIRSHIPS))
+                                                .then(Commands.argument("defenders", IntegerArgumentType.integer(1, MOST_AIRSHIPS))
+                                                        .then(Commands.argument("attackers", IntegerArgumentType.integer(1, MOST_AIRSHIPS))
+                                                                .executes(ctx -> airBattle(ctx, null, IntegerArgumentType.getInteger(ctx, "attackers"), null,
+                                                                        IntegerArgumentType.getInteger(ctx, "defenders")))
+                                                                // Both sides' airships one style; else each nation flies its own.
+                                                                .then(Commands.literal("style")
+                                                                        .then(Commands.argument("style", StringArgumentType.word())
+                                                                                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(AIR_STYLES, b))
+                                                                                .executes(ctx -> airBattle(ctx, null, IntegerArgumentType.getInteger(ctx, "attackers"), null,
+                                                                                        IntegerArgumentType.getInteger(ctx, "defenders"), StringArgumentType.getString(ctx, "style")))))
+                                                                .then(Commands.argument("defender", StringArgumentType.string())
+                                                                        .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(quotedFactionNames(), builder))
+                                                                        .then(Commands.argument("attacker", StringArgumentType.string())
+                                                                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(quotedFactionNames(), builder))
+                                                                                .executes(ctx -> airBattle(ctx, StringArgumentType.getString(ctx, "attacker"),
+                                                                                        IntegerArgumentType.getInteger(ctx, "attackers"),
+                                                                                        StringArgumentType.getString(ctx, "defender"),
+                                                                                        IntegerArgumentType.getInteger(ctx, "defenders")))
+                                                                                .then(Commands.argument("style", StringArgumentType.word())
+                                                                                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(AIR_STYLES, b))
+                                                                                        .executes(ctx -> airBattle(ctx, StringArgumentType.getString(ctx, "attacker"),
+                                                                                                IntegerArgumentType.getInteger(ctx, "attackers"),
+                                                                                                StringArgumentType.getString(ctx, "defender"),
+                                                                                                IntegerArgumentType.getInteger(ctx, "defenders"),
+                                                                                                StringArgumentType.getString(ctx, "style")))))))))
                                         .then(Commands.argument("type", StringArgumentType.word())
                                                 .suggests((ctx, b) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(BattleType.values())
+                                                        .filter(t -> t != BattleType.AIR) // "airbattle": airships, not soldiers
                                                         .map(t -> t.name().toLowerCase(java.util.Locale.ROOT)).toList(), b))
                                                 .executes(ctx -> battle(ctx, null, DEFAULT_ARMY, null, DEFAULT_ARMY, battleType(ctx)))
                                                 // Army sizes, the defenders' first; then, if wanted, the factions, the defender first.
@@ -869,6 +985,116 @@ public final class PveCommands {
     }
 
     /** Replies with a line (or several). */
+    private static int cannon(CommandContext<CommandSourceStack> ctx, Vec3 target, boolean lob, boolean fire) {
+        if (!rafasconquest.bridge.CannonLink.available()) {
+            return say(ctx, "Create Big Cannons isn't installed");
+        }
+        net.minecraft.server.level.ServerLevel level = ctx.getSource().getLevel();
+        if (!(ctx.getSource().getEntity() instanceof ServerPlayer player)
+                || !(player.pick(24, 1, false) instanceof net.minecraft.world.phys.BlockHitResult hit)
+                || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            return say(ctx, "Look at a cannon mount");
+        }
+        net.minecraft.core.BlockPos pos = hit.getBlockPos();
+        if (target != null) {
+            float[] lay = rafasconquest.bridge.CannonLink.aimAt(level, pos, target, Vec3.ZERO, lob);
+            if (lay == null) {
+                return say(ctx, "Out of range (or no assembled cannon at " + pos.toShortString() + ")");
+            }
+            rafasconquest.bridge.CannonLink.lay(level, pos, lay[0], lay[1]);
+        } else if (fire) {
+            rafasconquest.bridge.CannonLink.fire(level, pos);
+        }
+        rafasconquest.bridge.CannonLink.Gun gun = rafasconquest.bridge.CannonLink.gun(level, pos);
+        return say(ctx, gun == null ? "No assembled cannon mount at " + pos.toShortString()
+                : String.format("Mount at %.1f %.1f %.1f: yaw %.1f, pitch %.1f; shot %.2f b/t, gravity %.3f, drag %.3f",
+                gun.at().x, gun.at().y, gun.at().z, gun.yaw(), gun.pitch(), gun.speed(), gun.gravity(), gun.drag()));
+    }
+
+    private static int turretAdd(CommandContext<CommandSourceStack> ctx) {
+        if (!rafasconquest.bridge.TurretLink.available()) {
+            return say(ctx, "Turrets need Create Big Cannons and Sable");
+        }
+        if (!(ctx.getSource().getEntity() instanceof ServerPlayer player)
+                || !(player.pick(24, 1, false) instanceof net.minecraft.world.phys.BlockHitResult hit)
+                || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            return say(ctx, "Look at a cannon mount");
+        }
+        return say(ctx, rafasconquest.bridge.TurretLink.add(ctx.getSource().getLevel(), hit.getBlockPos()));
+    }
+
+    /** Airships a side in an air battle when none are given, and the most (as {@code type ocean}'s soldiers, one block an airship). */
+    private static final int AIRSHIPS = 6, MOST_AIRSHIPS = 100;
+
+    /** An air battle, set up and fought as a sea battle ({@link #battle}): {@code first} attacks with so many airships, {@code second} defends. */
+    private static int airBattle(CommandContext<CommandSourceStack> ctx, @Nullable String first, int firstAirships, @Nullable String second,
+                                 int secondAirships) throws CommandSyntaxException {
+        return airBattle(ctx, first, firstAirships, second, secondAirships, null);
+    }
+
+    /** As above, both sides' airships {@code style}'s (classic, broadside or turreted); null: each nation's own. */
+    private static int airBattle(CommandContext<CommandSourceStack> ctx, @Nullable String first, int firstAirships, @Nullable String second,
+                                 int secondAirships, @Nullable String style) throws CommandSyntaxException {
+        if (style != null && !AIR_STYLES.contains(style)) {
+            throw new SimpleCommandExceptionType(Component.literal("No airship style " + style + ": " + String.join(", ", AIR_STYLES))).create();
+        }
+        RecruitsBattle.airStyle = style; // read as the battle is laid out, within the start below
+        try {
+            return battle(ctx, first, firstAirships * BattlePlan.SOLDIERS_PER_FORMATION, second, secondAirships * BattlePlan.SOLDIERS_PER_FORMATION,
+                    BattleType.AIR);
+        } finally {
+            RecruitsBattle.airStyle = null;
+        }
+    }
+
+    private static final List<String> AIR_STYLES = List.of("classic", "broadside", "turreted");
+
+    private static int airshipTake(CommandContext<CommandSourceStack> ctx, String card) {
+        if (!rafasconquest.bridge.AirshipLink.available()) {
+            return say(ctx, "Airships need Sable");
+        }
+        if (!(ctx.getSource().getEntity() instanceof ServerPlayer player)
+                || !(player.pick(24, 1, false) instanceof net.minecraft.world.phys.BlockHitResult hit)
+                || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            return say(ctx, "Look at the airship, along its bow");
+        }
+        return say(ctx, rafasconquest.bridge.AirshipLink.take(ctx.getSource().getLevel(), hit.getBlockPos(), player.getLookAngle(), card));
+    }
+
+    private static int airshipSpawn(CommandContext<CommandSourceStack> ctx, String card, boolean armed) {
+        if (!(ctx.getSource().getEntity() instanceof ServerPlayer player)) {
+            return say(ctx, "Only a player can spawn one");
+        }
+        Vec3 look = player.getLookAngle();
+        double flat = Math.max(1e-6, Math.hypot(look.x, look.z));
+        rafasconquest.battle.AirCard air = rafasconquest.battle.AirCard.byId(card);
+        rafasconquest.core.SeaLanes.Size hull = air == null ? null : rafasconquest.core.SeaLanes.Size.byId(air.hull);
+        double ahead = 30 + (hull == null ? 0 : hull.length / 2.0); // its stern 30 ahead, clear of you however long
+        Vec3 at = player.position().add(look.x / flat * ahead, 15, look.z / flat * ahead);
+        return say(ctx, rafasconquest.bridge.AirshipLink.spawn(ctx.getSource().getLevel(), card, at, Math.atan2(look.x, look.z), armed, player.position()));
+    }
+
+    private static int walker(CommandContext<CommandSourceStack> ctx, String move, int gear) {
+        if (!rafasconquest.bridge.WalkerLink.available()) {
+            return say(ctx, "Let it Walk! isn't installed");
+        }
+        rafasconquest.bridge.WalkerLink.Walker walker = rafasconquest.bridge.WalkerLink.nearest(ctx.getSource().getLevel(), ctx.getSource().getPosition(), 32);
+        if (walker == null) {
+            return say(ctx, "No walker within 32 blocks");
+        }
+        int keys = switch (move) {
+            case "forward" -> rafasconquest.bridge.WalkerLink.FORWARD;
+            case "back" -> rafasconquest.bridge.WalkerLink.BACK;
+            case "left" -> rafasconquest.bridge.WalkerLink.FORWARD | rafasconquest.bridge.WalkerLink.LEFT;
+            case "right" -> rafasconquest.bridge.WalkerLink.FORWARD | rafasconquest.bridge.WalkerLink.RIGHT;
+            case "jump" -> rafasconquest.bridge.WalkerLink.JUMP;
+            default -> 0;
+        };
+        rafasconquest.bridge.WalkerLink.drive(walker.id(), keys, gear);
+        return say(ctx, String.format("Walker at %.1f %.1f %.1f (%s): %s, gear %d", walker.at().x, walker.at().y, walker.at().z,
+                walker.assembled() ? "legs built" : "legs NOT built", keys == 0 ? "stopped" : move, gear));
+    }
+
     private static int say(CommandContext<CommandSourceStack> ctx, String text) {
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;

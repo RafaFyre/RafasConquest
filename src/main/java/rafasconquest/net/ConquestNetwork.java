@@ -359,6 +359,16 @@ public final class ConquestNetwork {
                 })
                 .consumerMainThread((m, context) -> rafasconquest.client.FarFlags.banners(m.where(), m.what()))
                 .add();
+        CHANNEL.messageBuilder(FarBlast.class, 121, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> b.writeDouble(m.x()).writeDouble(m.y()).writeDouble(m.z()).writeFloat(m.radius()).writeByte(m.kind()))
+                .decoder(b -> new FarBlast(b.readDouble(), b.readDouble(), b.readDouble(), b.readFloat(), b.readByte()))
+                .consumerMainThread((m, context) -> rafasconquest.client.FarSmoke.blast(m.x(), m.y(), m.z(), m.radius(), m.kind()))
+                .add();
+        CHANNEL.messageBuilder(FarShell.class, 122, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> b.writeDouble(m.x()).writeDouble(m.y()).writeDouble(m.z()).writeFloat((float) m.vx()).writeFloat((float) m.vy()).writeFloat((float) m.vz()).writeBoolean(m.tracer()))
+                .decoder(b -> new FarShell(b.readDouble(), b.readDouble(), b.readDouble(), b.readFloat(), b.readFloat(), b.readFloat(), b.readBoolean()))
+                .consumerMainThread((m, context) -> rafasconquest.client.FarSmoke.shell(m.x(), m.y(), m.z(), m.vx(), m.vy(), m.vz(), m.tracer()))
+                .add();
         CHANNEL.messageBuilder(CannonShot.class, 45, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {
                     b.writeDouble(m.x()).writeDouble(m.y()).writeDouble(m.z());
@@ -552,6 +562,39 @@ public final class ConquestNetwork {
                         rafasconquest.peerage.Court.leaveView(player);
                     }
                 })
+                .add();
+        // 120, well clear of the others' numbers, so other branches adding messages don't take it.
+        CHANNEL.messageBuilder(SkyView.class, 120, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {
+                    b.writeLong(m.battle());
+                    b.writeBytes(m.dyes());
+                    b.writeVarInt(m.row().length);
+                    for (int i = 0; i < m.row().length; i++) {
+                        b.writeShort(m.row()[i]);
+                        b.writeByte(m.kind()[i]);
+                        b.writeFloat(m.at()[i * 3]);
+                        b.writeFloat(m.at()[i * 3 + 1]);
+                        b.writeFloat(m.at()[i * 3 + 2]);
+                    }
+                })
+                .decoder(b -> {
+                    long battle = b.readLong();
+                    byte[] dyes = new byte[4];
+                    b.readBytes(dyes);
+                    int n = b.readVarInt();
+                    short[] row = new short[n];
+                    byte[] kind = new byte[n];
+                    float[] at = new float[n * 3];
+                    for (int i = 0; i < n; i++) {
+                        row[i] = b.readShort();
+                        kind[i] = b.readByte();
+                        at[i * 3] = b.readFloat();
+                        at[i * 3 + 1] = b.readFloat();
+                        at[i * 3 + 2] = b.readFloat();
+                    }
+                    return new SkyView(battle, dyes, row, kind, at);
+                })
+                .consumerMainThread((m, c) -> rafasconquest.client.SkyFigures.receive(m))
                 .add();
         CHANNEL.messageBuilder(FirstStoneView.class, 61, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {
@@ -776,6 +819,23 @@ public final class ConquestNetwork {
 
     /** Server → client: a Medium Cannon or ship engine fired from (x, y, z) at (vx, vy, vz) blocks a tick; {@code shot}: its engine card's ordinal (Machine). */
     public record CannonShot(double x, double y, double z, double vx, double vy, double vz, int shot) {
+    }
+
+    /** Server → client: a Big Cannons explosion (kind 1: flak), for {@code client.FarSmoke} to draw from afar. */
+    public record FarBlast(double x, double y, double z, float radius, int kind) {
+    }
+
+    /** Server → client: a big shell fired, too far off for the player to track it ({@code client.FarSmoke} flies its trail). */
+    /** A shell fired, for a player too far off to track it; {@code tracer}: an autocannon tracer round, drawn as a streak, not smoke. */
+    public record FarShell(double x, double y, double z, double vx, double vy, double vz, boolean tracer) {
+    }
+
+    public static void sendFarBlast(ServerPlayer player, FarBlast msg) {
+        CHANNEL.send(player, msg);
+    }
+
+    public static void sendFarShell(ServerPlayer player, FarShell msg) {
+        CHANNEL.send(player, msg);
     }
 
     /** Server → client: the player now works the Medium Cannon at {@code pos}. */
@@ -1277,6 +1337,19 @@ public final class ConquestNetwork {
      * Server → client: The First Stone UI for the stone at {@code pos}: the county it stands in, why a city can't be
      * founded there ("" if it can), the nation owning the land ("" if none) and the cities too close.
      */
+    /**
+     * Server → client: an air battle's craft in the fight now ({@code politics.SkyBattles}), each side in its banner's
+     * dyes as its ships' sails are ({@code dyes}: side 0's base and stripe, then side 1's); each craft's row (to follow
+     * it between sendings), its shape and side ({@code kind}: shape in bits 0–1, side in bit 2) and where it is
+     * ({@code at}: x, y, z each). No craft: the battle is over.
+     */
+    public record SkyView(long battle, byte[] dyes, short[] row, byte[] kind, float[] at) {
+    }
+
+    public static void skyView(ServerPlayer player, SkyView view) {
+        CHANNEL.send(player, view);
+    }
+
     public record FirstStoneView(net.minecraft.core.BlockPos pos, String title, String problem, String owner, List<String> close) {
     }
 
@@ -1552,11 +1625,13 @@ public final class ConquestNetwork {
     /**
      * One of a player's units (a block's worth), as the battle screen shows it: how many stand of how many it had, where
      * its middle is, its mode ({@code RecruitsBattle.UnitMode}), its card's formation, id and whether that card split off
-     * another, its wing, its arm ({@code BattlePlan.Arm}), and whether it is fighting, or tired; its soldiers (entity ids).
+     * another, its wing, its arm ({@code BattlePlan.Arm}), and whether it is fighting, or tired; its soldiers (entity ids);
+     * for a unit that flies (an airship) its deck's height, NaN for one on the ground, its name on its card ("" for its
+     * arm's), and its hull as the screen outlines it when selected, {length, width, bow x, bow z} (none on the ground).
      */
     public record UnitInfo(int number, int soldiers, int started, double x, double z, int mode, int shape, boolean shields, int rgb,
                            int card, boolean split, int wing, int arm, boolean fighting, boolean tired, int[] ids, int block,
-                           @org.jetbrains.annotations.Nullable rafasconquest.battle.FieldBattle.Morale morale) {
+                           @org.jetbrains.annotations.Nullable rafasconquest.battle.FieldBattle.Morale morale, double y, String name, float[] hull) {
     }
 
     /** Server → client: an officer's deployment begins; open the strategy view with their whole army selected. */
@@ -1584,12 +1659,16 @@ public final class ConquestNetwork {
     private static void handleUnitsRequest(UnitsRequest msg, IPayloadContext context) {
         ServerPlayer player = SimpleChannel.sender(context);
         if (player != null) {
-            CHANNEL.send(player, new UnitsState(rafasconquest.bridge.RecruitsBattle.unitInfo(player), rafasconquest.bridge.RecruitsBattle.wind()));
+            CHANNEL.send(player, new UnitsState(rafasconquest.bridge.RecruitsBattle.unitInfo(player), rafasconquest.bridge.RecruitsBattle.wind(),
+                    rafasconquest.bridge.AirshipLink.foes(player)));
         }
     }
 
-    /** Server → client: the player's units, and the wind's way at sea (toward, as an angle; NaN ashore or out of battle). */
-    public record UnitsState(List<UnitInfo> units, float wind) {
+    /**
+     * Server → client: the player's units, the wind's way at sea (toward, as an angle; NaN ashore or out of battle), and
+     * the enemy airships about them, to be right-clicked as targets: x, y, z of each one's deck middle.
+     */
+    public record UnitsState(List<UnitInfo> units, float wind, float[] foes) {
         void write(FriendlyByteBuf buf) {
             buf.writeVarInt(units.size());
             for (UnitInfo u : units) {
@@ -1611,8 +1690,18 @@ public final class ConquestNetwork {
                 buf.writeVarIntArray(u.ids());
                 buf.writeVarInt(u.block());
                 writeMorale(buf, u.morale());
+                buf.writeDouble(u.y());
+                buf.writeUtf(u.name());
+                buf.writeVarInt(u.hull().length);
+                for (float f : u.hull()) {
+                    buf.writeFloat(f);
+                }
             }
             buf.writeFloat(wind);
+            buf.writeVarInt(foes.length);
+            for (float f : foes) {
+                buf.writeFloat(f);
+            }
         }
 
         static UnitsState read(FriendlyByteBuf buf) {
@@ -1621,9 +1710,23 @@ public final class ConquestNetwork {
             for (int i = 0; i < n; i++) {
                 units.add(new UnitInfo(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readDouble(), buf.readDouble(),
                         buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readInt(), buf.readVarInt(), buf.readBoolean(),
-                        buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readVarIntArray(256), buf.readVarInt(), readMorale(buf)));
+                        buf.readVarInt(), buf.readVarInt(), buf.readBoolean(), buf.readBoolean(), buf.readVarIntArray(256), buf.readVarInt(), readMorale(buf),
+                        buf.readDouble(), buf.readUtf(64), readFloats(buf)));
             }
-            return new UnitsState(units, buf.readFloat());
+            float wind = buf.readFloat();
+            float[] foes = new float[Math.min(buf.readVarInt(), 3 * 256)];
+            for (int i = 0; i < foes.length; i++) {
+                foes[i] = buf.readFloat();
+            }
+            return new UnitsState(units, wind, foes);
+        }
+
+        private static float[] readFloats(FriendlyByteBuf buf) {
+            float[] f = new float[Math.min(buf.readVarInt(), 8)];
+            for (int i = 0; i < f.length; i++) {
+                f[i] = buf.readFloat();
+            }
+            return f;
         }
 
         private static void writeMorale(FriendlyByteBuf buf, @org.jetbrains.annotations.Nullable rafasconquest.battle.FieldBattle.Morale m) {
@@ -1647,7 +1750,7 @@ public final class ConquestNetwork {
     }
 
     private static void handleUnitsState(UnitsState msg, IPayloadContext context) {
-        rafasconquest.client.BattleScreen.receive(msg.units(), msg.wind());
+        rafasconquest.client.BattleScreen.receive(msg.units(), msg.wind(), msg.foes());
     }
 
     /** Client → server: the orders given in the war horn's screen, each to some units, with a place for a move. */
@@ -1857,7 +1960,7 @@ public final class ConquestNetwork {
                 buf.writeFloat((float) f.halfDepth());
                 FormationSnapshot.Ship ship = f.ship();
                 FormationSnapshot.Engine engine = f.engine();
-                buf.writeByte((f.fighting() ? 1 : 0) | (f.leader() ? 2 : 0) | (ship != null ? 4 : 0) | (ship != null && ship.sub() != null ? 8 : 0) | (engine != null ? 16 : 0) | (engine != null && engine.up() ? 32 : 0));
+                buf.writeByte((f.fighting() ? 1 : 0) | (f.leader() ? 2 : 0) | (ship != null ? 4 : 0) | (ship != null && ship.sub() != null ? 8 : 0) | (engine != null ? 16 : 0) | (engine != null && engine.up() ? 32 : 0) | (ship != null && ship.riding() ? 64 : 0));
                 buf.writeVarIntArray(f.soldierIds());
                 buf.writeVarInt(f.leaderId() + 1);
                 if (ship != null) {
@@ -1885,7 +1988,7 @@ public final class ConquestNetwork {
         @org.jetbrains.annotations.Nullable
         private static FormationSnapshot.Ship readShip(FriendlyByteBuf buf, int flags) {
             return (flags & 4) == 0 ? null : new FormationSnapshot.Ship(buf.readByte(), buf.readByte(), buf.readByte(), buf.readByte(), buf.readByte(),
-                    (flags & 8) == 0 ? null : buf.readUUID());
+                    (flags & 8) == 0 ? null : buf.readUUID(), (flags & 64) != 0);
         }
 
         static BattleSnapshot read(FriendlyByteBuf buf) {

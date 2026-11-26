@@ -1,0 +1,403 @@
+package rafasconquest.bridge;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.Vec3;
+import rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity;
+import rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+import rbasamoyai.createbigcannons.cannons.big_cannons.IBigCannonBlockEntity;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.big_cannon.ProjectileBlock;
+import rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCannonPropellantBlock;
+import rbasamoyai.createbigcannons.munitions.config.components.BallisticPropertiesComponent;
+
+import java.lang.reflect.Method;
+import java.util.List;
+
+/** {@link CannonLink}'s side that touches Big Cannons; only called once it is known to be installed. */
+final class CannonMounts {
+    private static Method ballistics;
+
+    private CannonMounts() {
+    }
+
+    private static net.minecraft.world.level.block.state.BlockState block(String id) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("createbigcannons", id)).defaultBlockState();
+    }
+
+    /**
+     * A steel Big Cannon's blocks, in a hull's frame: its mount at (x, y, z) facing {@code along}, and two above it (as
+     * the mount looks for it) the cannon laid along {@code along}: a quick-firing breech behind, the chamber over the
+     * mount, two barrels before it.
+     */
+    static List<rafasconquest.style.ShipHulls.Part> bigCannon(int x, int y, int z, net.minecraft.core.Direction along) {
+        var facing = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+        var mount = block("cannon_mount")
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, along)
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.VERTICAL_DIRECTION, net.minecraft.core.Direction.DOWN);
+        int dx = along.getStepX(), dz = along.getStepZ(), cy = y + 2;
+        return List.of(new rafasconquest.style.ShipHulls.Part(x, y, z, mount),
+                new rafasconquest.style.ShipHulls.Part(x - dx, cy, z - dz, block("steel_quickfiring_breech").setValue(facing, along)),
+                new rafasconquest.style.ShipHulls.Part(x, cy, z, block("steel_cannon_chamber").setValue(facing, along)),
+                new rafasconquest.style.ShipHulls.Part(x + dx, cy, z + dz, block("steel_cannon_barrel").setValue(facing, along)),
+                new rafasconquest.style.ShipHulls.Part(x + 2 * dx, cy, z + 2 * dz, block("steel_cannon_barrel").setValue(facing, along)));
+    }
+
+    /**
+     * A steel autocannon's blocks, as {@link #bigCannon}'s: its mount at (x, y, z) facing {@code along}, and two above it
+     * the gun laid along {@code along}: the breech behind, the recoil spring over the mount, two barrels before it.
+     */
+    static List<rafasconquest.style.ShipHulls.Part> autocannon(int x, int y, int z, net.minecraft.core.Direction along) {
+        var facing = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+        var mount = block("cannon_mount")
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, along)
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.VERTICAL_DIRECTION, net.minecraft.core.Direction.DOWN);
+        int dx = along.getStepX(), dz = along.getStepZ(), cy = y + 2;
+        return List.of(new rafasconquest.style.ShipHulls.Part(x, y, z, mount),
+                new rafasconquest.style.ShipHulls.Part(x - dx, cy, z - dz, block("steel_autocannon_breech").setValue(facing, along)),
+                new rafasconquest.style.ShipHulls.Part(x, cy, z, block("steel_autocannon_recoil_spring").setValue(facing, along)),
+                new rafasconquest.style.ShipHulls.Part(x + dx, cy, z + dz, block("steel_autocannon_barrel").setValue(facing, along)),
+                new rafasconquest.style.ShipHulls.Part(x + 2 * dx, cy, z + 2 * dz, block("steel_autocannon_barrel").setValue(facing, along)));
+    }
+
+    /** An autocannon's fire rate once fitted (Big Cannons' 1–15, as a redstone signal sets it): the crew fire each round themselves. */
+    private static final int AUTO_FIRE_RATE = 15;
+    /** Rounds an autocannon's breech is filled with when fitted. */
+    private static final int AUTO_ROUNDS = 4;
+
+    /** A fuzed flak round in its cartridge, a tracer, as an autocannon takes it. */
+    private static net.minecraft.world.item.ItemStack autoRound() {
+        net.minecraft.world.item.ItemStack cartridge = new net.minecraft.world.item.ItemStack(
+                net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("createbigcannons", "autocannon_cartridge")));
+        // Flak with a proximity fuze: it bursts by a hull it passes, or at the end of its flight (an AP round never bursts).
+        net.minecraft.world.item.ItemStack round = new net.minecraft.world.item.ItemStack(
+                net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("createbigcannons", "flak_autocannon_round")));
+        round.set(rbasamoyai.createbigcannons.index.CBCDataComponents.FUZE, net.minecraft.world.item.component.ItemContainerContents.fromItems(java.util.List.of(
+                new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("createbigcannons", "proximity_fuze"))))));
+        rbasamoyai.createbigcannons.munitions.autocannon.AutocannonCartridgeItem.writeProjectile(round, cartridge); // round first: swapped, it silently does nothing
+        // Every round a tracer (the user's, 2026-11-25); Big Cannons sets it only on a cartridge with its round in.
+        if (cartridge.getItem() instanceof rbasamoyai.createbigcannons.munitions.autocannon.AutocannonAmmoItem ammo) {
+            ammo.setTracer(cartridge, true);
+        }
+        return cartridge;
+    }
+
+    @org.jetbrains.annotations.Nullable
+    private static rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity breech(AbstractMountedCannonContraption cannon) {
+        for (BlockEntity be : cannon.presentBlockEntities.values()) {
+            if (be instanceof rbasamoyai.createbigcannons.cannons.autocannon.breech.AbstractAutocannonBreechBlockEntity b) {
+                return b;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * An assembled autocannon's breech topped up with up to {@code rounds} AP rounds, its spent cases taken out (else
+     * Big Cannons drops them on the deck), and its fire rate set so a crew's shot goes off. True with a round in it after.
+     */
+    private static boolean loadAuto(rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption cannon, int rounds) {
+        var breech = breech(cannon);
+        if (breech == null) {
+            return false;
+        }
+        breech.setOutputBuffer(net.minecraft.world.item.ItemStack.EMPTY);
+        breech.setFireRate(AUTO_FIRE_RATE);
+        for (int i = 0; i < rounds && !breech.isInputFull(); i++) {
+            breech.getInputBuffer().add(autoRound());
+        }
+        breech.setChanged();
+        return !breech.getInputBuffer().isEmpty();
+    }
+
+    /**
+     * A crew reloads the assembled cannon on the mount at {@code pos}, as its blocks lie in the cannon: the spent case
+     * out of its chamber, a full big cartridge in, a solid shot before it, and its quick-firing breech shut (Big Cannons
+     * won't fire it open); an autocannon, a round into its breech. True when it is loaded after; false when there is no
+     * cannon or it couldn't be loaded.
+     */
+    static boolean reload(ServerLevel level, BlockPos pos) {
+        PitchOrientedContraptionEntity entity = cannon(level, pos);
+        if (entity == null || !(entity.getContraption() instanceof AbstractMountedCannonContraption cannon)) {
+            return false;
+        }
+        if (cannon instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption auto) {
+            return loadAuto(auto, 1);
+        }
+        var facing = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
+        var filled = rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCartridgeBlock.FILLED;
+        for (java.util.Map.Entry<BlockPos, BlockEntity> e : cannon.presentBlockEntities.entrySet()) {
+            if (!(e.getValue() instanceof IBigCannonBlockEntity chamber)
+                    || !net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(e.getValue().getBlockState().getBlock()).getPath().endsWith("cannon_chamber")) {
+                continue;
+            }
+            net.minecraft.core.Direction along = e.getValue().getBlockState().getValue(facing);
+            BlockPos front = e.getKey().relative(along);
+            if (!(cannon.presentBlockEntities.get(front) instanceof IBigCannonBlockEntity barrel)) {
+                return false;
+            }
+            var charge = (rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBehavior) chamber.cannonBehavior();
+            var slot = (rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBehavior) barrel.cannonBehavior();
+            // Firing burns the cartridge but leaves its case in the chamber: that comes out first.
+            var in = charge.block().state();
+            if (!in.isAir() && !(in.hasProperty(filled) && in.getValue(filled))) {
+                charge.removeBlock();
+            }
+            net.minecraft.nbt.CompoundTag power = new net.minecraft.nbt.CompoundTag();
+            power.putInt("Power", CARTRIDGE_POWER);
+            if (charge.block().state().isAir()) {
+                charge.tryLoadingBlock(new StructureTemplate.StructureBlockInfo(e.getKey(),
+                        block("big_cartridge").setValue(facing, along).setValue(filled, true), power));
+            }
+            if (slot.block().state().isAir()) {
+                slot.tryLoadingBlock(new StructureTemplate.StructureBlockInfo(front, block("solid_shot").setValue(facing, along), null));
+            }
+            for (BlockEntity be : cannon.presentBlockEntities.values()) {
+                if (be instanceof rbasamoyai.createbigcannons.cannons.big_cannons.breeches.quickfiring_breech.QuickfiringBreechBlockEntity breech
+                        && breech.getOpenProgress() > 0 && breech.getOpenDirection() >= 0) {
+                    breech.toggleOpening(); // shut it again
+                }
+            }
+            var now = charge.block().state();
+            return now.hasProperty(filled) && now.getValue(filled) && !slot.block().state().isAir();
+        }
+        return false;
+    }
+
+    /** Big cartridge power loaded into a fitted gun. shortcut: a guess (the cartridge's full power), until tested. */
+    private static final int CARTRIDGE_POWER = 4;
+    private static Method assemble;
+
+    /**
+     * Every Cannon Mount between {@code min} and {@code max} (a ship's plot) not yet assembled: its cannon loaded (a big
+     * cartridge in the chamber, a solid shot before it) and assembled, as a redstone pulse would, each assembled one added
+     * to {@code assembled}. What happened, a line each.
+     */
+    static List<String> fit(ServerLevel level, BlockPos min, BlockPos max, List<BlockPos> assembled) {
+        List<String> said = new java.util.ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(min, max)) {
+            if (!(level.getBlockEntity(pos) instanceof CannonMountBlockEntity mount) || mount.getContraption() != null) {
+                continue;
+            }
+            BlockPos at = pos.immutable();
+            net.minecraft.core.Direction along = mount.getBlockState()
+                    .getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
+            BlockPos chamber = at.above(2), front = chamber.relative(along);
+            join(level, chamber, along);
+            net.minecraft.nbt.CompoundTag power = new net.minecraft.nbt.CompoundTag();
+            power.putInt("Power", CARTRIDGE_POWER);
+            boolean charged = level.getBlockEntity(chamber) instanceof IBigCannonBlockEntity c && c.cannonBehavior().tryLoadingBlock(
+                    new StructureTemplate.StructureBlockInfo(chamber, block("big_cartridge").setValue(
+                            net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, along)
+                            .setValue(rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCartridgeBlock.FILLED, true), power));
+            boolean shot = level.getBlockEntity(front) instanceof IBigCannonBlockEntity b && b.cannonBehavior().tryLoadingBlock(
+                    new StructureTemplate.StructureBlockInfo(front, block("solid_shot").setValue(
+                            net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING, along), null));
+            String how;
+            try {
+                if (assemble == null) {
+                    assemble = CannonMountBlockEntity.class.getDeclaredMethod("assemble");
+                    assemble.setAccessible(true);
+                }
+                assemble.invoke(mount);
+                how = mount.getContraption() != null ? "assembled" : "NOT assembled (no cannon found 2 above?)";
+                if (mount.getContraption() != null) {
+                    assembled.add(at);
+                    if (mount.getContraption().getContraption() instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption auto) {
+                        charged = shot = loadAuto(auto, AUTO_ROUNDS); // an autocannon's rounds go in its breech once assembled
+                        how = "autocannon " + how;
+                    }
+                }
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                // Big Cannons says why in its own words (the exception's message is null).
+                how = "NOT assembled: " + (e.getCause() instanceof com.simibubi.create.content.contraptions.AssemblyException ae
+                        && ae.component != null ? ae.component.getString() : String.valueOf(e.getCause()));
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                how = "NOT assembled: " + e;
+            }
+            said.add("Gun at " + at.toShortString() + ": " + how + ", cartridge " + (charged ? "in" : "NOT in")
+                    + ", shot " + (shot ? "in" : "NOT in"));
+        }
+        return said;
+    }
+
+    /**
+     * Joins the cannon blocks in a line through {@code chamber} along {@code along} into one cannon, as placing them by hand
+     * does: Big Cannons assembles only blocks each marked as joined to the next, and blocks set in code are joined to none.
+     */
+    private static void join(ServerLevel level, BlockPos chamber, net.minecraft.core.Direction along) {
+        List<BlockPos> line = new java.util.ArrayList<>();
+        for (net.minecraft.core.Direction way : new net.minecraft.core.Direction[]{along.getOpposite(), along}) {
+            for (BlockPos p = way == along ? chamber.relative(way) : chamber;
+                 level.getBlockEntity(p) instanceof rbasamoyai.createbigcannons.cannons.ICannonBlockEntity<?>; p = p.relative(way)) {
+                line.add(p);
+            }
+        }
+        for (BlockPos p : line) {
+            if (level.getBlockState(p).getBlock() instanceof rbasamoyai.createbigcannons.cannons.autocannon.AutocannonBlock) {
+                rbasamoyai.createbigcannons.cannons.autocannon.AutocannonBlock.onPlace(level, p);
+            } else {
+                rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock.onPlace(level, p);
+            }
+        }
+        for (BlockPos p : line) {
+            for (net.minecraft.core.Direction way : new net.minecraft.core.Direction[]{along, along.getOpposite()}) {
+                if (level.getBlockEntity(p) instanceof rbasamoyai.createbigcannons.cannons.ICannonBlockEntity<?> a
+                        && level.getBlockEntity(p.relative(way)) instanceof rbasamoyai.createbigcannons.cannons.ICannonBlockEntity<?>) {
+                    a.cannonBehavior().setConnectedFace(way, true);
+                    level.getBlockEntity(p).setChanged();
+                }
+            }
+        }
+    }
+
+    static CannonLink.Gun gun(ServerLevel level, BlockPos pos) {
+        PitchOrientedContraptionEntity entity = cannon(level, pos);
+        if (entity == null || !(entity.getContraption() instanceof AbstractMountedCannonContraption cannon)) {
+            return null;
+        }
+        if (cannon instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption) {
+            return autoGun(level, pos, entity, cannon);
+        }
+        // A big cannon's muzzle speed is its loaded charges' power plus its shell's (as Create: Radars reads it, MIT).
+        double speed = 0, gravity = -0.05, drag = 0.01;
+        boolean quadratic = false;
+        for (BlockEntity be : cannon.presentBlockEntities.values()) {
+            if (!(be instanceof IBigCannonBlockEntity part)) {
+                continue;
+            }
+            StructureTemplate.StructureBlockInfo info = part.cannonBehavior().block();
+            Block block = info.state().getBlock();
+            if (block instanceof BigCannonPropellantBlock charge) {
+                speed += charge.getChargePower(info);
+            } else if (block instanceof ProjectileBlock<?> shellBlock) {
+                AbstractBigCannonProjectile shell = shellBlock.getProjectile(level, List.of(info));
+                speed += shell.addedChargePower();
+                BallisticPropertiesComponent flight = flight(shell);
+                if (flight != null) {
+                    gravity = flight.gravity();
+                    drag = flight.drag();
+                    quadratic = flight.isQuadraticDrag();
+                }
+            }
+        }
+        // shortcut: the dimension's gravity and drag multipliers (1 in the overworld) aren't applied.
+        return new CannonLink.Gun(SableLink.outOfPlot(level, Vec3.atCenterOf(pos)), entity.yaw, entity.pitch, speed, gravity, drag, quadratic, false);
+    }
+
+    /** An AP autocannon round's flight (gravity, drag, quadratic), read once from a round made for it. */
+    private static double[] autoFlight;
+
+    /**
+     * An autocannon's gun: its muzzle speed its breech's material's base speed and a step for each barrel (up to its
+     * limit), as Big Cannons fires it; its AP round's flight. Speed 0 with an empty breech, as a big cannon unloaded.
+     */
+    private static CannonLink.Gun autoGun(ServerLevel level, BlockPos pos, PitchOrientedContraptionEntity entity, AbstractMountedCannonContraption cannon) {
+        var breech = breech(cannon);
+        double speed = 0;
+        if (breech != null && !breech.getInputBuffer().isEmpty()
+                && breech.getBlockState().getBlock() instanceof rbasamoyai.createbigcannons.cannons.autocannon.AutocannonBlock gun) {
+            var props = rbasamoyai.createbigcannons.cannons.autocannon.material.AutocannonMaterialPropertiesHandler.getMaterial(gun.getAutocannonMaterial());
+            if (props == null) { // material's datapack entry not loaded: treat as unloaded rather than crash the tick
+                return new CannonLink.Gun(SableLink.outOfPlot(level, Vec3.atCenterOf(pos)), entity.yaw, entity.pitch, 0, -0.025, 0.01, false, true);
+            }
+            long barrels = cannon.presentBlockEntities.values().stream()
+                    .filter(be -> be.getBlockState().getBlock() instanceof rbasamoyai.createbigcannons.cannons.autocannon.AutocannonBarrelBlock).count();
+            speed = props.baseSpeed() + props.speedIncreasePerBarrel() * Math.min(barrels, props.maxSpeedIncreases());
+        }
+        if (autoFlight == null) {
+            net.minecraft.world.item.ItemStack round = autoRound();
+            AbstractCannonProjectile shell = round.getItem() instanceof rbasamoyai.createbigcannons.munitions.autocannon.AutocannonAmmoItem ammo
+                    ? ammo.getAutocannonProjectile(round, level) : null;
+            BallisticPropertiesComponent f = shell == null ? null : flight(shell);
+            autoFlight = f == null ? new double[]{-0.025, 0.01, 0} : new double[]{f.gravity(), f.drag(), f.isQuadraticDrag() ? 1 : 0};
+        }
+        return new CannonLink.Gun(SableLink.outOfPlot(level, Vec3.atCenterOf(pos)), entity.yaw, entity.pitch, speed,
+                autoFlight[0], autoFlight[1], autoFlight[2] > 0, true);
+    }
+
+    static boolean lay(ServerLevel level, BlockPos pos, float yaw, float pitch) {
+        if (!(level.getBlockEntity(pos) instanceof CannonMountBlockEntity mount) || mount.getContraption() == null) {
+            return false;
+        }
+        mount.setYaw(yaw);
+        mount.setPitch(pitch);
+        mount.notifyUpdate();
+        return true;
+    }
+
+    static boolean fire(ServerLevel level, BlockPos pos) {
+        PitchOrientedContraptionEntity entity = cannon(level, pos);
+        if (entity == null || !(entity.getContraption() instanceof AbstractMountedCannonContraption cannon)) {
+            return false;
+        }
+        // The breech's fire rate was found back at 0 between shots (2026-11-25 log), and at 0 it won't fire: set again each shot.
+        if (cannon instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption auto && breech(auto) != null) {
+            breech(auto).setFireRate(AUTO_FIRE_RATE);
+        }
+        cannon.fireShot(level, entity);
+        return true;
+    }
+
+    /** Muzzle speed (blocks a tick) of an airship's gun firing at the ground. shortcut: a guess, until airships carry real mounts. */
+    private static final double AIR_GUN_SPEED = 3;
+
+    /**
+     * A real HE shell with an impact fuze from {@code from}, its craft moving at {@code craftVelocity} (blocks a tick):
+     * dropped, falling with the craft's way on it, or fired at {@code target} as {@link rafasconquest.battle.Ballistics}
+     * solves it. False when it couldn't be (out of range).
+     */
+    static boolean shell(ServerLevel level, Vec3 from, Vec3 craftVelocity, Vec3 target, boolean drop) {
+        rbasamoyai.createbigcannons.munitions.big_cannon.he_shell.HEShellProjectile shell =
+                (rbasamoyai.createbigcannons.munitions.big_cannon.he_shell.HEShellProjectile) net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE
+                        .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("createbigcannons", "he_shell")).create(level);
+        if (shell == null) {
+            return false;
+        }
+        Vec3 v;
+        if (drop) {
+            v = craftVelocity.add(0, -0.2, 0);
+        } else {
+            BallisticPropertiesComponent f = flight(shell);
+            rafasconquest.battle.Ballistics.Solution aim = rafasconquest.battle.Ballistics.aim(
+                    new rafasconquest.battle.Ballistics.Shell(AIR_GUN_SPEED, f == null ? -0.05 : f.gravity(), f == null ? 0.01 : f.drag(),
+                            f != null && f.isQuadraticDrag()),
+                    new org.joml.Vector3d(from.x, from.y, from.z), new org.joml.Vector3d(craftVelocity.x, craftVelocity.y, craftVelocity.z),
+                    new org.joml.Vector3d(target.x, target.y, target.z), new org.joml.Vector3d(), false);
+            if (aim == null) {
+                return false;
+            }
+            v = new Vec3(aim.bore().x, aim.bore().y, aim.bore().z).scale(AIR_GUN_SPEED).add(craftVelocity);
+        }
+        shell.setFuze(new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
+                .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("createbigcannons", "impact_fuze"))));
+        shell.setPos(from);
+        shell.setDeltaMovement(v);
+        shell.setOrientation(v.normalize());
+        return level.addFreshEntity(shell);
+    }
+
+    private static PitchOrientedContraptionEntity cannon(ServerLevel level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof CannonMountBlockEntity mount ? mount.getContraption() : null;
+    }
+
+    /** The shell's flight: protected in Big Cannons, so read once found. */
+    private static BallisticPropertiesComponent flight(AbstractCannonProjectile shell) {
+        try {
+            if (ballistics == null) {
+                ballistics = AbstractCannonProjectile.class.getDeclaredMethod("getBallisticProperties");
+                ballistics.setAccessible(true);
+            }
+            return (BallisticPropertiesComponent) ballistics.invoke(shell);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+}

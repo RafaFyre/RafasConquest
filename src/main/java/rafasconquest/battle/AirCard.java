@@ -1,0 +1,110 @@
+package rafasconquest.battle;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * An air card: one kind of steam-age aircraft, from {@code mods/RafasConquest/units/air/<id>.json} ({@link UnitCards}).
+ * Speeds in blocks a second, turns in degrees a second, heights as world y.
+ */
+public final class AirCard {
+    public enum Kind { AIRSHIP, FIGHTER, BOMBER, CARRIER }
+
+    private static final List<AirCard> ALL = new ArrayList<>();
+
+    public static final AirCard AIRSHIP = builtIn("airship");
+    /** An air fleet's kinds of craft (as {@code politics.AirFleet} counts them). */
+    public static final AirCard LARGE = builtIn("large_airship");
+    public static final AirCard MEDIUM = builtIn("medium_airship");
+    public static final AirCard LIGHT = builtIn("light_airship");
+    public static final AirCard FIGHTER = builtIn("fighter");
+    public static final AirCard BOMBER = builtIn("bomber");
+    /** Gun airships by how their Big Cannons are mounted ({@link #style}). */
+    public static final AirCard LARGE_BROADSIDE = builtIn("large_broadside");
+    public static final AirCard MEDIUM_BROADSIDE = builtIn("medium_broadside");
+    /** Autocannons only, down both rails (the user's rule: light ships carry no Big Cannons in a broadside). */
+    public static final AirCard LIGHT_BROADSIDE = builtIn("light_broadside");
+    /** Battleship-like gun airships: turrets of Big Cannons down the centreline (AirGuns.turreted); the light one a gunboat. */
+    public static final AirCard LARGE_TURRETED = builtIn("large_turreted");
+    public static final AirCard MEDIUM_TURRETED = builtIn("medium_turreted");
+    public static final AirCard LIGHT_TURRETED = builtIn("light_turreted");
+
+    public final String id;
+    private boolean builtIn;
+    public String name;
+    public Kind kind = Kind.AIRSHIP;
+    /** Top speed, its fastest climb or sink, and its fastest turn. */
+    public double speed = 8, climb = 3, turn = 10;
+    /** Highest it flies (world y), and the least height it keeps over the ground below and ahead. */
+    public double ceiling = 400, clearance = 12;
+    public double hits = 400;
+    /**
+     * Its guns, fought as numbers in {@link Sky}: how many fire together, their reach (blocks), damage a hit, reload
+     * (seconds), the share that hit at point blank, and the arc they bear on (degrees about its course; 360 all round).
+     */
+    public int guns = 4;
+    public double gunRange = 180, gunDamage = 10, reload = 4, accuracy = 0.4, arc = 360;
+    /** Its turrets: fastest turn, and their guns' lowest and highest elevation (degrees). */
+    public double turretTurn = 30, minElevation = -10, maxElevation = 60;
+    /**
+     * Its strikes on the ground when over a battle of its war: damage a strike (as hits on a block's soldiers, {@code
+     * FieldRules.HIT} each), seconds between strikes, and the real Big Cannons shells a strike puts down near players.
+     * A bomber's fall from it ({@link #drops}); an airship's are fired at the target. 0 damage: it doesn't strike.
+     */
+    public double groundDamage = 0, groundReload = 10;
+    public int groundShells = 1;
+    public boolean drops;
+    /** The ship card ({@code units/ships}) whose hull it is built from as a real Sable craft near players; "" stays a figure. */
+    public String hull = "";
+    /**
+     * How its Big Cannons are mounted: "broadside", down both sides, every {@link AirGuns#BROADSIDE_GAP} blocks over its
+     * full beam, firing out (it circles a foe with one side in); "turreted", in batteries on turrets; "" as {@link AirGuns}
+     * lays it out by card.
+     */
+    public String style = "";
+    /** Its balloon: "hanging", the ship hung under it on chains; "riding", the ship sitting on it ({@code style.AirBalloons}). */
+    public String balloon = "hanging";
+
+    private AirCard(String id) {
+        this.id = id;
+        this.name = id;
+    }
+
+    private static AirCard builtIn(String id) {
+        AirCard c = add(id);
+        c.builtIn = true;
+        UnitCards.readBuiltIn(c);
+        return c;
+    }
+
+    /** The card of {@code id}, made if new. */
+    public static AirCard add(String id) {
+        AirCard c = byId(id);
+        if (c == null) {
+            c = new AirCard(id);
+            ALL.add(c);
+        }
+        return c;
+    }
+
+    public static AirCard byId(String id) {
+        for (AirCard c : ALL) {
+            if (c.id.equals(id)) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    public static List<AirCard> values() {
+        return List.copyOf(ALL);
+    }
+
+    public static void keepBuiltIns() {
+        ALL.removeIf(c -> !c.builtIn);
+    }
+
+    public boolean builtIn() {
+        return builtIn;
+    }
+}

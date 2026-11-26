@@ -99,6 +99,16 @@ public interface Lands {
         return null;
     }
 
+    /** Whether the world's ages take in the Steam age: cities may have airfields, and air fleets fly. */
+    default boolean steamAge() {
+        return false;
+    }
+
+    /** The counties whose seat cities a nation holds, its largest city first. */
+    default java.util.List<Integer> cityCounties(int nation) {
+        return java.util.List.of();
+    }
+
     /** Whether a nation holds a port, to send a fleet from. */
     default boolean hasPort(int nation) {
         return false;

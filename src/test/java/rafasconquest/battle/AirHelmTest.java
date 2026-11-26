@@ -1,0 +1,53 @@
+package rafasconquest.battle;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class AirHelmTest {
+    private static final AirCard SHIP = AirCard.AIRSHIP;
+
+    @Test
+    void fliesAtItsPaceAndClimbsNoFasterThanItCan() {
+        double[] v = AirHelm.want(SHIP, 0, 100, 0, new double[]{300, 160, 400}, 60, 60);
+        assertEquals(SHIP.speed, Math.hypot(v[0], v[2]), 1e-9);
+        assertEquals(0.6, v[0] / Math.hypot(v[0], v[2]), 1e-9, "along the line to the goal");
+        assertEquals(SHIP.climb, v[1], 1e-9);
+    }
+
+    @Test
+    void easesInAndHoversAtTheGoal() {
+        double[] near = AirHelm.want(SHIP, 0, 120, 0, new double[]{4, 120, 0}, 60, 60);
+        assertEquals(2, near[0], 1e-9, "slows as it comes in");
+        double[] there = AirHelm.want(SHIP, 4, 120, 0, new double[]{4, 120, 0}, 60, 60);
+        assertEquals(0, Math.hypot(there[0], there[2]), 1e-9);
+        assertEquals(0, there[1], 1e-9);
+    }
+
+    @Test
+    void keepsClearOfRisingGroundAndUnderItsCeiling() {
+        double[] hill = AirHelm.want(SHIP, 0, 100, 0, new double[]{500, 90, 0}, 70, 110);
+        assertTrue(hill[1] > 0, "climbs for the hill ahead though the goal is lower");
+        double[] high = AirHelm.want(SHIP, 0, SHIP.ceiling, 0, new double[]{0, 400, 0}, 60, 60);
+        assertEquals(0, high[1], 1e-9, "never above its ceiling");
+        double[] hover = AirHelm.want(SHIP, 0, 75, 0, null, 70, 70);
+        assertTrue(hover[1] > 0, "hovering too low, it rises to its clearance");
+    }
+
+    @Test
+    void aBroadsideCirclesItsFoeWithOneSideIn() {
+        AirCard ship = AirCard.LARGE_BROADSIDE;
+        double r = ship.gunRange * AirHelm.CIRCLE_AT;
+        for (int side : new int[]{1, -1}) {
+            double[] v = AirHelm.circle(ship, r, 0, 0, 0, side);
+            assertEquals(ship.speed, Math.hypot(v[0], v[1]), 1e-9, "on its circle, at its pace");
+            assertEquals(0, v[0], 1e-9, "along the circle, neither in nor out");
+            assertEquals(side, AirHelm.sideOf(r, 0, v[0], v[1], 0, 0), "the foe stays on the side it chose");
+        }
+        double[] far = AirHelm.circle(ship, r * 3, 0, 0, 0, 1);
+        assertTrue(far[0] < 0, "drawn in from too far out");
+        double[] close = AirHelm.circle(ship, r / 3, 0, 0, 0, 1);
+        assertTrue(close[0] > 0, "out from too near");
+    }
+}

@@ -1,0 +1,469 @@
+package rafasconquest.client;
+
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.MissingTextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
+import org.lwjgl.opengl.GL15;
+import org.lwjgl.opengl.GL20;
+import org.lwjgl.opengl.GL30;
+import org.lwjgl.opengl.GL31;
+import org.lwjgl.opengl.GL33;
+import org.lwjgl.system.MemoryStack;
+import org.lwjgl.system.MemoryUtil;
+import rafasconquest.RafasConquest;
+
+import java.nio.ByteBuffer;
+import java.nio.FloatBuffer;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Big Cannons' explosions and shell trails seen from afar, in Big Cannons' own smoke frames, drawn instanced: one
+ * camera-facing square per puff, all in one call. The game drops Big Cannons' smoke and trail particles past
+ * {@link #NEAR} blocks from the camera, so these only start there: nearer, Big Cannons' own show.
+ * <p>
+ * What makes them: blasts and far shells the server sends ({@code bridge.FarBlasts}), the big shells this client
+ * tracks, and the far airships' sprite shells ({@link ArrowVolleys}). Render thread only.
+ */
+public final class FarSmoke {
+    /** Past this the game drops non-forced particles (LevelRenderer's 32 blocks): ours take over. */
+    static final double NEAR = 32;
+    private static final int MAX_PUFFS = 8000;
+    /** A far puff is never drawn smaller than this share of its distance, so smoke stays seen far off. */
+    private static final float MIN_SHARE = 0.006F;
+    /** A far shell's flight, Big Cannons' usual: gravity and drag a tick. shortcut: one shell's numbers for all; send them if shells differ much. */
+    private static final double GRAVITY = -0.05, DRAG = 0.01;
+    private static final int SHELL_TICKS = 400;
+    /**
+     * An autocannon tracer's flight (as BigGuns aims them, CannonMounts' fallback), and how long it burns: a flak round
+     * bursts by then, and its blast ends it sooner. shortcut: one round's numbers; send them if tracers drift off their path.
+     */
+    private static final double TRACER_GRAVITY = -0.025;
+    private static final int TRACER_TICKS = 80;
+    /** Nearer than this Big Cannons draws a tracked tracer itself; past it, ours. */
+    private static final double TRACER_NEAR = 48;
+    /** Glowing dots along a tracer's last tick of flight, which read as one streak. */
+    private static final int TRACER_DOTS = 8;
+    private static final int TRACER_HEAD = 0xFFFFE070, TRACER_TAIL = 0x40FF6020;
+
+    private static final int EXPLOSION = 0, FLAK = 1, TRAIL = 2, TRACER = 3;
+    private static final String[][] SETS = {
+            frames("createbigcannons:explosion_smoke", 11),
+            frames("createbigcannons:flak_smoke", 8),
+            frames("minecraft:big_smoke_", 12),
+            {"minecraft:glow"}};
+
+    private static String[] frames(String prefix, int n) {
+        String[] out = new String[n];
+        for (int i = 0; i < n; i++) {
+            out[i] = prefix + i;
+        }
+        return out;
+    }
+
+    // Puffs, as plain arrays: thousands of them, no object each.
+    private static final float[] px = new float[MAX_PUFFS], py = new float[MAX_PUFFS], pz = new float[MAX_PUFFS];
+    private static final double[] wx = new double[MAX_PUFFS], wy = new double[MAX_PUFFS], wz = new double[MAX_PUFFS];
+    private static final float[] size0 = new float[MAX_PUFFS], size1 = new float[MAX_PUFFS], rise = new float[MAX_PUFFS];
+    private static final int[] age = new int[MAX_PUFFS], life = new int[MAX_PUFFS], set = new int[MAX_PUFFS],
+            colour0 = new int[MAX_PUFFS], colour1 = new int[MAX_PUFFS];
+    private static int puffs;
+    /** Far shells in flight: x y z, vx vy vz, ticks. */
+    private static final List<double[]> SHELLS = new ArrayList<>();
+    private static final RandomSource RANDOM = RandomSource.create();
+
+    private FarSmoke() {
+    }
+
+    // ---- what makes smoke ----
+
+    /** A Big Cannons blast of {@code radius} at (x, y, z); kind 1 is flak. Ends any far shell there. */
+    public static void blast(double x, double y, double z, float radius, int kind) {
+        SHELLS.removeIf(s -> sq(s[0] - x, s[1] - y, s[2] - z) < 144);
+        if (!far(x, y, z)) {
+            return;
+        }
+        float r = Math.max(1.5F, radius);
+        boolean flak = kind == 1;
+        int smokeSet = flak ? FLAK : EXPLOSION;
+        for (int i = 0; i < 5; i++) { // the flash
+            puff(x, y, z, r * 0.15, smokeSet, r * 0.8F, r * 1.6F, 10 + RANDOM.nextInt(8), 0xFFFFE6A0, 0x00FF7020, 0);
+        }
+        int n = Math.min(30, 8 + (int) (r * 2));
+        for (int i = 0; i < n; i++) {
+            puff(x, y, z, r * 0.05, smokeSet, r * 0.6F, r * 2F, 50 + RANDOM.nextInt(40),
+                    flak ? 0xF0383838 : 0xF0A08868, flak ? 0x00202020 : 0x00404040, 0.01F);
+        }
+    }
+
+    /**
+     * A big shell (its trail) or an autocannon tracer (its streak) fired at (x, y, z), moving (vx, vy, vz) blocks a
+     * tick, too far off to be tracked: flown here.
+     */
+    public static void shell(double x, double y, double z, double vx, double vy, double vz, boolean tracer) {
+        SHELLS.add(new double[]{x, y, z, vx, vy, vz, 0, tracer ? 1 : 0});
+    }
+
+    /** One trail puff at (x, y, z), if it is past where Big Cannons' own trail shows. */
+    static void trail(double x, double y, double z) {
+        if (far(x, y, z)) {
+            puff(x, y, z, 0.02, TRAIL, 1.2F, 3F, 40, 0xA0C8C8C8, 0x00A0A0A0, 0.01F);
+        }
+    }
+
+    private static void puff(double x, double y, double z, double spread, int s, float from, float to, int ticks, int c0, int c1, float up) {
+        if (puffs >= MAX_PUFFS) {
+            return;
+        }
+        int i = puffs++;
+        wx[i] = x;
+        wy[i] = y;
+        wz[i] = z;
+        // Its drift a tick, kept in px/py/pz until it moves (see tick).
+        px[i] = (float) (RANDOM.nextGaussian() * spread);
+        py[i] = (float) (RANDOM.nextGaussian() * spread);
+        pz[i] = (float) (RANDOM.nextGaussian() * spread);
+        size0[i] = from;
+        size1[i] = to;
+        rise[i] = up;
+        age[i] = 0;
+        life[i] = ticks;
+        set[i] = s;
+        colour0[i] = c0;
+        colour1[i] = c1;
+    }
+
+    private static boolean far(double x, double y, double z) {
+        Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        return sq(x - eye.x, y - eye.y, z - eye.z) > NEAR * NEAR;
+    }
+
+    private static double sq(double x, double y, double z) {
+        return x * x + y * y + z * z;
+    }
+
+    /** Each client tick: puffs drift and fade, far shells fly on, tracked big shells leave their trail. */
+    public static void tick() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.isPaused()) {
+            if (mc.level == null) {
+                puffs = 0;
+                SHELLS.clear();
+            }
+            return;
+        }
+        for (int i = 0; i < puffs; i++) {
+            if (++age[i] >= life[i]) {
+                swapOut(i--);
+                continue;
+            }
+            wx[i] += px[i];
+            wy[i] += py[i];
+            wz[i] += pz[i];
+            px[i] *= 0.9F;
+            py[i] = py[i] * 0.9F + rise[i];
+            pz[i] *= 0.9F;
+        }
+        SHELLS.removeIf(s -> {
+            boolean tracer = s[7] > 0;
+            s[4] += tracer ? TRACER_GRAVITY : GRAVITY;
+            for (int k = 3; k < 6; k++) {
+                s[k] *= 1 - DRAG;
+            }
+            s[0] += s[3];
+            s[1] += s[4];
+            s[2] += s[5];
+            if (!tracer) {
+                trail(s[0], s[1], s[2]);
+            }
+            return ++s[6] > (tracer ? TRACER_TICKS : SHELL_TICKS) || s[1] < mc.level.getMinBuildHeight()
+                    || !mc.level.getBlockState(net.minecraft.core.BlockPos.containing(s[0], s[1], s[2])).isAir();
+        });
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e instanceof net.minecraft.world.entity.projectile.Projectile) {
+                ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
+                if (id.getNamespace().equals("createbigcannons") && !id.getPath().contains("autocannon")) {
+                    trail(e.getX(), e.getY(), e.getZ());
+                }
+            }
+        }
+    }
+
+    private static void swapOut(int i) {
+        int last = --puffs;
+        px[i] = px[last];
+        py[i] = py[last];
+        pz[i] = pz[last];
+        wx[i] = wx[last];
+        wy[i] = wy[last];
+        wz[i] = wz[last];
+        size0[i] = size0[last];
+        size1[i] = size1[last];
+        rise[i] = rise[last];
+        age[i] = age[last];
+        life[i] = life[last];
+        set[i] = set[last];
+        colour0[i] = colour0[last];
+        colour1[i] = colour1[last];
+    }
+
+    // ---- drawing ----
+
+    /** A puff's record: x y z from the camera, size, its frame's u0 v0 u1 v1, colour (r g b a, a byte each). */
+    private static final int INSTANCE_BYTES = 40;
+    private static ByteBuffer instances;
+    private static int program = -1, vao, instanceBuffer, mvp, right, up, atlasUniform;
+    private static boolean usable = true;
+
+    public static void render(PoseStack pose, Camera camera, float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !ready()) {
+            return;
+        }
+        TextureAtlas atlas = (TextureAtlas) mc.getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES);
+        TextureAtlasSprite[][] sprites = new TextureAtlasSprite[SETS.length][];
+        for (int s = 0; s < SETS.length; s++) { // looked up each frame: a resource reload moves them
+            List<TextureAtlasSprite> found = new ArrayList<>();
+            for (String name : SETS[s]) {
+                TextureAtlasSprite sprite = atlas.getSprite(ResourceLocation.parse(name));
+                if (!sprite.contents().name().equals(MissingTextureAtlasSprite.getLocation())) {
+                    found.add(sprite);
+                }
+            }
+            sprites[s] = found.toArray(new TextureAtlasSprite[0]);
+        }
+        Vec3 eye = camera.getPosition();
+        if (instances == null) {
+            instances = MemoryUtil.memAlloc(MAX_PUFFS * INSTANCE_BYTES);
+        }
+        int n = 0;
+        for (int i = 0; i < puffs; i++) {
+            TextureAtlasSprite[] frames = sprites[set[i]];
+            if (frames.length == 0) {
+                continue;
+            }
+            float t = Math.min(1, (age[i] + partialTick) / life[i]);
+            float x = (float) (wx[i] + px[i] * partialTick - eye.x);
+            float y = (float) (wy[i] + py[i] * partialTick - eye.y);
+            float z = (float) (wz[i] + pz[i] * partialTick - eye.z);
+            float size = Math.max(size0[i] + (size1[i] - size0[i]) * t, (float) Math.sqrt(x * x + y * y + z * z) * MIN_SHARE);
+            TextureAtlasSprite f = frames[Math.min(frames.length - 1, (int) (t * frames.length))];
+            int at = n * INSTANCE_BYTES;
+            instances.putFloat(at, x).putFloat(at + 4, y).putFloat(at + 8, z).putFloat(at + 12, size);
+            instances.putFloat(at + 16, f.getU0()).putFloat(at + 20, f.getV0()).putFloat(at + 24, f.getU1()).putFloat(at + 28, f.getV1());
+            instances.putInt(at + 32, rgba(colour0[i], colour1[i], t));
+            n++;
+        }
+        TextureAtlasSprite[] glow = sprites[TRACER];
+        if (glow.length > 0) {
+            for (double[] s : SHELLS) {
+                if (s[7] > 0 && n + TRACER_DOTS <= MAX_PUFFS) {
+                    n = streak(n, glow[0], eye, s[0] + s[3] * partialTick, s[1] + s[4] * partialTick, s[2] + s[5] * partialTick, s[3], s[4], s[5]);
+                }
+            }
+            for (Entity e : mc.level.entitiesForRendering()) {
+                if (n + TRACER_DOTS <= MAX_PUFFS && e.distanceToSqr(eye) > TRACER_NEAR * TRACER_NEAR && tracer(e)) {
+                    Vec3 v = e.getDeltaMovement();
+                    Vec3 p = e.getPosition(partialTick);
+                    n = streak(n, glow[0], eye, p.x, p.y, p.z, v.x, v.y, v.z);
+                }
+            }
+        }
+        if (n > 0) {
+            draw(pose.last().pose(), camera, atlas.getId(), n);
+        }
+    }
+
+    /**
+     * A tracer at (x, y, z) moving (vx, vy, vz) a tick, as {@link #TRACER_DOTS} glowing dots back along its last tick,
+     * bright at its head and fading to its tail, put in from record {@code n}; the next free record.
+     */
+    private static int streak(int n, TextureAtlasSprite glow, Vec3 eye, double x, double y, double z, double vx, double vy, double vz) {
+        for (int d = 0; d < TRACER_DOTS; d++) {
+            float t = d / (float) TRACER_DOTS;
+            float dx = (float) (x - vx * t - eye.x), dy = (float) (y - vy * t - eye.y), dz = (float) (z - vz * t - eye.z);
+            float size = Math.max(0.35F * (1 - t * 0.5F), (float) Math.sqrt(dx * dx + dy * dy + dz * dz) * MIN_SHARE * 0.5F);
+            int at = n * INSTANCE_BYTES;
+            instances.putFloat(at, dx).putFloat(at + 4, dy).putFloat(at + 8, dz).putFloat(at + 12, size);
+            instances.putFloat(at + 16, glow.getU0()).putFloat(at + 20, glow.getV0()).putFloat(at + 24, glow.getU1()).putFloat(at + 28, glow.getV1());
+            instances.putInt(at + 32, rgba(TRACER_HEAD, TRACER_TAIL, t));
+            n++;
+        }
+        return n;
+    }
+
+    private static boolean tracerBroken;
+
+    /** Whether {@code e} is a Big Cannons autocannon round this client has as a tracer. */
+    private static boolean tracer(Entity e) {
+        if (tracerBroken) {
+            return false;
+        }
+        try {
+            return e instanceof rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile p && p.isTracer();
+        } catch (LinkageError err) {
+            tracerBroken = true; // Big Cannons missing or changed: no tracked tracers drawn
+            return false;
+        }
+    }
+
+    /** {@code a} to {@code b} (both ARGB) at {@code t}, as r g b a bytes for the shader. */
+    static int rgba(int a, int b, float t) {
+        int out = 0;
+        for (int shift : new int[]{16, 8, 0, 24}) { // r, g, b, a
+            int ca = a >>> shift & 255, cb = b >>> shift & 255;
+            out = out << 8 | Math.round(ca + (cb - ca) * t);
+        }
+        return out;
+    }
+
+    private static void draw(Matrix4f pose, Camera camera, int texture, int count) {
+        int oldProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
+        int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        int oldBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+        int oldActive = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
+        GL13.glActiveTexture(GL13.GL_TEXTURE0);
+        int oldTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int oldSampler = GL11.glGetInteger(GL33.GL_SAMPLER_BINDING);
+        GL33.glBindSampler(0, 0);
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
+        RenderSystem.enableDepthTest();
+        RenderSystem.disableCull();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.depthMask(false); // smoke is see-through: it mustn't hide what is drawn after it
+        GlStateManager._glUseProgram(program);
+        Matrix4f m = new Matrix4f(RenderSystem.getProjectionMatrix()).mul(RenderSystem.getModelViewMatrix()).mul(pose);
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer values = stack.mallocFloat(16);
+            m.get(values);
+            GL20.glUniformMatrix4fv(mvp, false, values);
+        }
+        Vector3f left = camera.getLeftVector(), upward = camera.getUpVector();
+        GL20.glUniform3f(right, -left.x, -left.y, -left.z);
+        GL20.glUniform3f(up, upward.x, upward.y, upward.z);
+        GL20.glUniform1i(atlasUniform, 0);
+        GlStateManager._glBindVertexArray(vao);
+        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, instanceBuffer);
+        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, instances.limit(count * INSTANCE_BYTES), GL15.GL_STREAM_DRAW);
+        instances.clear();
+        GL31.glDrawArraysInstanced(GL11.GL_TRIANGLES, 0, 6, count);
+        GlStateManager._glUseProgram(oldProgram);
+        GlStateManager._glBindVertexArray(oldVao);
+        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, oldBuffer);
+        BufferUploader.invalidate();
+        GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture);
+        GL33.glBindSampler(0, oldSampler);
+        GL13.glActiveTexture(oldActive);
+        RenderSystem.depthMask(true);
+        RenderSystem.disableBlend();
+        RenderSystem.enableCull();
+    }
+
+    private static boolean ready() {
+        if (program >= 0) {
+            return true;
+        }
+        if (!usable || !FigureBatches.ready()) { // it checks the card can instance
+            usable = false;
+            return false;
+        }
+        int vs = FigureBatches.shader(GL20.GL_VERTEX_SHADER, VERTEX);
+        int fs = FigureBatches.shader(GL20.GL_FRAGMENT_SHADER, FRAGMENT);
+        if (vs < 0 || fs < 0) {
+            usable = false;
+            return false;
+        }
+        int p = GL20.glCreateProgram();
+        GL20.glAttachShader(p, vs);
+        GL20.glAttachShader(p, fs);
+        String[] names = {"Corner", "PosSize", "Uv", "Colour"};
+        for (int a = 0; a < names.length; a++) {
+            GL20.glBindAttribLocation(p, a, names[a]);
+        }
+        GL20.glLinkProgram(p);
+        GL20.glDeleteShader(vs);
+        GL20.glDeleteShader(fs);
+        if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
+            RafasConquest.LOGGER.error("[smoke] shader didn't link: {}", GL20.glGetProgramInfoLog(p));
+            GL20.glDeleteProgram(p);
+            usable = false;
+            return false;
+        }
+        mvp = GL20.glGetUniformLocation(p, "Mvp");
+        right = GL20.glGetUniformLocation(p, "Right");
+        up = GL20.glGetUniformLocation(p, "Up");
+        atlasUniform = GL20.glGetUniformLocation(p, "Atlas");
+        int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
+        int oldBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
+        vao = GlStateManager._glGenVertexArrays();
+        GlStateManager._glBindVertexArray(vao);
+        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, GlStateManager._glGenBuffers());
+        float[] corners = {-0.5F, -0.5F, 0.5F, -0.5F, 0.5F, 0.5F, -0.5F, -0.5F, 0.5F, 0.5F, -0.5F, 0.5F};
+        ByteBuffer data = MemoryUtil.memAlloc(corners.length * 4);
+        data.asFloatBuffer().put(corners);
+        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, data, GL15.GL_STATIC_DRAW);
+        MemoryUtil.memFree(data);
+        FigureBatches.floats(0, 2, 8, 0, false);
+        instanceBuffer = GlStateManager._glGenBuffers();
+        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, instanceBuffer);
+        FigureBatches.floats(1, 4, INSTANCE_BYTES, 0, true);
+        FigureBatches.floats(2, 4, INSTANCE_BYTES, 16, true);
+        FigureBatches.ints(3, 1, INSTANCE_BYTES, 32, true);
+        GlStateManager._glBindVertexArray(oldVao);
+        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, oldBuffer);
+        BufferUploader.invalidate();
+        program = p;
+        RafasConquest.LOGGER.info("[smoke] drawing far Big Cannons smoke instanced");
+        return true;
+    }
+
+    // shortcut: unlit and unfogged; tint by the sky's light if far smoke glows at night.
+    private static final String VERTEX = """
+            #version 150
+            in vec2 Corner;
+            in vec4 PosSize;
+            in vec4 Uv;
+            in uint Colour;
+            uniform mat4 Mvp;
+            uniform vec3 Right;
+            uniform vec3 Up;
+            out vec2 uv;
+            out vec4 tint;
+            void main() {
+                vec3 p = PosSize.xyz + (Right * Corner.x + Up * Corner.y) * PosSize.w;
+                gl_Position = Mvp * vec4(p, 1.0);
+                uv = vec2(mix(Uv.x, Uv.z, Corner.x + 0.5), mix(Uv.w, Uv.y, Corner.y + 0.5));
+                tint = vec4(float((Colour >> 24) & 255u), float((Colour >> 16) & 255u), float((Colour >> 8) & 255u), float(Colour & 255u)) / 255.0;
+            }
+            """;
+    private static final String FRAGMENT = """
+            #version 150
+            uniform sampler2D Atlas;
+            in vec2 uv;
+            in vec4 tint;
+            out vec4 fragColor;
+            void main() {
+                vec4 c = texture(Atlas, uv) * tint;
+                if (c.a < 0.01) {
+                    discard;
+                }
+                fragColor = c;
+            }
+            """;
+}

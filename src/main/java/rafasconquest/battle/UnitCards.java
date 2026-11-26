@@ -28,6 +28,7 @@ public final class UnitCards {
     public static final String ARMS = "arms";
     public static final String ENGINES = "engines";
     public static final String SHIPS = "ships";
+    public static final String AIR = "air";
     private static final String JAR = "/rafasconquest_units/";
 
     private UnitCards() {
@@ -57,6 +58,13 @@ public final class UnitCards {
         }
     }
 
+    static void readBuiltIn(AirCard c) {
+        JsonObject o = jar(AIR, c.id);
+        if (o != null) {
+            air(c, o);
+        }
+    }
+
     private static JsonObject jar(String folder, String id) {
         String text = jarText(folder, id);
         return text == null ? null : JsonParser.parseString(text).getAsJsonObject();
@@ -76,12 +84,14 @@ public final class UnitCards {
      */
     public static void load(Path root) {
         READ.clear();
-        for (String folder : new String[]{SHIPS, ENGINES, ARMS}) {
+        for (String folder : new String[]{SHIPS, ENGINES, ARMS, AIR}) {
             Path dir = root.resolve(folder);
             try {
                 Files.createDirectories(dir);
                 List<String> builtIns = folder.equals(SHIPS)
                         ? java.util.Arrays.stream(rafasconquest.core.SeaLanes.Size.values()).filter(rafasconquest.core.SeaLanes.Size::builtIn).map(s -> s.id).toList()
+                        : folder.equals(AIR)
+                        ? AirCard.values().stream().filter(AirCard::builtIn).map(c -> c.id).toList()
                         : folder.equals(ENGINES)
                         ? java.util.Arrays.stream(Machine.values()).map(m -> m.id).toList()
                         : java.util.Arrays.stream(BattlePlan.Arm.values()).filter(BattlePlan.Arm::builtIn).map(a -> a.id).toList();
@@ -127,6 +137,7 @@ public final class UnitCards {
      */
     public static void replace(List<String[]> files) {
         rafasconquest.core.SeaLanes.Size.keepBuiltIns();
+        AirCard.keepBuiltIns();
         Machine.keepBuiltIns();
         BattlePlan.Arm.keepBuiltIns();
         for (String[] f : files) {
@@ -143,6 +154,8 @@ public final class UnitCards {
         JsonObject o = JsonParser.parseString(json).getAsJsonObject();
         if (folder.equals(SHIPS)) {
             ship(rafasconquest.core.SeaLanes.Size.add(id), o);
+        } else if (folder.equals(AIR)) {
+            air(AirCard.add(id), o);
         } else if (folder.equals(ENGINES)) {
             machine(Machine.add(id), o);
         } else {
@@ -233,6 +246,33 @@ public final class UnitCards {
         s.propulsionSet = upper(o, "propulsion", s.propulsionSet, rafasconquest.core.SeaLanes.Propulsion.class);
         s.archerReach = Math.max(0.1, num(o, "archer_reach", s.archerReach));
         s.bowGuns = Math.max(0, Math.min(2, (int) num(o, "bow_guns", s.bowGuns)));
+    }
+
+    static void air(AirCard c, JsonObject o) {
+        c.name = str(o, "name", c.name);
+        c.kind = upper(o, "kind", c.kind, AirCard.Kind.class);
+        c.speed = Math.max(0.1, num(o, "speed", c.speed));
+        c.climb = Math.max(0.1, num(o, "climb", c.climb));
+        c.turn = Math.max(0.1, num(o, "turn", c.turn));
+        c.ceiling = num(o, "ceiling", c.ceiling);
+        c.clearance = Math.max(0, num(o, "clearance", c.clearance));
+        c.hits = Math.max(1, num(o, "hits", c.hits));
+        c.guns = Math.max(0, (int) num(o, "guns", c.guns));
+        c.gunRange = Math.max(1, num(o, "gun_range", c.gunRange));
+        c.gunDamage = Math.max(0, num(o, "gun_damage", c.gunDamage));
+        c.reload = Math.max(0.05, num(o, "reload", c.reload));
+        c.accuracy = Math.max(0, Math.min(1, num(o, "accuracy", c.accuracy)));
+        c.arc = Math.max(1, Math.min(360, num(o, "arc", c.arc)));
+        c.turretTurn = Math.max(0.1, num(o, "turret_turn", c.turretTurn));
+        c.minElevation = num(o, "min_elevation", c.minElevation);
+        c.maxElevation = num(o, "max_elevation", c.maxElevation);
+        c.hull = str(o, "hull", c.hull);
+        c.style = str(o, "style", c.style);
+        c.balloon = str(o, "balloon", c.balloon);
+        c.groundDamage = Math.max(0, num(o, "ground_damage", c.groundDamage));
+        c.groundReload = Math.max(0.5, num(o, "ground_reload", c.groundReload));
+        c.groundShells = Math.max(0, (int) num(o, "ground_shells", c.groundShells));
+        c.drops = o.has("drops") ? o.get("drops").getAsBoolean() : c.kind == AirCard.Kind.BOMBER;
     }
 
     private static String str(JsonObject o, String key, String otherwise) {

@@ -30,6 +30,7 @@ amphibious = "storming {fort} from the sea"
 
 [battles]
 fleet_beaten = "{a} beat the fleet of {d} {where}, and sails on to land there."
+air_won = "The airships of {w} drove those of {l} from the skies over the {county}."
 attacker_won = "{a} beat {d} {where}, and took the {county}."
 won_war = "{a} won the war: the whole {title} is theirs."
 content = "{a} was content with the {county} and made peace."

@@ -73,7 +73,9 @@ public final class BattleSounds {
 
     private static final Shot ONAGER = new Shot(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(RafasConquest.MOD_ID, "battle.onager")), 1880, 8F);
     private static final Shot CULVERIN = new Shot(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(RafasConquest.MOD_ID, "battle.culverin")), 20, 16F);
-    private static final Shot MONS_MEG = new Shot(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(RafasConquest.MOD_ID, "battle.mons_meg")), 280, 16F);
+    /** A far airship's Big Cannon: Big Cannons' own report, heard 1,024 blocks off (air fleets fight further apart than 256). */
+    static final Shot BIG_CANNON = new Shot(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath("createbigcannons", "fire_big_cannon")), 0, 64F);
+    private static final Shot MONS_MEG =new Shot(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(RafasConquest.MOD_ID, "battle.mons_meg")), 280, 16F);
 
     /** The recorded shot of an engine of this arm; null if it has none. */
     @javax.annotation.Nullable

@@ -83,6 +83,8 @@ public final class ArrowVolleys {
         BALL(90, 0.04, 8, 0, 0, 0, 0.3, 1, 3, 3, 7, 1.5),
         /** The Mons Meg's blast: a flash several blocks across. */
         BIG_BALL(70, 0.06, 12, 0, 0, 0, 0.7, 1, 5, 4, 9, 5),
+        /** A far airship's Big Cannon shell: drawn as Big Cannons' solid shot, its smoke Big Cannons' plume ({@link CbcEffects}). */
+        SHELL(120, 0.02, 4, 0, 0, 0, 0, 1, 0, 0, 0, 0),
         ROCK(25, 0.3, 40, 0, 0, 0, 0.6, 1, 0, 0, 0, 0),
         BIG_ROCK(22, 0.35, 50, 0, 0, 0, 1.0, 1, 0, 0, 0, 0);
 
@@ -115,6 +117,9 @@ public final class ArrowVolleys {
             if (a == null) {
                 return ARROW;
             }
+            if (a.ship() != null && rafasconquest.battle.AirCard.byId(a.ship().id) != null) { // an airship's guns are Big Cannons
+                return CbcEffects.present() ? SHELL : BALL;
+            }
             rafasconquest.battle.Machine m = a.machine();
             if (m != null) {
                 try {
@@ -137,6 +142,8 @@ public final class ArrowVolleys {
 
     private static final List<Arrow> ARROWS = new ArrayList<>();
     private static final List<Puff> PUFFS = new ArrayList<>();
+    /** Far airship guns yet to fire: Big Cannons' plume is made at each one's muzzle as its time comes. */
+    private static final List<Arrow> PLUMES = new ArrayList<>();
     /** Each shooting formation's last target: its formation id and when it was last shot at. */
     private static final java.util.Map<Integer, long[]> AIMS = new java.util.HashMap<>();
     /** A formation that hasn't shot in this long has stopped aiming. */
@@ -156,8 +163,12 @@ public final class ArrowVolleys {
             }
             AIMS.put(from[v], new long[]{to[v], now});
             int arm = v < arms.length ? arms[v] : -1;
-            Kind kind = Kind.of(arm);
-            BattleSounds.Shot sound = BattlePlan.Arm.get(arm) == null ? null : BattleSounds.shot(BattlePlan.Arm.get(arm));
+            // An airship's broadside comes tagged with its gun (a Medium Cannon in the numbers): told by its hull instead.
+            rafasconquest.core.SeaLanes.Size hull = archers.afloat() && archers.ship() != null ? archers.ship().gunship() : null;
+            Kind kind = hull != null && rafasconquest.battle.AirCard.byId(hull.id) != null ? (CbcEffects.present() ? Kind.SHELL : Kind.BALL)
+                    : Kind.of(arm);
+            BattleSounds.Shot sound = kind == Kind.SHELL ? BattleSounds.BIG_CANNON
+                    : BattlePlan.Arm.get(arm) == null ? null : BattleSounds.shot(BattlePlan.Arm.get(arm));
             List<Vec3> guns = archers.afloat() ? guns(archers, target) : List.of();
             List<FormationSnapshot.Sprite> figures = !guns.isEmpty() ? List.of() : archers.afloat() ? rail(archers, target) : archers.layout();
             if (guns.isEmpty() && figures.isEmpty()) {
@@ -190,6 +201,9 @@ public final class ArrowVolleys {
                 }
                 if (kind.smoke > 0 && aim != null && i < MAX_PUFFS_PER_VOLLEY) {
                     smoke(kind, start, aim, when);
+                }
+                if (kind == Kind.SHELL && aim != null && i < MAX_PUFFS_PER_VOLLEY && PLUMES.size() < MAX_PUFFS) {
+                    PLUMES.add(new Arrow(kind, start, aim, 0, when, 0)); // Big Cannons' plume as it fires
                 }
             }
         }
@@ -304,8 +318,48 @@ public final class ArrowVolleys {
     public static void clear() {
         ARROWS.clear();
         PUFFS.clear();
+        PLUMES.clear();
         AIMS.clear();
     }
+
+    /**
+     * Each frame, from {@link OarFigures#render}: every far airship shell in flight put in to be drawn, Big Cannons' solid
+     * shot nose along its flight, in our instancing.
+     */
+    static void shells(Minecraft mc, Vec3 eye) {
+        long now = Util.getMillis();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (Arrow a : ARROWS) {
+            double u = (now - a.start()) / 1000.0 / a.seconds();
+            if (a.kind() != Kind.SHELL || u < 0 || u > 1) {
+                continue;
+            }
+            Vec3 from = a.from(), to = a.to();
+            if ((1 - u) * Math.hypot(to.x - from.x, to.z - from.z) < rafasconquest.battle.FieldRules.SHELL_HANDOFF
+                    && eye.distanceTo(to) < rafasconquest.battle.FieldRules.SHELL_SEEN) {
+                continue; // near us: the server fires a real shell from here on (RecruitsBattle.realShells)
+            }
+            double x = from.x + (to.x - from.x) * u;
+            double y = from.y + (to.y - from.y) * u + 4 * a.rise() * u * (1 - u);
+            double z = from.z + (to.z - from.z) * u;
+            org.joml.Vector3f along = new org.joml.Vector3f((float) (to.x - from.x), (float) (to.y - from.y + 4 * a.rise() * (1 - 2 * u)),
+                    (float) (to.z - from.z));
+            if (along.lengthSquared() < 1e-9) {
+                continue;
+            }
+            org.joml.Matrix3f turn = new org.joml.Matrix3f().rotation(new org.joml.Quaternionf().rotationTo(0, 1, 0, along.x, along.y, along.z));
+            OarFigures.figure(CbcEffects.shell(), (float) (x - eye.x), (float) (y - eye.y), (float) (z - eye.z), turn,
+                    FigureBatches.lightColour(lightAt(mc, pos.set(x, y, z))));
+            long[] last = TRAILED.computeIfAbsent(a, k -> new long[1]);
+            if (now - last[0] >= 50) { // a puff a tick's worth, however fast the frames
+                last[0] = now;
+                FarSmoke.trail(x, y, z);
+            }
+        }
+    }
+
+    /** When each far shell last left a trail puff (ms). */
+    private static final java.util.Map<Arrow, long[]> TRAILED = new java.util.WeakHashMap<>();
 
     /**
      * Draws every shot in flight, and the smoke, that the camera can see. Worked in plain numbers, not vectors:
@@ -313,14 +367,32 @@ public final class ArrowVolleys {
      */
     public static void render(PoseStack pose, Camera camera, net.minecraft.client.renderer.culling.Frustum frustum) {
         long now = Util.getMillis();
-        ARROWS.removeIf(a -> (now - a.start()) / 1000.0 / a.seconds() > 1); // landed
+        Vec3 eye = camera.getPosition();
+        ARROWS.removeIf(a -> {
+            if ((now - a.start()) / 1000.0 / a.seconds() <= 1) {
+                return false;
+            }
+            // A far shell bursts where it lands; near us the real shell fired in its place does (RecruitsBattle.realShells).
+            if (a.kind() == Kind.SHELL && eye.distanceTo(a.to()) >= rafasconquest.battle.FieldRules.SHELL_SEEN) {
+                FarSmoke.blast(a.to().x, a.to().y, a.to().z, 2, 0);
+            }
+            TRAILED.remove(a);
+            return true; // landed
+        });
         PUFFS.removeIf(p -> (now - p.start()) / 1000.0 > p.seconds()); // gone
+        PLUMES.removeIf(p -> { // fired now: Big Cannons' plume, blowing toward its mark
+            if (now < p.start()) {
+                return false;
+            }
+            Vec3 d = p.to().subtract(p.from()).normalize();
+            CbcEffects.plume(p.from().x, p.from().y, p.from().z, d.x, d.y, d.z);
+            return true;
+        });
         if (ARROWS.isEmpty() && PUFFS.isEmpty()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
         double renderBlocks = mc.options.getEffectiveRenderDistance() * 16.0;
-        Vec3 eye = camera.getPosition();
         Vector3f left = camera.getLeftVector();
         Vector3f up = camera.getUpVector();
         Matrix4f matrix = pose.last().pose();
@@ -334,6 +406,9 @@ public final class ArrowVolleys {
                 continue; // not loosed yet
             }
             Kind kind = a.kind();
+            if (kind == Kind.SHELL) {
+                continue; // a solid model, drawn instanced ({@link #shells})
+            }
             Vec3 from = a.from();
             Vec3 to = a.to();
             // Where it is along its flight, from the camera, and which way it flies there.

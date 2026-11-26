@@ -214,6 +214,8 @@ public final class FieldBlock {
     int flankedUntil;
     int rearedUntil;
     int frightUntil;
+    /** Struck from the air already: only the first strike frightens it. */
+    boolean bombed;
     int routs;
 
     /** Routed {@link FieldRules#SHATTER_ROUTS} times: it retreats to camp and doesn't regroup. */

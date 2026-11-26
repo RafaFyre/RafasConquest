@@ -48,7 +48,8 @@ public final class PoliticsSync {
             wars.add(new int[]{w.attacker(), w.defender(), w.goal().duchy() ? 1 : 0, w.goal().index(), w.target(), w.taken().size(), counties,
                     (int) w.siteX(), (int) w.siteZ()});
             // Each side's army and fleet: [nation, soldiers, x, z, state (0 marching, 1 mustering, 2 waiting while the
-            // other force fights), war, toX, toZ, fleet (1) or army (0), ships (a fleet's; 0 for an army)].
+            // other force fights), war, toX, toZ, fleet (1), army (0) or air wing (2), ships (a fleet's; an air wing's
+            // fighters; 0 for an army)].
             for (boolean attacking : new boolean[]{true, false}) {
                 for (Army army : new Army[]{w.land(attacking), w.fleet(attacking)}) {
                     if (army == null) {
@@ -59,6 +60,12 @@ public final class PoliticsSync {
                     armies.add(new int[]{attacking ? w.attacker() : w.defender(), army.soldiers(), (int) army.x(), (int) army.z(),
                             !active ? 2 : army.mustering(now) ? 1 : 0, i, (int) to[0], (int) to[1], army == w.fleet(attacking) ? 1 : 0,
                             army == w.fleet(attacking) ? army.ships() : 0});
+                }
+                // Its air wing, as one more force: fleet field 2, soldiers its airships, ships its fighters.
+                War.Wing wing = w.air(attacking);
+                if (wing != null) {
+                    armies.add(new int[]{attacking ? w.attacker() : w.defender(), wing.fleet().airships(), (int) wing.x(), (int) wing.z(),
+                            wing.mustering(now) ? 1 : 0, i, (int) w.siteX(), (int) w.siteZ(), 2, wing.fleet().fighters()});
                 }
             }
         }

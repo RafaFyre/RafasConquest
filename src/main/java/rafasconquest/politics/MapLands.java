@@ -274,6 +274,18 @@ public final class MapLands implements Lands {
     }
 
     @Override
+    public boolean steamAge() {
+        return rafasconquest.core.WorldFeatures.ages().has(rafasconquest.core.Age.STEAM);
+    }
+
+    @Override
+    public List<Integer> cityCounties(int nation) {
+        return map.cities().stream().filter(c -> owner(c.province()) == nation)
+                .sorted(java.util.Comparator.comparingInt((rafasconquest.core.SeatCities.City c) -> fort(c).half()).reversed())
+                .map(c -> county(c.province())).distinct().toList();
+    }
+
+    @Override
     public List<Fort> ports(int nation) {
         List<Fort> ports = new ArrayList<>();
         for (rafasconquest.core.SeatCities.City c : map.cities()) {

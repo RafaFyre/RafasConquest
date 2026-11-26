@@ -30,7 +30,7 @@ class DeckLiftTest {
         // The formation is drawn at (0, 0) bow to +z; the real ship is already 5 blocks on and come round bow to +x.
         SeaLanes.Size size = SeaLanes.Size.LARGE;
         FormationSnapshot.Ship hull = new FormationSnapshot.Ship(0, 0, size.ordinal());
-        DistantShips.Want want = new DistantShips.Want(1, 0, 0, 0, size, null, hull);
+        DistantShips.Want want = new DistantShips.Want(1, 0, 0, 0, size, null, hull, Double.NaN);
         DistantShips.Far real = new DistantShips.Far(5, 0, Math.PI / 2, size, true, null, hull, 0, 0, 1, 0, 0, want);
         FormationSnapshot formation = new FormationSnapshot(1, FormationSnapshot.Kind.LEVY, 0, 0, 1, 0, 64, 0, 0, 1, 1, 1,
                 false, false, new int[0], -1, hull);

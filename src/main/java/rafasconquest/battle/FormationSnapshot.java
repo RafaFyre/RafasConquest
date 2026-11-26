@@ -66,11 +66,12 @@ public record FormationSnapshot(int id, Kind kind, int rgb, int mark, int alive,
      * block aboard a ship another block of its unit draws). Aboard a gunship, {@code gun} is that gunship's hull (every
      * block of its crew, so each stands at its own posts, {@link #layout}) and {@code berth} the block's place in its crew;
      * -1 and 0 aboard any other ship. The formation then stands at its ship's middle, facing its bow. {@code sub} is the
-     * id of the real Sable ship it rides (the same on every client), so it is drawn on that very ship; null with none sailing.
+     * id of the real Sable ship it rides (the same on every client), so it is drawn on that very ship; null with none sailing. An air battle's
+     * airship {@code riding} sits on its balloon (its nation's style, {@link rafasconquest.style.AirBalloons#of}); else it hangs under it.
      */
-    public record Ship(int sail, int stripe, int hull, int gun, int berth, @Nullable java.util.UUID sub) {
+    public record Ship(int sail, int stripe, int hull, int gun, int berth, @Nullable java.util.UUID sub, boolean riding) {
         public Ship(int sail, int stripe, int hull) {
-            this(sail, stripe, hull, -1, 0, null);
+            this(sail, stripe, hull, -1, 0, null, false);
         }
 
         /** The gunship this crew stands at the guns of; null aboard any other ship. */

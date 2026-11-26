@@ -36,12 +36,79 @@ public final class War {
     Army attackerFleet;
     @Nullable
     Army defenderFleet;
+    /** Each side's air wing, a third kind of force: its airfield's air fleet flown out over the battle site; null when none. */
+    @Nullable
+    Wing attackerAir;
+    @Nullable
+    Wing defenderAir;
+    /** Its air battle is being fought live near a player. Not kept: after a restart the wings simply meet again. */
+    boolean airLive;
     int battles;
     /** Each side's general, chosen (a person's index), or -1: the best at war, by Martial, as each battle finds them. */
     int attackerGeneral = -1;
     int defenderGeneral = -1;
     final List<Integer> attackerAllies = new ArrayList<>();
     final List<Integer> defenderAllies = new ArrayList<>();
+
+    /** An air wing: the craft out from the airfield of {@code county}, where they are, and when they set off. */
+    public static final class Wing {
+        final int county;
+        final AirFleet fleet;
+        double x;
+        double z;
+        double readyAt;
+
+        Wing(int county, AirFleet fleet, double x, double z, double readyAt) {
+            this.county = county;
+            this.fleet = fleet;
+            this.x = x;
+            this.z = z;
+            this.readyAt = readyAt;
+        }
+
+        public AirFleet fleet() {
+            return fleet;
+        }
+
+        public double x() {
+            return x;
+        }
+
+        public double z() {
+            return z;
+        }
+
+        public boolean mustering(double now) {
+            return now < readyAt;
+        }
+
+        CompoundTag save() {
+            CompoundTag tag = fleet.save();
+            tag.putInt("county", county);
+            tag.putDouble("x", x);
+            tag.putDouble("z", z);
+            tag.putDouble("readyAt", readyAt);
+            return tag;
+        }
+
+        static Wing load(CompoundTag tag) {
+            return new Wing(tag.getInt("county"), AirFleet.load(tag), tag.getDouble("x"), tag.getDouble("z"), tag.getDouble("readyAt"));
+        }
+    }
+
+    /** A side's air wing, or null. */
+    @Nullable
+    public Wing air(boolean attacking) {
+        return attacking ? attackerAir : defenderAir;
+    }
+
+    void air(boolean attacking, @Nullable Wing wing) {
+        if (attacking) {
+            attackerAir = wing;
+        } else {
+            defenderAir = wing;
+        }
+    }
 
     War(long id, int attacker, int defender, Goal goal, long started) {
         this.id = id;
@@ -179,6 +246,12 @@ public final class War {
         if (defenderFleet != null) {
             tag.put("defenderFleet", defenderFleet.save());
         }
+        if (attackerAir != null) {
+            tag.put("attackerAir", attackerAir.save());
+        }
+        if (defenderAir != null) {
+            tag.put("defenderAir", defenderAir.save());
+        }
         tag.putInt("battles", battles);
         tag.putInt("attackerGeneral", attackerGeneral);
         tag.putInt("defenderGeneral", defenderGeneral);
@@ -202,6 +275,8 @@ public final class War {
         w.defenderArmy = tag.contains("defenderArmy") ? Army.load(tag.getCompound("defenderArmy")) : null;
         w.attackerFleet = tag.contains("attackerFleet") ? Army.load(tag.getCompound("attackerFleet")) : null;
         w.defenderFleet = tag.contains("defenderFleet") ? Army.load(tag.getCompound("defenderFleet")) : null;
+        w.attackerAir = tag.contains("attackerAir") ? Wing.load(tag.getCompound("attackerAir")) : null;
+        w.defenderAir = tag.contains("defenderAir") ? Wing.load(tag.getCompound("defenderAir")) : null;
         w.battles = tag.getInt("battles");
         w.attackerGeneral = tag.contains("attackerGeneral") ? tag.getInt("attackerGeneral") : -1;
         w.defenderGeneral = tag.contains("defenderGeneral") ? tag.getInt("defenderGeneral") : -1;

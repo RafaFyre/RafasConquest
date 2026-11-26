@@ -1,0 +1,1 @@
+{"name": "Bomber", "kind": "bomber", "speed": 14, "climb": 5, "turn": 25, "ceiling": 400, "clearance": 12, "hits": 60, "guns": 1, "gun_range": 50, "gun_damage": 2, "reload": 1, "accuracy": 0.3, "arc": 120, "ground_damage": 120, "ground_reload": 20, "ground_shells": 4, "drops": true}

@@ -178,6 +178,10 @@ public final class BattlePlan {
         public static final Arm TREBUCHET_GALLEY = builtIn("trebuchet_galley");
         public static final Arm BALLISTA_GALLEY = builtIn("ballista_galley");
         public static final Arm CATAPULT_GALLEY = builtIn("catapult_galley");
+        /** An air battle's airship crews, siege engineers two at each Big Cannon; never on a roster (air battles only). Last, so the cards before keep their numbers. */
+        public static final Arm LARGE_AIRSHIP = builtIn("large_airship");
+        public static final Arm MEDIUM_AIRSHIP = builtIn("medium_airship");
+        public static final Arm LIGHT_AIRSHIP = builtIn("light_airship");
 
         public final String id;
         private int ordinal;
@@ -517,7 +521,18 @@ public final class BattlePlan {
         int most = Math.min(PLATOON_BLOCKS, PLATOON_SOLDIERS / SOLDIERS_PER_FORMATION);
         rafasconquest.core.SeaLanes.Size ship = arm.ship();
         if (ship != null && ship.gunship()) {
-            return Math.max(1, (ship.crewCap(most * SOLDIERS_PER_FORMATION) + SOLDIERS_PER_FORMATION - 1) / SOLDIERS_PER_FORMATION); // one a post
+            int crew = ship.crewCap(most * SOLDIERS_PER_FORMATION);
+            if (AirCard.byId(ship.id) != null) {
+                // An airship is restyled broadside or turreted after its platoon is formed (FieldBattle.restyleAirships):
+                // crewed for whichever of its styles has the most posts, so every gun of it is manned.
+                for (String style : new String[]{"broadside", "turreted"}) {
+                    rafasconquest.core.SeaLanes.Size styled = rafasconquest.core.SeaLanes.Size.byId(AirGuns.styled(ship.id, style));
+                    if (styled != null) {
+                        crew = Math.max(crew, styled.crewCap(most * SOLDIERS_PER_FORMATION));
+                    }
+                }
+            }
+            return Math.max(1, (crew + SOLDIERS_PER_FORMATION - 1) / SOLDIERS_PER_FORMATION); // one a post
         }
         return ship == null ? most : Math.max(1, Math.min(most, FieldBattle.deckCrew(ship) / SOLDIERS_PER_FORMATION));
     }
@@ -603,7 +618,21 @@ public final class BattlePlan {
         return mix;
     }
 
-    /** Flagships a side may sail: each is a 111-block three-decker of 160 guns, and twenty a side brought the PC down. */
+    /**
+     * An air fleet of {@code airships} (one a block: each airship's crew is one block, two at each Big Cannon): a sixth
+     * large, a third medium, the rest light, as the air battles' fleets are.
+     */
+    public static int[] airMix(int airships) {
+        int n = Math.max(1, airships);
+        int[] mix = new int[Arm.values().length];
+        // Blocks, not ships: each airship sails a whole platoon of them, enough for every gun's crew.
+        mix[Arm.LARGE_AIRSHIP.ordinal()] = n / 6 * platoonBlocks(Arm.LARGE_AIRSHIP);
+        mix[Arm.MEDIUM_AIRSHIP.ordinal()] = n / 3 * platoonBlocks(Arm.MEDIUM_AIRSHIP);
+        mix[Arm.LIGHT_AIRSHIP.ordinal()] = (n - n / 6 - n / 3) * platoonBlocks(Arm.LIGHT_AIRSHIP);
+        return mix;
+    }
+
+    /** Flagships a side may sail:each is a 111-block three-decker of 160 guns, and twenty a side brought the PC down. */
     public static final int MAX_FLAGSHIPS = 1;
 
     /** {@code mix} with its Flagships cut to {@link #MAX_FLAGSHIPS} (a copy when cut; null stays null). */

@@ -4,7 +4,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.neoforged.fml.ModList;
 import rafasconquest.RafasConquest;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import net.minecraft.world.item.DyeColor;
+import rafasconquest.core.SeaLanes;
+import rafasconquest.style.ShipHulls;
 
 /**
  * Sails real Sable ships: on the sea lanes near players ({@link SableShips}), and in battles at sea ({@link BattleShips}).
@@ -23,7 +28,11 @@ public final class SableLink {
      */
     public record Helm(int id, int side, double x, double z, double toX, double toZ, double faceX, double faceZ, double speed,
                        rafasconquest.core.SeaLanes.Size hull, java.util.Set<Integer> lashed, java.util.Set<Integer> hooked,
-                       int sail, int stripe, java.util.UUID nation, double wind) {
+                       int sail, int stripe, java.util.UUID nation, double wind, double air) {
+        /** Whether it is an airship, flown with its keel at {@link #air}; NaN: a ship on the sea. */
+        boolean airship() {
+            return !Double.isNaN(air);
+        }
     }
 
     /**
@@ -31,6 +40,26 @@ public final class SableLink {
      * (knockX, knockZ) blocks a tick (zero for a head-on blow).
      */
     public record Ram(int rammer, int struck, double knockX, double knockZ) {
+    }
+
+    /**
+     * A sky craft made real ({@link SkyShips}): its key, where its row is and its velocity (blocks a second), its ship
+     * card's hull, its side's sail and stripe dyes, and its air card (for its balloon and guns).
+     */
+    public record Flyer(String key, double x, double y, double z, double vx, double vy, double vz, String hull, int sail, int stripe, String card) {
+    }
+
+    /** Each tick: a real craft for each of these, flying as its row does; every other sky craft is taken away. */
+    public static void flySky(ServerLevel level, List<Flyer> flyers) {
+        if (!enabled) {
+            return;
+        }
+        try {
+            SkyShips.tick(level, flyers);
+        } catch (LinkageError e) {
+            enabled = false;
+            RafasConquest.LOGGER.warn("Sable found, but its API doesn't match; no real ships will sail", e);
+        }
     }
 
 
@@ -155,6 +184,18 @@ public final class SableLink {
         }
     }
 
+    /** Whether formation {@code id}'s battle ship is built, its body live, and has stood a moment ({@link BattleShips#settled}): its crew may come aboard. */
+    public static boolean shipSettled(int id, long now) {
+        if (!enabled) {
+            return false;
+        }
+        try {
+            return BattleShips.settled(id, now);
+        } catch (LinkageError e) {
+            return false;
+        }
+    }
+
     /** Formation {@code id}'s battle ship's Sable id, the same on its clients; null with none sailing. */
     @org.jetbrains.annotations.Nullable
     public static java.util.UUID shipUuid(int id) {
@@ -247,6 +288,24 @@ public final class SableLink {
         }
     }
 
+    /** How fast the ship whose plot holds {@code pos} moves, blocks a tick; null on land. */
+    @org.jetbrains.annotations.Nullable
+    public static org.joml.Vector3d velocityAt(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        if (!enabled) {
+            return null;
+        }
+        try {
+            if (!(dev.ryanhcode.sable.Sable.HELPER.getContaining(level, pos) instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel sub)
+                    || sub.isRemoved()) {
+                return null;
+            }
+            dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle body = dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle.of(sub);
+            return body == null || !body.isValid() ? null : body.getLinearVelocity(new org.joml.Vector3d()).div(20); // Sable's is a second's
+        } catch (LinkageError err) {
+            return null;
+        }
+    }
+
     /** A spot on formation {@code id}'s deck in the world, {right, back} of its hull's middle: {x, y, z}; null with none sailing. */
     @org.jetbrains.annotations.Nullable
     public static double[] onDeck(int id, double right, double back) {
@@ -259,4 +318,166 @@ public final class SableLink {
             return null;
         }
     }
+
+    /**
+     * A sky battle craft's blocks: as {@link SkyShips} builds the real one near players, and as the client draws it
+     * (instanced) further off. Its card's hull and balloon in its side's dyes, and its guns as blocks only (a battle's
+     * craft aren't crewed): a broadside's all, any other its Big Cannons. Empty if its card has no hull.
+     */
+    public static List<ShipHulls.Part> skyCraft(rafasconquest.battle.AirCard card, DyeColor sail, DyeColor stripe) {
+        SeaLanes.Size size = SeaLanes.Size.byId(card.hull);
+        if (size == null) {
+            return List.of();
+        }
+        List<rafasconquest.battle.AirGuns.Gun> guns = rafasconquest.battle.AirGuns.of(card);
+        if (card.style.isEmpty()) {
+            guns = guns.stream().filter(rafasconquest.battle.AirGuns.Gun::big).toList();
+        }
+        List<rafasconquest.battle.AirGuns.Turret> turrets = rafasconquest.battle.AirGuns.turrets(card);
+        List<ShipHulls.Part> parts = new java.util.ArrayList<>(outfit(size, guns, turrets, card.balloon, sail, stripe));
+        turrets.forEach(t -> parts.addAll(turret(t))); // a battle's craft's turrets stand fast, part of it
+        return parts;
+    }
+
+    /**
+     * An airship as built:its sea hull unmasted and unoared ({@link #unmasted}), each of {@code guns} as a Big Cannon's
+     * blocks in place of what stood there, and its balloon in {@code balloon} style, {@code sail} with a {@code stripe}
+     * band, its chains clear of the guns.
+     */
+    public static List<ShipHulls.Part> outfit(SeaLanes.Size size, List<rafasconquest.battle.AirGuns.Gun> guns, String balloon,
+                                       DyeColor sail, DyeColor stripe) {
+        return outfit(size, guns, List.of(), balloon, sail, stripe);
+    }
+
+    /** As above, with a barbette of the hull's under each raised turret of {@code turrets} (the turrets themselves are {@link #turret}). */
+    public static List<ShipHulls.Part> outfit(SeaLanes.Size size, List<rafasconquest.battle.AirGuns.Gun> guns,
+                                       List<rafasconquest.battle.AirGuns.Turret> turrets, String balloon, DyeColor sail, DyeColor stripe) {
+        List<ShipHulls.Part> cannons = new java.util.ArrayList<>();
+        for (rafasconquest.battle.AirGuns.Turret t : turrets) {
+            int w = t.halfWidth(), d = rafasconquest.battle.AirGuns.Turret.DEPTH;
+            for (int y = ShipHulls.DECK + 1; y <= ShipHulls.DECK + t.raise(); y++) {
+                for (int x = -w; x <= w; x++) {
+                    for (int z = t.z() - d; z <= t.z() + d; z++) {
+                        cannons.add(new ShipHulls.Part(x, y, z, net.minecraft.world.level.block.Blocks.SPRUCE_PLANKS.defaultBlockState()));
+                    }
+                }
+            }
+        }
+        Set<Long> gunsAt = new HashSet<>();
+        Set<Long> gallery = new HashSet<>();
+        for (rafasconquest.battle.AirGuns.Gun gun : guns) {
+            net.minecraft.core.Direction along = gun.facing() == rafasconquest.battle.AirGuns.Facing.BOW ? net.minecraft.core.Direction.SOUTH
+                    : gun.x() > 0 ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.WEST;
+            int y = ShipHulls.DECK + 1 + gun.up();
+            cannons.addAll(gun.big() ? CannonLink.bigCannon(gun.x(), y, gun.z(), along) : CannonLink.autocannon(gun.x(), y, gun.z(), along));
+            gunsAt.add(net.minecraft.core.BlockPos.asLong(gun.x(), 0, gun.z()));
+            if (gun.up() > 0) {
+                // The raised deck under it: from its mount inboard, half a gun's gap fore and aft, so the gallery runs unbroken.
+                int in = -Integer.signum(gun.x()), half = rafasconquest.battle.AirGuns.BROADSIDE_GAP / 2;
+                for (int i = 0; i < rafasconquest.battle.AirGuns.GALLERY; i++) {
+                    for (int dz = -half; dz <= half; dz++) {
+                        gallery.add(net.minecraft.core.BlockPos.asLong(gun.x() + in * i, y - 1, gun.z() + dz));
+                    }
+                }
+            }
+        }
+        if (!cannons.isEmpty()) { // no Big Cannons installed: no guns, and no deck for them
+            for (long g : gallery) {
+                cannons.add(new ShipHulls.Part(net.minecraft.core.BlockPos.getX(g), net.minecraft.core.BlockPos.getY(g), net.minecraft.core.BlockPos.getZ(g),
+                        net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState()));
+            }
+            cannons.addAll(galleryWalls(gallery));
+        }
+        Set<Long> taken = new HashSet<>();
+        cannons.forEach(p -> taken.add(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())));
+        List<ShipHulls.Part> parts = new java.util.ArrayList<>(unmasted(ShipHulls.battle(size, sail, stripe)).stream()
+                .filter(p -> !taken.contains(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z()))).toList());
+        parts.addAll(cannons);
+        parts.addAll(rafasconquest.style.AirBalloons.of(rafasconquest.style.AirBalloons.style(balloon), size.length, size.width,
+                wool(sail), wool(stripe), gunsAt));
+        return parts;
+    }
+
+    /**
+     * Under each raised gallery's inboard edge, a plank wall from the main deck up to it (so it is one body with the hull,
+     * not left floating for Sable to split off), and at the aft end of each run, oak stairs inboard of the wall rising
+     * toward the bow to the gallery's height, for its crews to climb (the user's, 2026-11-25).
+     */
+    static List<ShipHulls.Part> galleryWalls(Set<Long> gallery) {
+        var planks = net.minecraft.world.level.block.Blocks.OAK_PLANKS.defaultBlockState();
+        var stair = net.minecraft.world.level.block.Blocks.OAK_STAIRS.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.SOUTH);
+        List<ShipHulls.Part> parts = new java.util.ArrayList<>();
+        java.util.TreeSet<Long> edge = new java.util.TreeSet<>(); // (x, y, z) of the gallery's inboard edge
+        for (long g : gallery) {
+            int x = net.minecraft.core.BlockPos.getX(g), y = net.minecraft.core.BlockPos.getY(g), z = net.minecraft.core.BlockPos.getZ(g);
+            int in = -Integer.signum(x);
+            if (!gallery.contains(net.minecraft.core.BlockPos.asLong(x + in, y, z))) {
+                edge.add(g);
+                for (int wy = ShipHulls.DECK + 1; wy < y; wy++) {
+                    parts.add(new ShipHulls.Part(x, wy, z, planks));
+                }
+            }
+        }
+        for (long g : edge) {
+            int x = net.minecraft.core.BlockPos.getX(g), y = net.minecraft.core.BlockPos.getY(g), z = net.minecraft.core.BlockPos.getZ(g);
+            if (edge.contains(net.minecraft.core.BlockPos.asLong(x, y, z - 1))) {
+                continue; // not a run's aft end
+            }
+            int sx = x - Integer.signum(x); // inboard of the wall
+            for (int k = 0; ShipHulls.DECK + 1 + k <= y; k++) { // the top step level with the gallery, beside it
+                for (int under = ShipHulls.DECK + 1; under < ShipHulls.DECK + 1 + k; under++) {
+                    parts.add(new ShipHulls.Part(sx, under, z + k, planks));
+                }
+                parts.add(new ShipHulls.Part(sx, ShipHulls.DECK + 1 + k, z + k, stair));
+            }
+        }
+        return parts;
+    }
+
+    /**
+     * Turret {@code t}'s blocks, in its hull's frame (built with it, then made a body of its own, {@link AirTurrets}): a
+     * plank floor on the deck (or its barbette), iron walls two high down its sides and across its front, open at the back
+     * for its crew, and its guns on it pointing its way, their muzzles over the front wall.
+     */
+    public static List<ShipHulls.Part> turret(rafasconquest.battle.AirGuns.Turret t) {
+        int floor = ShipHulls.DECK + 1 + t.raise(), w = t.halfWidth(), d = rafasconquest.battle.AirGuns.Turret.DEPTH;
+        int front = t.facing() == rafasconquest.battle.AirGuns.Facing.AFT ? -1 : 1;
+        net.minecraft.core.Direction along = front > 0 ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.NORTH;
+        List<ShipHulls.Part> parts = new java.util.ArrayList<>();
+        var planks = net.minecraft.world.level.block.Blocks.DARK_OAK_PLANKS.defaultBlockState();
+        var iron = net.minecraft.world.level.block.Blocks.IRON_BLOCK.defaultBlockState();
+        for (int x = -w; x <= w; x++) {
+            for (int dz = -d; dz <= d; dz++) {
+                parts.add(new ShipHulls.Part(x, floor, t.z() + dz, planks));
+                if (Math.abs(x) == w || dz == front * d) {
+                    for (int y = floor + 1; y <= floor + 2; y++) {
+                        parts.add(new ShipHulls.Part(x, y, t.z() + dz, iron));
+                    }
+                }
+            }
+        }
+        for (int x : t.gunXs()) {
+            parts.addAll(t.auto() ? CannonLink.autocannon(x, floor + 1, t.z(), along) : CannonLink.bigCannon(x, floor + 1, t.z(), along));
+        }
+        return parts;
+    }
+
+    private static net.minecraft.world.level.block.state.BlockState wool(DyeColor dye) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                net.minecraft.resources.ResourceLocation.withDefaultNamespace(dye.getName() + "_wool")).defaultBlockState();
+    }
+
+    /** A sea hull made an airship's: no sails, and no mast (its logs standing on the deck); the sea ships keep theirs. */
+    public static java.util.List<ShipHulls.Part> unmasted(java.util.List<ShipHulls.Part> hull) {
+        return hull.stream().filter(p -> !(p.state().getBlock() instanceof rafasconquest.content.SailBlock)
+                        && !(p.y() > ShipHulls.DECK && p.state().is(net.minecraft.world.level.block.Blocks.SPRUCE_LOG))
+                        // Big Cannons only: a made gunship hull's gunners' markers go with its Medium Cannons.
+                        && !p.state().is(rafasconquest.content.ConquestContent.MARKER.get()))
+                // No oars either (the user's rule, 2026-11-25), nor Medium Cannons: the side planked where each stood.
+                .map(p -> p.state().getBlock() instanceof rafasconquest.content.OarBlock || ShipHulls.gunOf(p.state()) != null
+                        ? new ShipHulls.Part(p.x(), p.y(), p.z(), net.minecraft.world.level.block.Blocks.SPRUCE_PLANKS.defaultBlockState()) : p)
+                .toList();
+    }
+
 }

@@ -1,0 +1,1 @@
+{"name": "Large Airship", "hull": "large_airship", "kind": "airship", "speed": 12, "climb": 2, "turn": 6, "ceiling": 400, "clearance": 16, "hits": 600, "guns": 8, "gun_range": 440, "gun_damage": 12, "reload": 5, "accuracy": 0.4, "arc": 360, "turret_turn": 20, "min_elevation": -15, "max_elevation": 60, "ground_damage": 80, "ground_reload": 8, "ground_shells": 2}

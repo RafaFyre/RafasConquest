@@ -1,0 +1,1 @@
+{"name": "Airship", "kind": "airship", "speed": 16, "climb": 3, "turn": 10, "ceiling": 400, "clearance": 12, "hits": 400, "turret_turn": 30, "min_elevation": -10, "max_elevation": 60}

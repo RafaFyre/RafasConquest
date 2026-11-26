@@ -1,0 +1,325 @@
+package rafasconquest.bridge;
+
+import com.talhanation.recruits.entities.AbstractRecruitEntity;
+import com.talhanation.recruits.init.ModEntityTypes;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
+import rafasconquest.RafasConquest;
+import rafasconquest.battle.AirCard;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Big Cannons on our airships worked by their crews, as a gunship's Medium Cannons are ({@code MediumCannonEntity}): two
+ * Recruits siege engineers at each gun, held at their posts as the ship moves. The gunner lays the gun on its mark a
+ * little each tick and fires it once laid; the loader reloads it after each shot. Without its gunner a gun is never
+ * laid or fired; without its loader it is never reloaded. Its mark: the test order ({@link #order}), else its ship's
+ * ordered target ({@link AirshipLink}), else the gunner's own target.
+ */
+public final class BigGuns {
+    /** How fast a gunner lays the gun, degrees a tick, and how near the mark it must be laid to fire (as a Medium Cannon's). */
+    private static final float SLEW = 3, ON = 0.5f;
+    /**
+     * Ticks to reload, and the gun's swing either side of where it points at rest (degrees), so it never fires through
+     * its own ship. shortcut: guesses, until tuned in game.
+     */
+    private static final int RELOAD = 20 * 8;
+    /** Ticks between an autocannon's shots: its loader feeds a round in each (a guess, until tested). */
+    private static final int AUTO_RELOAD = 10;
+    private static final float ARC = 70;
+    /** A crewman further than this from their post is put back on it. */
+    private static final double OFF_POST = 2;
+
+    /**
+     * One gun: its ship, its mount and its crew's posts (in its ship's plot: the gunner two blocks behind the breech, the
+     * loader beside him), its card, its swing at rest, and its state.
+     */
+    static final class Gun {
+        final UUID ship;
+        final BlockPos mount, gunnerPost, loaderPost;
+        final AirCard card;
+        final float restYaw;
+        /** An autocannon: a round a shot, fired and fed fast ({@link #AUTO_RELOAD}). */
+        final boolean auto;
+        float yaw, pitch;
+        /** The last aim solution (yaw, pitch), kept between {@link #AIM_EVERY} solves; null: nothing to lay on. */
+        float[] want;
+        UUID gunner, loader;
+        int reload;
+        boolean loaded = true;
+        /** Whether its crew are mustered here (a test airship's); else a battle's, the soldiers standing at its posts ({@link #addCrewed}). */
+        boolean musters = true;
+        /** A turret's other guns are worked by its lead gun's crew, two to a turret (the user's rule, 2026-11-25); null: its own. */
+        Gun lead;
+
+        Gun(UUID ship, BlockPos mount, Direction along, AirCard card, float restYaw, float pitch, boolean auto) {
+            this.auto = auto;
+            this.ship = ship;
+            this.mount = mount;
+            this.gunnerPost = mount.relative(along.getOpposite(), 2);
+            this.loaderPost = gunnerPost.relative(along.getClockWise());
+            this.card = card;
+            this.restYaw = restYaw;
+            this.yaw = restYaw;
+            this.pitch = pitch;
+        }
+    }
+
+    static final Map<BlockPos, Gun> guns = new HashMap<>();
+    /** A test order for every gun: fire on this (null: each at its ship's target, else its gunner's own). */
+    private static Vec3 order;
+
+    private BigGuns() {
+    }
+
+    /** Every gun fires on {@code at}, or (null) on its own target again. How many guns. */
+    public static int order(Vec3 at) {
+        order = at;
+        return guns.size();
+    }
+
+    /** The assembled gun on {@code mount}, aboard {@code ship}, pointing {@code along} at rest, gets its crew of two. */
+    static void add(ServerLevel level, UUID ship, BlockPos mount, Direction along, AirCard card) {
+        CannonLink.Gun gun = CannonLink.gun(level, mount);
+        if (gun != null) {
+            guns.put(mount, new Gun(ship, mount, along, card, gun.yaw(), gun.pitch(), gun.auto()));
+        }
+    }
+
+    /**
+     * As {@link #add}, for a battle's airship: its crew are none of ours but the battle's soldiers put at its posts
+     * ({@code SeaLanes.Size.posts}, the same two places), taken on as they come to stand there.
+     */
+    static void addCrewed(ServerLevel level, UUID ship, BlockPos mount, Direction along, AirCard card) {
+        add(level, ship, mount, along, card);
+        Gun g = guns.get(mount);
+        if (g != null) {
+            g.musters = false;
+        }
+    }
+
+    /** The gun on {@code follower} is worked by the crew of the gun on {@code lead} (a turret's). */
+    static void share(BlockPos lead, BlockPos follower) {
+        Gun l = guns.get(lead), f = guns.get(follower);
+        if (l != null && f != null && l != f) {
+            f.lead = l;
+        }
+    }
+
+    /** Whether the gun on {@code mount} has its gunner (a turret's lead gun: then the turret is turned). */
+    static boolean manned(BlockPos mount) {
+        Gun g = guns.get(mount);
+        return g != null && g.gunner != null;
+    }
+
+    /** What ship {@code ship}'s guns fire on: the test order, else the ship its crews were ordered to fire on; or null. */
+    static Vec3 mark(ServerLevel level, UUID ship) {
+        return order != null ? order : AirshipLink.targetOf(level, ship);
+    }
+
+    /** A soldier standing at {@code post} (in the plot) who works no gun yet, or null. */
+    private static UUID standingAt(ServerLevel level, BlockPos post) {
+        Vec3 at = SableLink.outOfPlot(level, Vec3.atBottomCenterOf(post));
+        for (AbstractRecruitEntity man : level.getEntitiesOfClass(AbstractRecruitEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(1.5))) {
+            UUID id = man.getUUID();
+            if (man.isAlive() && guns.values().stream().noneMatch(o -> id.equals(o.gunner) || id.equals(o.loader))) {
+                return id;
+            }
+        }
+        return null;
+    }
+
+    /** Ship {@code ship}'s crewmen alive (entity ids) and how many it should have. */
+    static int[] crew(ServerLevel level, UUID ship, int[] count) {
+        List<Integer> ids = new ArrayList<>();
+        for (Gun g : guns.values()) {
+            if (g.ship.equals(ship) && g.lead == null) {
+                count[0] += 2;
+                for (UUID u : new UUID[]{g.gunner, g.loader}) {
+                    Entity e = u == null ? null : level.getEntity(u);
+                    if (e != null && e.isAlive()) {
+                        ids.add(e.getId());
+                    }
+                }
+            }
+        }
+        return ids.stream().mapToInt(Integer::intValue).toArray();
+    }
+
+    /** Each overworld tick. */
+    public static void tick(ServerLevel level) {
+        if (guns.isEmpty()) {
+            return;
+        }
+        guns.values().removeIf(g -> !work(level, g));
+    }
+
+    /**
+     * Ticks between a gun's aim solutions (and its check the cannon is still there): the solver flies many trial shots,
+     * too dear for every gun every tick. Guns are staggered across these ticks; between, the gunner lays to the last one.
+     */
+    private static final int AIM_EVERY = 10;
+
+    /** One tick of a gun's crew; false once the gun is gone. */
+    private static boolean work(ServerLevel level, Gun g) {
+        if (!level.isLoaded(g.mount)) {
+            return true;
+        }
+        boolean aimNow = Math.floorMod(level.getGameTime() + g.mount.hashCode(), AIM_EVERY) == 0;
+        if (aimNow && CannonLink.gun(level, g.mount) == null) {
+            return false;
+        }
+        Gun crew = g.lead != null && guns.containsValue(g.lead) ? g.lead : g; // a turret's guns, its lead gun's two men
+        AbstractRecruitEntity gunner = man(level, crew.gunner, crew.gunnerPost);
+        AbstractRecruitEntity loader = man(level, crew.loader, crew.loaderPost);
+        // A turret's other guns muster no one: their crew are mustered at its lead gun, as it works itself.
+        if (crew == g && gunner == null && level.getGameTime() % 20 == 0) {
+            g.gunner = g.musters ? muster(level, SableLink.outOfPlot(level, Vec3.atBottomCenterOf(g.gunnerPost))) : standingAt(level, g.gunnerPost);
+        }
+        if (crew == g && loader == null && level.getGameTime() % 20 == 10) {
+            g.loader = g.musters ? muster(level, SableLink.outOfPlot(level, Vec3.atBottomCenterOf(g.loaderPost))) : standingAt(level, g.loaderPost);
+        }
+        // The loader reloads; with none at the gun, it stays as it is.
+        if (loader != null && g.reload > 0 && --g.reload == 0) {
+            // From his pack, which never runs dry: a cartridge and a shot for each loading; tried again shortly if it fails.
+            stock(loader, g.auto);
+            g.loaded = CannonLink.reload(level, g.mount);
+            if (g.loaded) {
+                for (String id : g.auto ? AUTO_AMMO : BIG_AMMO) {
+                    take(loader, id);
+                }
+            } else {
+                g.reload = RETRY;
+            }
+        }
+        if (gunner == null) {
+            g.want = null;
+            return true;
+        }
+        if (aimNow) {
+            Vec3 mark = order != null ? order : AirshipLink.targetOf(level, g.ship);
+            if (mark == null && !g.musters) {
+                mark = BattleShips.foeOf(g.ship); // a battle's airship: the nearest enemy one, at its deck
+            }
+            if (mark == null && gunner.getTarget() instanceof LivingEntity t && t.isAlive()) {
+                mark = t.position().add(0, t.getBbHeight() / 2, 0);
+            }
+            g.want = mark == null ? null : CannonLink.aimAt(level, g.mount, mark, Vec3.ZERO, false);
+        }
+        float[] want = g.want;
+        if (want == null || Math.abs(net.minecraft.util.Mth.wrapDegrees(want[0] - g.restYaw)) > ARC) {
+            return true; // nothing to fire on, out of range, or behind its own ship's side: the gunner waits
+        }
+        float wantPitch = (float) Math.max(g.card.minElevation, Math.min(g.card.maxElevation, want[1]));
+        float wasYaw = g.yaw, wasPitch = g.pitch;
+        g.yaw += Math.max(-SLEW, Math.min(SLEW, net.minecraft.util.Mth.wrapDegrees(want[0] - g.yaw)));
+        g.pitch += Math.max(-SLEW, Math.min(SLEW, wantPitch - g.pitch));
+        if (g.yaw != wasYaw || g.pitch != wasPitch) { // each lay sends the mount to every player near: only when it moves
+            CannonLink.lay(level, g.mount, g.yaw, g.pitch);
+        }
+        boolean laid = Math.abs(net.minecraft.util.Mth.wrapDegrees(want[0] - g.yaw)) <= ON && Math.abs(want[1] - g.pitch) <= ON;
+        if (laid && g.loaded && g.reload == 0) {
+            firing = true; // FarBlasts drops the spent casing Big Cannons throws out as the gun fires
+            try {
+                CannonLink.fire(level, g.mount);
+            } finally {
+                firing = false;
+            }
+            g.loaded = false;
+            g.reload = g.auto ? AUTO_RELOAD : RELOAD;
+        }
+        return true;
+    }
+
+    /** The crewman {@code id}, if alive: held on {@code post} (in the plot) as the ship moves under them; else null. */
+    private static AbstractRecruitEntity man(ServerLevel level, UUID id, BlockPos post) {
+        if (!(id != null && level.getEntity(id) instanceof AbstractRecruitEntity man) || !man.isAlive()) {
+            return null;
+        }
+        Vec3 at = SableLink.outOfPlot(level, Vec3.atBottomCenterOf(post));
+        man.setHoldPos(at);
+        man.setFollowState(3);
+        if (man.distanceToSqr(at) > OFF_POST * OFF_POST) {
+            man.teleportTo(at.x, at.y, at.z);
+        }
+        return man;
+    }
+
+    /** Whether a gun of ours is firing this moment ({@link FarBlasts} drops the casing it throws out). */
+    static boolean firing;
+
+    /** Ticks before a reload that failed is tried again. */
+    private static final int RETRY = 20;
+    /** What a loader carries: Big Cannons' big cartridges and solid shot, topped up to {@link #STOCK} whenever below {@link #LOW}. */
+    private static final String[] BIG_AMMO = {"createbigcannons:big_cartridge", "createbigcannons:solid_shot"};
+    /** An autocannon loader's: its rounds. */
+    private static final String[] AUTO_AMMO = {"createbigcannons:autocannon_cartridge"};
+    private static final int STOCK = 16, LOW = 4;
+
+    /** Tops up {@code loader}'s pack of cartridges and shot: a bottomless supply. */
+    private static void stock(AbstractRecruitEntity loader, boolean auto) {
+        for (String id : auto ? AUTO_AMMO : BIG_AMMO) {
+            net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id));
+            if (item == net.minecraft.world.item.Items.AIR) {
+                continue;
+            }
+            int have = loader.getInventory().countItem(item);
+            if (have < LOW) {
+                loader.getInventory().addItem(new net.minecraft.world.item.ItemStack(item, STOCK - have));
+            }
+        }
+    }
+
+    /** One of {@code id} out of {@code loader}'s pack, as it goes into the gun. */
+    private static void take(AbstractRecruitEntity loader, String id) {
+        net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id));
+        var pack = loader.getInventory();
+        for (int i = 0; i < pack.getContainerSize(); i++) {
+            if (pack.getItem(i).is(item)) {
+                pack.getItem(i).shrink(1);
+                return;
+            }
+        }
+    }
+
+    /** Whether any gun aboard {@code ship} is being reloaded now. */
+    static boolean reloading(UUID ship) {
+        for (Gun g : guns.values()) {
+            if (g.ship.equals(ship) && (g.reload > 0 || !g.loaded)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A siege engineer at a post (as a gunship's gunners are: Recruits' engineers, spawned as RecruitsBattle does). */
+    private static UUID muster(ServerLevel level, Vec3 post) {
+        var engineer = ModEntityTypes.SIEGE_ENGINEER.get().create(level);
+        if (engineer == null) {
+            return null;
+        }
+        engineer.moveTo(post.x, post.y, post.z, 0, 0);
+        // Recruits 1.15.2's engineer finalizeSpawn crashes the server (RecruitsBattle.dressedAt): this is the rest of it.
+        engineer.setRandomSpawnBonus();
+        engineer.initSpawn();
+        engineer.setPersistenceRequired();
+        engineer.setHunger(100);
+        engineer.setMoral(100);
+        engineer.setHoldPos(post);
+        engineer.setFollowState(3);
+        stock(engineer, false); // an autocannon loader gets his rounds at his first reload // a loader's pack; a gunner carries it too, should he take over
+        if (!level.addFreshEntity(engineer)) {
+            return null;
+        }
+        RafasConquest.LOGGER.debug("[guns] a crewman mustered at {}", post);
+        return engineer.getUUID();
+    }
+}

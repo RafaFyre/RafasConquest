@@ -1,0 +1,240 @@
+package rafasconquest.bridge;
+
+import dev.ryanhcode.sable.api.physics.constraint.RotaryConstraintConfiguration;
+import dev.ryanhcode.sable.api.physics.constraint.RotaryConstraintHandle;
+import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
+import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
+import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
+import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
+import dev.ryanhcode.sable.companion.math.Pose3dc;
+import dev.ryanhcode.sable.sublevel.ServerSubLevel;
+import dev.ryanhcode.sable.sublevel.storage.SubLevelRemovalReason;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+import org.joml.Quaterniond;
+import org.joml.Quaterniondc;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+import rafasconquest.RafasConquest;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/**
+ * Turreted airships' turrets (the user's design, 2026-11-25): each a Sable body of its own on its hull, hinged to it on
+ * an upright joint through its middle with no contacts between them, turned by its gunner toward what its ship fires on
+ * (its spin set each tick, as the helm sets the hull's) within {@link #ARC} of where it points at rest; unmanned, it
+ * stands as it is. Its guns lay themselves the rest of the way ({@link BigGuns}). Only {@link SkyShips} adds them.
+ */
+final class AirTurrets {
+    static final String TAG = RafasConquest.MOD_ID + ":turret";
+    private static final Vector3d UP = new Vector3d(0, 1, 0);
+    /** How far either side of its rest a turret turns: short of its own ship's superstructure behind it. */
+    static final double ARC = Math.toRadians(150);
+    /** How hard a turret's turn closes on where it should point (per second, of the angle left). */
+    private static final double GAIN = 2;
+
+    static final class Turret {
+        final UUID hull;
+        final String key;
+        /** Where its guns point at rest, from its ship's bow (radians: 0 forward, pi aft). */
+        final double restYaw;
+        /** Its turn rate's most (radians a second): its card's {@code turret_turn}. */
+        final double turn;
+        /** Its joint's point on the hull and on itself, each from its plot's least corner (Sable may move a body's plot). */
+        final Vector3d onHull, onSelf;
+        UUID body;
+        /** Its crew's gun: the gunner there turns it ({@link BigGuns#manned}). */
+        @Nullable BlockPos lead;
+        @Nullable RotaryConstraintHandle joint;
+
+        Turret(UUID hull, String key, double restYaw, double turn, Vector3d onHull, Vector3d onSelf, UUID body) {
+            this.hull = hull;
+            this.key = key;
+            this.restYaw = restYaw;
+            this.turn = turn;
+            this.onHull = onHull;
+            this.onSelf = onSelf;
+            this.body = body;
+        }
+    }
+
+    static final List<Turret> turrets = new ArrayList<>();
+
+    private AirTurrets() {
+    }
+
+    private static Vector3d min(ServerSubLevel sub) {
+        BoundingBox3ic box = sub.getPlot().getBoundingBox();
+        return new Vector3d(box.minX(), box.minY(), box.minZ());
+    }
+
+    /** The middle of its floor's underside, in its plot: a turret is built square about it. */
+    private static Vector3d floorMiddle(ServerSubLevel sub) {
+        BoundingBox3ic box = sub.getPlot().getBoundingBox();
+        return new Vector3d((box.minX() + box.maxX() + 1) / 2.0, box.minY(), (box.minZ() + box.maxZ() + 1) / 2.0);
+    }
+
+    /**
+     * Turret body {@code body}, just built where it stands on {@code hull} (both as built, unturned), becomes a turret of
+     * the airship {@code hull} is, pointing {@code restYaw} from its bow at rest. What it is.
+     */
+    static Turret add(ServerLevel level, ServerSubLevel hull, ServerSubLevel body, String key, double restYaw, double turnDegrees) {
+        Vector3d own = floorMiddle(body);
+        Vector3d world = body.logicalPose().transformPosition(own, new Vector3d());
+        Vector3d onHull = hull.logicalPose().transformPositionInverse(world, new Vector3d()).sub(min(hull));
+        Turret t = new Turret(hull.getUniqueId(), key, restYaw, Math.toRadians(turnDegrees), onHull, own.sub(min(body), new Vector3d()), body.getUniqueId());
+        net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
+        tag.putString(TAG, key);
+        body.setUserDataTag(tag);
+        body.setName("Turret " + key);
+        SubLevelContainer.getContainer(level).addForceLoadTicket(body, dev.ryanhcode.sable.api.sublevel.ticket.SubLevelLoadingTicketType.COMMAND_FORCED, net.minecraft.util.Unit.INSTANCE);
+        turrets.add(t);
+        return t;
+    }
+
+    /** Whether a Sable body is one of our turrets (so a lost hull is never taken for one). */
+    static boolean isTurret(ServerSubLevel sub) {
+        net.minecraft.nbt.CompoundTag tag = sub.getUserDataTag();
+        return tag != null && tag.contains(TAG);
+    }
+
+    /** Turret {@code t}'s body now: by its id, else (Sable rebuilt it) by its tag. */
+    @Nullable
+    private static ServerSubLevel body(ServerSubLevelContainer container, Turret t) {
+        if (container.getSubLevel(t.body) instanceof ServerSubLevel sub && !sub.isRemoved()) {
+            return sub;
+        }
+        for (var each : container.getAllSubLevels()) {
+            if (each instanceof ServerSubLevel sub && !sub.isRemoved() && sub.getUserDataTag() != null
+                    && t.key.equals(sub.getUserDataTag().getString(TAG))) {
+                t.body = sub.getUniqueId();
+                t.joint = null;
+                return sub;
+            }
+        }
+        return null;
+    }
+
+    /** Each overworld tick, after the helms. */
+    static void tick(ServerLevel level) {
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        if (container == null) {
+            return;
+        }
+        if (level.getGameTime() % SWEEP == 0) {
+            sweep(container);
+        }
+        turrets.removeIf(t -> !turn(level, container, t));
+    }
+
+    /** Ticks between looks for turret bodies none of ours: Sable loads them back with their ships after a restart. */
+    private static final int SWEEP = 200;
+
+    /** Takes away every turret body that is no turret of ours (its ship's own body went with the game that made it). */
+    private static void sweep(ServerSubLevelContainer container) {
+        java.util.Set<String> ours = new java.util.HashSet<>();
+        turrets.forEach(t -> ours.add(t.key));
+        List<ServerSubLevel> strays = new ArrayList<>();
+        for (var each : container.getAllSubLevels()) {
+            if (each instanceof ServerSubLevel sub && !sub.isRemoved() && isTurret(sub) && !ours.contains(sub.getUserDataTag().getString(TAG))) {
+                strays.add(sub);
+            }
+        }
+        strays.forEach(s -> container.removeSubLevel(s, SubLevelRemovalReason.REMOVED));
+    }
+
+    /** One tick of turret {@code t}; false once it or its ship is gone (its body taken away with its ship). */
+    private static boolean turn(ServerLevel level, ServerSubLevelContainer container, Turret t) {
+        // Its ship: a flown airship's body (which Sable may rebuild under a new id), else a battle's ship by its own.
+        AirshipLink.Craft craft = AirshipLink.crafts.get(t.hull);
+        ServerSubLevel self = body(container, t);
+        ServerSubLevel hull = container.getSubLevel(craft != null ? craft.body : t.hull) instanceof ServerSubLevel h && !h.isRemoved() ? h : null;
+        if (craft == null && hull == null) {
+            if (self != null) {
+                container.removeSubLevel(self, SubLevelRemovalReason.REMOVED); // its ship is gone: so is it
+            }
+            return false;
+        }
+        if (self == null || hull == null) {
+            return true; // not loaded, or being rebuilt: for now
+        }
+        Vector3d onSelf = min(self).add(t.onSelf);
+        if (t.joint == null || !t.joint.isValid()) {
+            t.joint = container.physicsSystem().getPipeline().addConstraint(self, hull,
+                    new RotaryConstraintConfiguration(onSelf, min(hull).add(t.onHull), UP, UP));
+            t.joint.setContactsEnabled(false);
+        }
+        RigidBodyHandle body = RigidBodyHandle.of(self), ship = RigidBodyHandle.of(hull);
+        if (body == null || !body.isValid() || ship == null || !ship.isValid()) {
+            return true;
+        }
+        double shipYaw = yaw(hull.logicalPose().orientation());
+        double rel = wrap(yaw(self.logicalPose().orientation()) - shipYaw);
+        double want = rel; // unmanned, it stands as it is
+        if (t.lead != null && BigGuns.manned(t.lead)) {
+            Vec3 mark = BigGuns.mark(level, t.hull);
+            if (mark == null) {
+                mark = BattleShips.foeOf(t.hull); // a battle's airship: the nearest enemy one
+            }
+            if (mark == null) {
+                want = 0; // nothing to fire on: back to rest
+            } else {
+                Vector3d at = self.logicalPose().transformPosition(onSelf, new Vector3d());
+                want = clamp(wrap(Math.atan2(mark.x - at.x, mark.z - at.z) - t.restYaw - shipYaw), ARC);
+            }
+        }
+        double rate = clamp(wrap(want - rel) * GAIN, t.turn);
+        // Spun as its ship spins, and about the upright by its own turn; the joint holds it on its ship.
+        Vector3d spin = ship.getAngularVelocity(new Vector3d()).add(0, rate, 0);
+        body.addLinearAndAngularVelocity(new Vector3d(), spin.sub(body.getAngularVelocity(new Vector3d())));
+        container.physicsSystem().getPipeline().wakeUp(self);
+        return true;
+    }
+
+    /**
+     * Before the ship {@code hull} is teleported to ({@code position}, {@code orientation}): each of its turrets moved
+     * with it, where it stands on it, turned to rest (else the joint would drag it across the gap, or tear).
+     */
+    static void follow(ServerLevel level, ServerSubLevel hull, Vector3dc position, Quaterniondc orientation) {
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        for (Turret t : turrets) {
+            if (!t.hull.equals(hull.getUniqueId())) {
+                continue;
+            }
+            ServerSubLevel self = body(container, t);
+            RigidBodyHandle body = self == null ? null : RigidBodyHandle.of(self);
+            if (body == null || !body.isValid()) {
+                continue;
+            }
+            // Its joint's point in each body's own frame, carried to where the hull will be.
+            Vector3d onHull = local(hull.logicalPose(), min(hull).add(t.onHull));
+            Vector3d onSelf = local(self.logicalPose(), min(self).add(t.onSelf));
+            Vector3d joint = orientation.transform(onHull, new Vector3d()).add(position);
+            body.teleport(joint.sub(orientation.transform(onSelf, new Vector3d())), new Quaterniond(orientation));
+        }
+    }
+
+    /** Plot point {@code plot} as an offset from the body's pose position, in the body's own (unturned) frame. */
+    private static Vector3d local(Pose3dc pose, Vector3d plot) {
+        Vector3d off = pose.transformPosition(plot, new Vector3d()).sub(pose.position());
+        return new Quaterniond(pose.orientation()).conjugate().transform(off);
+    }
+
+    /** The heading of a body built bow to +z, about the upright (0 along +z, toward +x as it grows). */
+    static double yaw(Quaterniondc q) {
+        Vector3d bow = q.transform(new Vector3d(0, 0, 1));
+        return Math.atan2(bow.x, bow.z);
+    }
+
+    static double wrap(double a) {
+        return Math.atan2(Math.sin(a), Math.cos(a));
+    }
+
+    static double clamp(double v, double most) {
+        return Math.max(-most, Math.min(most, v));
+    }
+}

@@ -14,12 +14,12 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 class DistantShipsTest {
     private static DistantShips.Want want(double x) {
-        return new DistantShips.Want(x, x, 0, 0, SeaLanes.Size.MEDIUM, null, null);
+        return new DistantShips.Want(x, x, 0, 0, SeaLanes.Size.MEDIUM, null, null, Double.NaN);
     }
 
     private static DistantShips.Want want(double x, UUID sub) {
         return new DistantShips.Want(x, x, 0, 0, SeaLanes.Size.MEDIUM, null,
-                new FormationSnapshot.Ship(0, 0, SeaLanes.Size.MEDIUM.ordinal(), -1, 0, sub));
+                new FormationSnapshot.Ship(0, 0, SeaLanes.Size.MEDIUM.ordinal(), -1, 0, sub, false), Double.NaN);
     }
 
     /** The real ships, in this order, each by a fresh id. */

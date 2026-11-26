@@ -264,6 +264,12 @@ public final class RecruitsBattle {
 
     @Nullable
     private static RecruitsBattle current;
+    /**
+     * The airship style (classic, broadside or turreted) both sides of the next air battle fly, set by the test command
+     * around its start; null: each nation's own ({@link rafasconquest.battle.AirGuns#styleOf}).
+     */
+    @Nullable
+    public static String airStyle;
     /** This battle's own, so ships of an earlier one that Sable loads back aren't taken for its own. */
     private final String shipRun = UUID.randomUUID().toString();
     /** A battle's ground is being surveyed, before it begins. */
@@ -272,6 +278,29 @@ public final class RecruitsBattle {
 
     private final ServerLevel level;
     private FieldBattle field;
+    /** An air battle's sea line: its airships' keels a block under it, as a sea battle's ships' are under the sea. NaN until worked out. */
+    private double airLine = Double.NaN;
+
+    /**
+     * The height ships' decks are measured from: the sea's, or in an air battle a line {@link rafasconquest.battle.Sky#ABOVE_GROUND}
+     * over the ground at the battle's middle (one height for all: the air battle is fought flat, as at sea).
+     */
+    private double seaLine() {
+        if (field.type() != BattleType.AIR) {
+            return level.getSeaLevel();
+        }
+        if (Double.isNaN(airLine)) {
+            Point a = field.army(0).origin(), b = field.army(1).origin();
+            int x = (int) Math.floor((a.x() + b.x()) / 2), z = (int) Math.floor((a.z() + b.z()) / 2);
+            airLine = Math.round(rafasconquest.battle.Sky.altitude(level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z)));
+        }
+        return airLine;
+    }
+
+    /** The keel height an air battle's ships fly at (NaN at sea: they float), for {@link SableLink.Helm#air}. */
+    private double airKeel() {
+        return field.type() == BattleType.AIR ? seaLine() - 1 : Double.NaN;
+    }
     /** The battle's name: of the province it is fought in, and the land at its middle. */
     private String name = "The Battle";
     /** Where the battle is fought, for each morning's deployment. */
@@ -666,6 +695,10 @@ public final class RecruitsBattle {
         if (preparing) {
             throw new IllegalStateException("A battle is already being set up");
         }
+        if (type == BattleType.AIR) { // airship cards only: a block an airship
+            firstMix = firstMix != null ? firstMix : BattlePlan.airMix(BattlePlan.blocks(firstSoldiers));
+            secondMix = secondMix != null ? secondMix : BattlePlan.airMix(BattlePlan.blocks(secondSoldiers));
+        }
         if (type == BattleType.OCEAN) { // fleets sail ship cards only: no land units at sea
             firstMix = firstMix != null ? firstMix : BattlePlan.navalMix(BattlePlan.blocks(firstSoldiers));
             secondMix = secondMix != null ? secondMix : BattlePlan.navalMix(BattlePlan.blocks(secondSoldiers));
@@ -720,6 +753,13 @@ public final class RecruitsBattle {
                 : new FieldBattle(blocksA, blocksB, site, axisX, axisZ, seed, rafasconquest.battle.FieldRules.RATES,
                 sides[0].general.plan(), sides[1].general.plan(), firstMix, secondMix);
         field.setType(type);
+        if (type == BattleType.AIR) {
+            // Each nation's airships all broadside or all turreted (as its balloons all hang or all ride), unless the
+            // test battle's command said one style for both.
+            for (int s = 0; s < 2; s++) {
+                field.restyleAirships(s, airStyle != null ? airStyle : rafasconquest.battle.AirGuns.styleOf(sides[s].faction.id()));
+            }
+        }
         equipTrains(field, sides, survey == null ? null : survey.plan().engines());
         if (survey != null) {
             field.besiege(survey.plan());
@@ -731,7 +771,7 @@ public final class RecruitsBattle {
             RafasConquest.LOGGER.info("[battle] moved {} blocks ({}, {}) so no army is cut off by water (at sea: by land)",
                     Math.round(Math.hypot(shift.x(), shift.z())), Math.round(shift.x()), Math.round(shift.z()));
         }
-        Terrain terrain = new Terrain(level, Terrain.stepFor(firstSoldiers + secondSoldiers));
+        Terrain terrain = new Terrain(level, Terrain.stepFor(firstSoldiers + secondSoldiers), type == BattleType.AIR);
         preparing = true;
         DistantGeneration.pause(); // from the survey on, until the battle is over
         terrain.surveyInBackground(GroundPlan.area(field)).whenCompleteAsync((surveyed, error) -> {
@@ -820,7 +860,7 @@ public final class RecruitsBattle {
         battle.broadcast(say("begins", "name", battle.name));
         for (Side side : sides) {
             FieldArmy army = battle.field.army(side == sides[0] ? 0 : 1);
-            String title = field.type() == BattleType.OCEAN ? say("title_admiral") : say(army.started() >= Rank.GRAND_MARSHAL.leads() ? "title_grand_marshal" : "title_general");
+            String title = field.type().fleets() ? say("title_admiral") : say(army.started() >= Rank.GRAND_MARSHAL.leads() ? "title_grand_marshal" : "title_general");
             battle.broadcast(say("led_by", "nation", side.faction.name(), "title", title, "general", side.general.name(), "plan",
                     side.general.plan().describe()));
             if (army.winged()) {
@@ -1296,8 +1336,8 @@ public final class RecruitsBattle {
                 if (block.alive() == 0) {
                     continue;
                 }
-                if (block.afloat() && SableLink.available() && SableLink.shipAt(block.shipId()) == null) {
-                    continue; // no deck under them yet (or any more): numbers until their ship sails, not drowned on the sea floor
+                if (block.afloat() && SableLink.available() && !SableLink.shipSettled(block.shipId(), level.getGameTime())) {
+                    continue; // no settled deck under them yet (or any more): numbers until their ship is built and still, not dropped into its hull
                 }
                 double near = Double.MAX_VALUE;
                 for (Point w : watchers) {
@@ -2185,7 +2225,7 @@ public final class RecruitsBattle {
         if (hull == null || hull.distanceTo(new Point(s.getX(), s.getZ())) > reach) {
             return new GunMark(null, null, false);
         }
-        double y = afloat != null && !Double.isNaN(afloat[4]) ? afloat[4] : level.getSeaLevel() + 1;
+        double y = afloat != null && !Double.isNaN(afloat[4]) ? afloat[4] : seaLine() + 1;
         return new GunMark(null, BlockPos.containing(hull.x(), y, hull.z()), afloat == null);
     }
 
@@ -2210,7 +2250,7 @@ public final class RecruitsBattle {
         if (hull == null || hull.distanceTo(new Point(s.getX(), s.getZ())) > reach) {
             return new GunMark(null, null, false);
         }
-        double y = afloat != null && !Double.isNaN(afloat[4]) ? afloat[4] : level.getSeaLevel() + 1;
+        double y = afloat != null && !Double.isNaN(afloat[4]) ? afloat[4] : seaLine() + 1;
         return new GunMark(null, BlockPos.containing(hull.x(), y, hull.z()), afloat == null);
     }
 
@@ -2415,7 +2455,7 @@ public final class RecruitsBattle {
      * is the ship that moves it; one still only numbers is followed by its ship. Aboard, soldiers hold a long formation on deck until grappled.
      */
     private void sail() {
-        if (field.type() != BattleType.OCEAN && field.type() != BattleType.AMPHIBIOUS) {
+        if (!field.type().fleets() && field.type() != BattleType.AMPHIBIOUS) {
             return;
         }
         List<Point> watchers = new ArrayList<>(watchPoints);
@@ -2464,7 +2504,7 @@ public final class RecruitsBattle {
                 double faceZ = real ? block.settleZ() : block.facingZ();
                 afloat.add(new Afloat(new SableLink.Helm(block.shipId(), side, at.x(), at.z(), to.x(), to.z(), faceX, faceZ,
                         real ? FieldBattle.shipSpeed(block) : 2 * FieldBattle.shipSpeed(block), block.hull(), lashed, hooked, flag.base(),
-                        flag.layers().isEmpty() ? flag.base() : flag.layers().get(0).color(), sides[side].faction.id(), field.wind()), near - keep, boarded));
+                        flag.layers().isEmpty() ? flag.base() : flag.layers().get(0).color(), sides[side].faction.id(), field.wind(), airKeel()), near - keep, boarded));
             }
         }
         // Sable floats every real ship block by block (about 0.8 ms a tick each): only the nearest few are real, the rest
@@ -2557,7 +2597,9 @@ public final class RecruitsBattle {
             }
             rafasconquest.core.SeaLanes.Size.Post post = post(l.block, i);
             if (post != null) {
-                at[1] += post.y() - 1 - l.block.hull().deck; // onDeck is feet on the deck; a post's marker stands one over it
+                // onDeck is feet on the deck; a sea post's marker stands one over it, while an airship's post is its mount's
+                // height less two (ShipHulls.airPosts, as deckY reads it): its crew's feet are level with the mount.
+                at[1] += post.y() - l.block.hull().deck + (field.type() == BattleType.AIR ? 1 : -1);
             }
             if (!pinned.containsKey(s.getId()) && (Math.hypot(s.getX() - at[0], s.getZ() - at[2]) > PIN_REACH
                     || Math.abs(s.getY() - at[1]) > PIN_REACH)) {
@@ -2696,7 +2738,8 @@ public final class RecruitsBattle {
     /** The height soldier i is put aboard at: their post's, else just above the deck. */
     private double deckY(FieldBlock block, int i) {
         rafasconquest.core.SeaLanes.Size.Post post = post(block, i);
-        return level.getSeaLevel() + (post != null ? post.y() + 1 : deckDrop(block));
+        // An airship's crew came aboard with their heads in its deck: put on two higher (the user's, 2026-11-25).
+        return seaLine() + (post != null ? post.y() + 1 : deckDrop(block)) + (field.type() == BattleType.AIR ? 2 : 0);
     }
 
     /**
@@ -2716,7 +2759,10 @@ public final class RecruitsBattle {
                 continue;
             }
             Point spot = deckSpot(l.block, i);
-            if (!s.isInWater()) {
+            if (field.type() == BattleType.AIR && s.getY() < deckY(l.block, i) - FELL_OFF) {
+                s.teleportTo(spot.x(), deckY(l.block, i), spot.z()); // off an airship's side: back on deck, as a sea crew climbs back
+                s.resetFallDistance();
+            } else if (!s.isInWater()) {
                 overboard.remove(s.getId());
             } else if (now - overboard.computeIfAbsent(s.getId(), k -> now) >= CLIMB_TICKS && !climbing.containsKey(s.getId())) {
                 if (seenReal(s)) {
@@ -2736,6 +2782,9 @@ public final class RecruitsBattle {
             }
         }
     }
+
+    /** A soldier this far under their airship's deck has gone over its side. */
+    private static final double FELL_OFF = 6;
 
     /** Soldiers climbing back aboard their own ship, by entity id, with the tick they started. */
     private final Map<Integer, Long> climbing = new HashMap<>();
@@ -3126,11 +3175,15 @@ public final class RecruitsBattle {
                     tentsTaken.put(camp, used + 1);
                     return used;
                 });
-                if (rafasconquest.peerage.PlayerStats.teleportAtMuster(player)) {
+                if (field.type() == BattleType.AIR || rafasconquest.peerage.PlayerStats.teleportAtMuster(player)) { // no walking up to an airship
                     // Each day, straight to their place (unless they chose to walk out of camp with their unit).
                     Point spot = home.line();
                     player.teleportTo(level, spot.x(), groundY(home, spot.x(), spot.z()), spot.z(),
                             yawOf(new Point(army.facingX(), army.facingZ())), 0);
+                    if (field.type() == BattleType.AIR) {
+                        // Onto their airship's deck, which is built once they are near it (within a second): they drift down onto it.
+                        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOW_FALLING, 20 * 15));
+                    }
                 }
                 kitPlayer(player, e);
                 player.sendSystemMessage(Component.literal(say("your_part", "nation", sides[side].faction.name(), "rank", rank.title(),
@@ -4192,6 +4245,7 @@ public final class RecruitsBattle {
      * ordered apart from the rest of their card split off into a card of their own.
      */
     public static void hornOrders(ServerPlayer player, List<int[]> units, List<UnitOrder> orders, List<Vec3> places) {
+        AirshipLink.hornOrders(player, units, orders, places); // airships answering to their Strategy Board, battle or none
         RecruitsBattle battle = current;
         if (battle == null) {
             return;
@@ -4607,6 +4661,7 @@ public final class RecruitsBattle {
         List<ConquestNetwork.UnitInfo> info = new ArrayList<>();
         Enlisted e = battle == null ? null : battle.enlisted.get(player.getUUID());
         if (e == null) {
+            info.addAll(AirshipLink.unitInfo(player)); // its board's airships, battle or none
             return info;
         }
         for (Unit u : e.units) {
@@ -4620,8 +4675,9 @@ public final class RecruitsBattle {
             info.add(new ConquestNetwork.UnitInfo(u.number, real ? soldiers.size() : u.block.alive(), real ? u.ids.size() : u.block.started(), c.x, c.z, u.mode.ordinal(),
                     u.card.shape.ordinal(), u.shields, battle.mainColorOf(e.side), u.card.id, u.card.parent >= 0, u.block.wing(),
                     u.block.arm().ordinal(), fighting, tired, soldiers.stream().mapToInt(AbstractRecruitEntity::getId).toArray(), u.block.id(),
-                    battle.field.moraleOf(u.block)));
+                    battle.field.moraleOf(u.block), Double.NaN, "", new float[0]));
         }
+        info.addAll(AirshipLink.unitInfo(player)); // last: the screen takes its army colour from the first unit
         return info;
     }
 
@@ -4778,6 +4834,15 @@ public final class RecruitsBattle {
      */
     private void markers(Enlisted e, ServerPlayer player) {
         FieldBlock home = e.home;
+        if (field.type() == BattleType.AIR && home.alive() > 0 && !player.isSpectator() && player.getY() < seaLine() - FELL_OFF) {
+            // Gone over an airship's side: back on their own ship's deck, drifting down onto it, not 200 blocks to the ground.
+            double[] ship = SableLink.shipAt(home.shipId()); // where it really is: {x, z, dirX, dirZ, deckY}
+            Point spot = ship != null ? new Point(ship[0], ship[1]) : home.pos();
+            double y = ship != null && !Double.isNaN(ship[4]) ? ship[4] + 1 : groundY(home, spot.x(), spot.z());
+            player.teleportTo(level, spot.x(), y, spot.z(), player.getYRot(), 0);
+            player.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOW_FALLING, 20 * 5));
+            player.resetFallDistance();
+        }
         Vec3 ring = null;
         Vec3 beaconAt = null;
         Object key = null;
@@ -4990,6 +5055,32 @@ public final class RecruitsBattle {
      * The arrows archers loosed as numbers this second, for clients to draw in flight. A block part real shoots real
      * arrows from its real archers; only its figures' share is drawn.
      */
+    /**
+     * A far airship's shots at a real ship near a player become real Big Cannons shells for their last {@link
+     * rafasconquest.battle.FieldRules#SHELL_HANDOFF} blocks: fired from there along the line of fire at a spot on its
+     * hull, so they strike as real shells do. The client stops drawing the drawn shell at the same point.
+     */
+    private void realShells(FieldBlock archers, FieldBlock target, int shots) {
+        FieldBlock ship = field.holder(target);
+        double[] at = SableLink.onDeck(ship.shipId(), 0, 0);
+        double[] them = SableLink.shipAt(archers.shipId());
+        Point shooter = them != null ? new Point(them[0], them[1]) : archers.pos();
+        if (at == null || level.getNearestPlayer(at[0], at[1], at[2], rafasconquest.battle.FieldRules.SHELL_SEEN, false) == null) {
+            return; // nobody near enough to see it: drawn only
+        }
+        double dx = shooter.x() - at[0], dz = shooter.z() - at[2], d = Math.max(1, Math.hypot(dx, dz));
+        Vec3 from = new Vec3(at[0] + dx / d * rafasconquest.battle.FieldRules.SHELL_HANDOFF, at[1] + 2,
+                at[2] + dz / d * rafasconquest.battle.FieldRules.SHELL_HANDOFF);
+        for (int s = 0; s < shots; s++) {
+            // Somewhere along its hull, as the drawn shots fall over a ship's length.
+            double[] hit = SableLink.onDeck(ship.shipId(), (level.random.nextDouble() - 0.5) * ship.hull().width,
+                    (level.random.nextDouble() - 0.5) * ship.hull().length);
+            if (hit != null) {
+                CannonLink.strike(level, from, Vec3.ZERO, new Vec3(hit[0], hit[1], hit[2]), false, 1);
+            }
+        }
+    }
+
     private void sendVolleys() {
         List<FieldBattle.Volley> volleys = field.volleys();
         if (volleys.isEmpty() || level.players().isEmpty()) {
@@ -5006,6 +5097,9 @@ public final class RecruitsBattle {
             // An engine's few shots are drawn whole unless its crew is all real (then Siegeworks itself shoots).
             int drawn = archers.alive() == 0 ? 0 : archers.machine() != null ? (figures > 0 ? v.shots() : 0)
                     : (int) Math.round(v.shots() * (double) figures / archers.alive());
+            if (drawn > 0 && FieldBattle.airship(archers)) {
+                realShells(archers, v.target(), drawn);
+            }
             if (drawn > 0) {
                 from[n] = archers.id();
                 to[n] = v.target().id();
@@ -5418,8 +5512,8 @@ public final class RecruitsBattle {
 
     private void buildCamps() {
         for (int side = 0; side < 2; side++) {
-            if (field.afloat(side)) {
-                continue; // a fleet has no camp: it sleeps aboard
+            if (field.afloat(side) || field.type() == BattleType.AIR) {
+                continue; // a fleet (or an air fleet) has no camp: it sleeps aboard
             }
             if (side == 1 && works != null) {
                 continue; // a besieged garrison sleeps in its own walls
@@ -6755,6 +6849,9 @@ public final class RecruitsBattle {
     /** Where {@link #buildCamps} and {@link #hallFloor} will load ground: every wing's camp, and a besieged hall. */
     private List<Point> campGround() {
         List<Point> ground = new ArrayList<>();
+        if (field.type() == BattleType.AIR) {
+            return ground; // no camps aloft, and nothing else stands there: generating that ground took ~30 s
+        }
         for (int side = 0; side < 2; side++) {
             FieldArmy army = field.army(side);
             if (side == 0 && field.siege() != null) {
@@ -6770,7 +6867,7 @@ public final class RecruitsBattle {
             int[] wings = army.winged() ? new int[]{FieldArmy.CENTRE, FieldArmy.LEFT, FieldArmy.RIGHT} : new int[]{FieldArmy.CENTRE};
             for (int wing : wings) {
                 Point at = campAt(army, wing);
-                if (at != null && !field.afloat(side)) {
+                if (at != null && !field.afloat(side) && field.type() != BattleType.AIR) {
                     ground.addAll(WarCamp.ground(at, army.facingX(), army.facingZ(), tentsFor(army, wing), wing == FieldArmy.CENTRE));
                 } else if (at != null) {
                     ground.add(at);
@@ -6800,7 +6897,7 @@ public final class RecruitsBattle {
      */
     private int groundY(FieldBlock block, double x, double z) {
         if (block.afloat()) {
-            return level.getSeaLevel() + deckDrop(block); // onto its ship's deck, from just above it
+            return (int) Math.round(seaLine()) + deckDrop(block); // onto its ship's deck, from just above it
         }
         int bx = Mth.floor(x);
         int bz = Mth.floor(z);
@@ -6901,7 +6998,7 @@ public final class RecruitsBattle {
                     // A gunship's crew stands at its posts about the ship's middle (FormationSnapshot.layout).
                     Point at = block == field.holder(block) || gunCrew(block) ? centre : BattlePlan.place(centre, fx, fz, section.x(), section.z());
                     all.add(new FormationSnapshot(block.id(), kind, s.uniform, s.mark, shown, at.x(),
-                            level.getSeaLevel() + block.hull().deck, at.z(), fx, fz, // feet on the deck: keel a block under the sea, deck DECK + 1 over it
+                            seaLine() + block.hull().deck, at.z(), fx, fz, // feet on the deck: keel a block under the sea, deck DECK + 1 over it
                             lone ? 0 : FieldBattle.DECK_FILES * FieldBattle.DECK_SPACING / 2, lone ? 0 : ranks * FieldBattle.DECK_SPACING / 2,
                             block.fighting(), block.captainAlive(), new int[0], -1, shipOf(block)));
                     continue;
@@ -6988,7 +7085,8 @@ public final class RecruitsBattle {
         FactionBanner flag = FactionBanner.of(sides[block.side()].faction.id());
         return new FormationSnapshot.Ship(flag.base(), flag.layers().isEmpty() ? flag.base() : flag.layers().get(0).color(),
                 block == field.holder(block) ? block.hull().ordinal() : -1, gunCrew(block) ? block.hull().ordinal() : -1, block.berth(),
-                SableLink.shipUuid(block.shipId()));
+                SableLink.shipUuid(block.shipId()), field.type() == BattleType.AIR
+                && rafasconquest.style.AirBalloons.of(sides[block.side()].faction.id()) == rafasconquest.style.AirBalloons.Style.RIDING);
     }
 
     /** Whether a block is a gunship's crew, at its posts (post): its far figures stand there too (FormationSnapshot.layout). */
@@ -7077,7 +7175,7 @@ public final class RecruitsBattle {
         AbstractRecruitEntity c = block.captain() >= 0 && block.captainAlive() ? l.soldiers[block.captain()] : null;
         int leaderId = c != null && c.isAlive() ? c.getId() : -1;
         return new FormationSnapshot(block.id(), kind, side.uniform, side.mark, ids.size(), centre.x(),
-                level.getSeaLevel() + block.hull().deck, centre.z(), fx, fz, 0, 0, block.fighting(), leaderId >= 0,
+                seaLine() + block.hull().deck, centre.z(), fx, fz, 0, 0, block.fighting(), leaderId >= 0,
                 ids.stream().mapToInt(Integer::intValue).toArray(), leaderId, ship);
     }
 
@@ -7089,7 +7187,7 @@ public final class RecruitsBattle {
     /** To every player; the server log gets it too. */
     /** What the battle calls a side's commander: Admiral at sea, General elsewhere. */
     private String chief() {
-        return say(field.type() == BattleType.OCEAN ? "title_admiral" : "title_general");
+        return say(field.type().fleets() ? "title_admiral" : "title_general");
     }
 
     /** A battle line from {@code dialogue/battle.toml}. */

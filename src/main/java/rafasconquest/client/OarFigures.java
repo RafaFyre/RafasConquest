@@ -26,6 +26,7 @@ import org.joml.Matrix4f;
 import org.joml.Quaterniond;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
+import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL15;
@@ -132,7 +133,29 @@ final class OarFigures {
             put(oarModel, (float) dx, (float) dy, (float) dz, turn, light);
         }
         cannons(mc, eye, partialTick);
+        BigCannonFigures.collect(mc, eye, partialTick);
+        ArrowVolleys.shells(mc, eye);
         draw(pose.last().pose());
+    }
+
+    /**
+     * One more of a model made from {@code parts} as a hull's ({@link #hullModel}: each block's own game model, its x and z
+     * centred on the cell's), at {@code x y z} from the camera, turned and sized by {@code turn}. Models are shared by
+     * equal parts lists, so like objects (each Big Cannon of one build) are one model drawn many times.
+     */
+    static void figure(java.util.List<ShipHulls.Part> parts, float x, float y, float z, Matrix3f turn, int light) {
+        if (Minecraft.getInstance().level == null || !ready()) {
+            return;
+        }
+        put(HULLS.computeIfAbsent(parts, k -> upload(hullModel(parts))), x, y, z, turn, light);
+    }
+
+    /** One more of a standalone block model ({@link #partModel}), turned by {@code turn} about its block's middle, which is at {@code x y z} from the camera. */
+    static void part(net.minecraft.client.resources.model.ModelResourceLocation where, float x, float y, float z, Matrix3f turn, int light) {
+        if (Minecraft.getInstance().level == null || !ready()) {
+            return;
+        }
+        put(HULLS.computeIfAbsent(where, k -> upload(partModel(where, 0.5, 0.5, 0.5))), x, y, z, turn, light);
     }
 
     /** A gun past the handover: its ship (null ashore) and light, looked up again every {@link #FAR_GUN_REFRESH_TICKS}, not every frame. */
@@ -233,6 +256,14 @@ final class OarFigures {
         put(m, x, y + (float) ship.lift() * scale, z, turn, light);
     }
 
+    /** A sky craft's hull ({@link SkyFigures}), as {@link #hull} but level: turned to {@code yaw}, no swell. Drawn in {@link #drawFar}. */
+    static void skyHull(Object key, java.util.List<ShipHulls.Part> parts, double yaw, float x, float y, float z, float scale, int light) {
+        if (Minecraft.getInstance().level == null || !ready()) {
+            return;
+        }
+        put(HULLS.computeIfAbsent(key, k -> upload(hullModel(parts))), x, y, z, new Matrix3f().rotationY((float) yaw).scale(scale), light);
+    }
+
     /**
      * A hull's blocks as the game models them, in its own frame (z to the bow, each block centred on its x and z), with
      * the faces against a solid neighbour left out. A block drawn by its block entity shows as nothing, but a sail as
@@ -270,9 +301,47 @@ final class OarFigures {
             for (var quad : model.getQuads(state, null, random)) {
                 c.putBulkData(pose.last(), quad, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
             }
+            BlockState shaft = BigCannonFigures.shaft(state);
+            if (shaft != null) {
+                quads(c, pose, blocks.getBlockModel(shaft), shaft, random);
+                if (cells.containsKey(cell(p.x(), p.y() + 2, p.z()))) { // its cannon is in the hull, at rest: so is its top (else farGuns turns both)
+                    mountTop(c, pose, state, random);
+                }
+            }
             pose.popPose();
         }
         return c.triangles();
+    }
+
+    /**
+     * A Big Cannons mount's turning top in a far hull, at rest (as {@link BigCannonFigures} draws it near): its cradle and
+     * axle across the cannon laid along the mount's facing.
+     */
+    private static void mountTop(RecruitFigures.Capture c, PoseStack pose, BlockState mount, net.minecraft.util.RandomSource random) {
+        var models = Minecraft.getInstance().getModelManager();
+        boolean acrossX = mount.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING).getAxis() == Direction.Axis.X;
+        for (int up = 1; up <= 2; up++) {
+            pose.pushPose();
+            pose.translate(0.5, up + 0.5, 0.5);
+            if (acrossX) {
+                pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(90));
+            }
+            pose.translate(-0.5, -0.5, -0.5);
+            quads(c, pose, models.getModel(up == 1 ? BigCannonFigures.ROTATING_MOUNT : BigCannonFigures.AXLE), null, random);
+            pose.popPose();
+        }
+    }
+
+    private static void quads(RecruitFigures.Capture c, PoseStack pose, net.minecraft.client.resources.model.BakedModel model, BlockState state,
+                              net.minecraft.util.RandomSource random) {
+        for (Direction d : Direction.values()) {
+            for (var quad : model.getQuads(state, d, random)) {
+                c.putBulkData(pose.last(), quad, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+            }
+        }
+        for (var quad : model.getQuads(state, null, random)) {
+            c.putBulkData(pose.last(), quad, 1, 1, 1, 1, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        }
     }
 
     /** What a hull block is drawn as: itself if the game models it, a sail as wool of its colour, else nothing. */
@@ -322,6 +391,49 @@ final class OarFigures {
             Quaterniond q = new Quaterniond(yaw).mul(oarTurn(side, right, right ? ship.rowRight() : ship.rowLeft(), phase));
             turn.set(new Quaternionf(q)).scale(scale);
             put(oarModel, x + (float) at.x * scale, y + (float) at.y * scale, z + (float) at.z * scale, turn, light);
+        }
+    }
+
+    /** How far a far airship's deck gun turns from its rest either way, and how far it lays up and down (radians). */
+    private static final double GUN_ARC = Math.toRadians(70), GUN_UP = Math.toRadians(35), GUN_DOWN = Math.toRadians(-15);
+
+    /**
+     * A far airship's deck guns ({@link DistantShips.Far#guns}), drawn as its hull is ({@link #hull}: its middle at
+     * {@code x y z} from the camera, {@code scale} size), each cannon with its mount's cradle and axle turned and laid
+     * at {@code target} (what its formation shoots at, {@link ArrowVolleys#aim}), or at rest with none or out of its arc.
+     * shortcut: laid straight at the target, no allowance for the shell's drop; lay them by Ballistics if it shows.
+     */
+    static void farGuns(DistantShips.Far ship, float x, float y, float z, float scale, int light, @org.jetbrains.annotations.Nullable rafasconquest.battle.FormationSnapshot target) {
+        java.util.List<DistantShips.Gun> guns = ship.guns();
+        if (guns.isEmpty() || Minecraft.getInstance().level == null || !ready()) {
+            return;
+        }
+        Matrix3f hullTurn = new Matrix3f().rotationY((float) ship.yaw()).scale(scale);
+        // The target as seen from the ship's keel middle, in the hull's own frame (z to the bow, y up from the keel).
+        Vector3d toward = target == null ? null : new Vector3d(target.x() - ship.x(), target.y() - ship.keelY(), target.z() - ship.z())
+                .rotateY(-ship.yaw());
+        float lift = y + (float) ship.lift() * scale;
+        Vector3f at = new Vector3f();
+        for (DistantShips.Gun g : guns) {
+            double turn = g.rest(), lay = 0;
+            if (toward != null && toward.lengthSquared() > 1) {
+                double want = Math.atan2(toward.x - g.x(), toward.z - g.z());
+                double off = Math.IEEEremainder(want - g.rest(), 2 * Math.PI);
+                if (Math.abs(off) <= GUN_ARC) {
+                    turn = want;
+                    lay = Math.max(GUN_DOWN, Math.min(GUN_UP, Math.atan2(toward.y - (g.y() + 2.5), Math.hypot(toward.x - g.x(), toward.z - g.z()))));
+                }
+            }
+            Matrix3f top = new Matrix3f(hullTurn).rotateY((float) turn);
+            Matrix3f laid = new Matrix3f(top).rotateX((float) -lay);
+            // The cradle a block over the mount, the axle and cannon about the pivot two over it.
+            hullTurn.transform(at.set(g.x(), g.y() + 1.5F, g.z()));
+            part(BigCannonFigures.ROTATING_MOUNT, x + at.x, lift + at.y, z + at.z, top, light);
+            hullTurn.transform(at.set(g.x(), g.y() + 2.5F, g.z()));
+            float px = x + at.x, py = lift + at.y, pz = z + at.z;
+            part(BigCannonFigures.AXLE, px, py, pz, laid, light);
+            laid.transform(at.set(0, 0.5F, 0)); // the cannon's model stands on its cell's floor: turned about its middle
+            figure(g.cannon(), px - at.x, py - at.y, pz - at.z, laid, light);
         }
     }
 

@@ -47,6 +47,11 @@ public final class FieldRules {
      * arrows a second each, each arrow on average (misses included) doing this much.
      */
     public static final double ARCHER_RANGE = 44;
+    /**
+     * A far airship's drawn shell at a real ship with a player within {@link #SHELL_SEEN} of it becomes a real Big Cannons
+     * shell for its last this many blocks (server fires it; the client stops drawing the drawn one there).
+     */
+    public static final double SHELL_HANDOFF = 96, SHELL_SEEN = 256;
     public static final double ARROWS_PER_SECOND = 1;
     public static final double ARROW_DAMAGE = 0.19;
     /** Arrows each archer carries (Recruits bowmen in battle get a stack). */

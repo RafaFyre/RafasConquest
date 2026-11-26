@@ -170,29 +170,63 @@ final class SableShips {
     /** Builds {@code ship} from {@code parts}; its flags fly {@code nation}'s arms (null: the place's, as a structure's). */
     static ServerSubLevel assemble(ServerLevel level, SeaLanes.Ship ship, String key, List<ShipHulls.Part> parts,
                                    @org.jetbrains.annotations.Nullable java.util.UUID nation) {
-        int sea = level.getSeaLevel();
-        BlockPos centre = BlockPos.containing(ship.x(), sea, ship.z());
-        if (!level.hasChunkAt(centre) || !level.getFluidState(centre.below()).is(FluidTags.WATER)) {
+        return assemble(level, ship, key, parts, nation, Double.NaN);
+    }
+
+    /** As above, but built with its keel at {@code y} in the air (a sky craft), not on the water; NaN: on the water. */
+    static ServerSubLevel assemble(ServerLevel level, SeaLanes.Ship ship, String key, List<ShipHulls.Part> parts,
+                                   @org.jetbrains.annotations.Nullable java.util.UUID nation, double y) {
+        return assemble(level, ship, key, parts, nation, y, List.of(), new ArrayList<>());
+    }
+
+    /**
+     * As above, with each of {@code loose} (in the hull's frame, as {@code parts}) built beside it and made a body of its
+     * own, added to {@code bodies} in order (null where one couldn't be): as built, each lies where it stands on the hull.
+     */
+    static ServerSubLevel assemble(ServerLevel level, SeaLanes.Ship ship, String key, List<ShipHulls.Part> parts,
+                                   @org.jetbrains.annotations.Nullable java.util.UUID nation, double y,
+                                   List<List<ShipHulls.Part>> loose, List<ServerSubLevel> bodies) {
+        List<ShipHulls.Part> all = new ArrayList<>(parts);
+        loose.forEach(all::addAll);
+        boolean afloat = Double.isNaN(y);
+        BlockPos centre = BlockPos.containing(ship.x(), afloat ? level.getSeaLevel() : y, ship.z());
+        if (!afloat) {
+            // Blocks above the build limit are never set (and read as air), so Sable would make a massless body and its
+            // physics would panic: build it low enough to fit; the sky callers then move it to its height (place).
+            int top = all.stream().mapToInt(ShipHulls.Part::y).max().orElse(0);
+            centre = new BlockPos(centre.getX(), Math.min(centre.getY(), level.getMaxBuildHeight() - 1 - top), centre.getZ());
+        }
+        if (!level.hasChunkAt(centre) || afloat && !level.getFluidState(centre.below()).is(FluidTags.WATER)) {
             return null; // not loaded yet, or the point lies over land at this block (a lane's smoothing cut a corner)
         }
         List<BlockPos> blocks = new ArrayList<>();
-        for (ShipHulls.Part part : parts) {
+        for (ShipHulls.Part part : all) {
             BlockPos pos = centre.offset(part.x(), part.y(), part.z());
-            if (!level.hasChunkAt(pos) || !level.getBlockState(pos).isAir()) {
+            if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos) || !level.getBlockState(pos).isAir()) {
                 return null; // not loaded, or something stands there (a pier, an island): try again later
             }
             blocks.add(pos);
         }
-        for (int i = 0; i < parts.size(); i++) {
-            level.setBlock(blocks.get(i), parts.get(i).state(), Block.UPDATE_CLIENTS);
+        for (int i = 0; i < all.size(); i++) {
+            level.setBlock(blocks.get(i), all.get(i).state(), Block.UPDATE_CLIENTS);
             if (nation != null && level.getBlockEntity(blocks.get(i)) instanceof rafasconquest.content.BattleBannerBlockEntity flag) {
                 flag.claim(nation); // the side's, as its sails are
             }
         }
-        ServerSubLevel sub = SubLevelAssemblyHelper.assembleBlocks(level, centre, blocks, BoundingBox3i.from(blocks));
+        List<BlockPos> hull = blocks.subList(0, parts.size());
+        ServerSubLevel sub = SubLevelAssemblyHelper.assembleBlocks(level, centre, hull, BoundingBox3i.from(hull));
         if (sub == null) {
             blocks.forEach(pos -> level.removeBlock(pos, false));
             return null;
+        }
+        int from = parts.size();
+        for (List<ShipHulls.Part> group : loose) {
+            List<BlockPos> own = blocks.subList(from, from += group.size());
+            ServerSubLevel body = own.isEmpty() ? null : SubLevelAssemblyHelper.assembleBlocks(level, own.get(0), own, BoundingBox3i.from(own));
+            if (body == null) {
+                own.forEach(pos -> level.removeBlock(pos, false));
+            }
+            bodies.add(body);
         }
         CompoundTag tag = new CompoundTag();
         tag.putString(key, ship.id());

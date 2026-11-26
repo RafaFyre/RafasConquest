@@ -1,0 +1,21 @@
+{
+  "name": "Large Airship",
+  "icon": "minecraft:white_wool",
+  "kind": "foot",
+  "hits": 1,
+  "takes": 1,
+  "pace": 1,
+  "nerve": 1,
+  "traits": [],
+  "missile": "none",
+  "recruit": "recruits:siege_engineer",
+  "kit": "archer",
+  "gear": {},
+  "figure": "engines",
+  "front": 4,
+  "requires": "",
+  "otherwise": "",
+  "roster": false,
+  "engine": "",
+  "ship": "large_airship"
+}

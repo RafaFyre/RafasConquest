@@ -199,6 +199,10 @@ public class NationScreen extends Screen {
             for (int[] a : ClientPolitics.armies()) {
                 if (a[5] == i && a[0] == nation) {
                     boolean fleet = a.length > 8 && a[8] == 1;
+                    if (a.length > 8 && a[8] == 2) {
+                        forces.add("air fleet of " + a[1] + " airships and " + a[9] + " fighters " + (a[4] == 1 ? "mustering" : "in the air"));
+                        continue;
+                    }
                     forces.add((fleet ? a[9] + " ships (" + String.format("%,d", a[1]) + " crew) " : String.format("%,d", a[1]) + " soldiers ")
                             + (a[4] == 1 ? "mustering" : a[4] == 2 ? "waiting" : fleet ? "at sea" : "on the march"));
                 }

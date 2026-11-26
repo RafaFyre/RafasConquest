@@ -1,0 +1,1 @@
+{"name": "Fighter", "kind": "fighter", "speed": 22, "climb": 8, "turn": 60, "ceiling": 400, "clearance": 12, "hits": 20, "guns": 2, "gun_range": 60, "gun_damage": 2, "reload": 0.5, "accuracy": 0.35, "arc": 20}

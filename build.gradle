@@ -114,6 +114,14 @@ dependencies {
     compileOnly zipTree(sableJar).matching { include 'META-INF/jarjar/sable-companion-common-*.jar' }
     // Veil (lights, framebuffers, post pipelines) is nested in Sable too: compiled against that exact copy, for the posters.
     compileOnly zipTree(sableJar).matching { include 'META-INF/jarjar/veil-neoforge-*.jar' }
+    // Steam age: Big Cannons' mounts and Let it Walk!'s walkers, aimed and driven from bridge/CannonLink and
+    // bridge/WalkerLink only when they are installed. Both build on Create.
+    compileOnly "maven.modrinth:create:${create_version}"
+    // Create's block entities are also Ponder's, nested in its jar.
+    def createJar = configurations.detachedConfiguration(dependencies.create("maven.modrinth:create:${create_version}")).singleFile
+    compileOnly zipTree(createJar).matching { include 'META-INF/jarjar/ponder-neoforge-*.jar' }
+    compileOnly "maven.modrinth:create-big-cannons:${cbc_version}"
+    compileOnly "curse.maven:let-it-walk-1780503:${let_it_walk_file}"
     runtimeOnly "maven.modrinth:photon-editor:${photon_version}"
     runtimeOnly "maven.modrinth:kilagraph:${kilagraph_version}"
     // LDLib2 is not on Modrinth. The -all jar bundles its own libraries.

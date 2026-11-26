@@ -63,6 +63,19 @@ public final class Politics {
         // ---- feuds ----
 
         /** The counties players hold: seat province → player. */
+        /**
+         * Whether this air battle is fought live (someone is near the site): the front then flies {@code sky} and hands
+         * it back by {@link Politics#airBattleOver} once it is over.
+         */
+        default boolean airForReal(War war, rafasconquest.battle.Sky sky) {
+            return false;
+        }
+
+        /** The ground's height under (x, z), for an air battle's height above it; sea level where it isn't known. */
+        default double ground(double x, double z) {
+            return 64;
+        }
+
         default Map<Integer, java.util.UUID> playerCounties() {
             return Map.of();
         }
@@ -104,6 +117,15 @@ public final class Politics {
     /** Each nation's dead not yet made good: its manpower is its levy, less these, less its armies in the field. */
     final Map<Integer, Integer> dead = new HashMap<>();
     final List<Event> chronicle = new ArrayList<>();
+    /** Each airfield's air fleet, by the county whose seat city it stands in. */
+    final Map<Integer, AirFleet> airfields = new HashMap<>();
+    /**
+     * Each nation not a player's builds an airfield this often (days) in the Steam age, its largest city without one first.
+     * shortcut: a guess at the pace, to be tuned.
+     */
+    static final int AIRFIELD_DAYS = 6;
+    /** Blocks an air wing flies a day: twice an army's march. shortcut: a guess, from the air cards once stage 6 flies them. */
+    static final double FLY = MARCH * 2;
     /** The lords' feuds, and the land feuds gave them. */
     Feuds feuds = new Feuds();
     /** Who has grown old, died and inherited. */
@@ -282,6 +304,10 @@ public final class Politics {
             } else {
                 drowned.remove(n);
             }
+        }
+        airfields.values().forEach(AirFleet::rebuild);
+        if (lands.steamAge() && day % AIRFIELD_DAYS == 0) {
+            buildAirfields(lands, front.playerCounties().keySet(), random);
         }
         truces.values().removeIf(until -> until <= day);
         for (War w : new ArrayList<>(wars)) {
@@ -810,6 +836,7 @@ public final class Politics {
         double dt = moved < 0 ? 0 : Math.max(0, Math.min(1, now - moved));
         moved = now;
         for (War w : new ArrayList<>(wars)) {
+            fly(w, now, dt, lands, random, front);
             // At sea only the fleets move: the armies wait where they mustered for the sea to be won.
             if (awaiting.contains(w.id) || w.army(true) == null || w.army(false) == null) {
                 continue;
@@ -863,12 +890,56 @@ public final class Politics {
         }
         Lands.Fort fort = lands.fort(w.target);
         int crews = w.type == BattleType.AMPHIBIOUS && fort != null ? fort.harbourShips() * Lands.Fort.HARBOUR_CREW : 0;
-        double a = Math.pow(attackers, 1.2);
-        double d = Math.pow((defenders + crews) * w.type.defenderEdge(), 1.2);
+        double a = Math.pow(attackers + airSupport(w, true, lands, random), 1.2);
+        double d = Math.pow((defenders + crews) * w.type.defenderEdge() + airSupport(w, false, lands, random), 1.2);
         boolean attackerWon = random.nextDouble() < a / (a + d);
         double winnerLoss = 0.10 + random.nextDouble() * 0.15;
         double loserLoss = 0.35 + random.nextDouble() * 0.30;
         after(w, attackerWon, 1 - (attackerWon ? winnerLoss : loserLoss), 1 - (attackerWon ? loserLoss : winnerLoss), now, lands, random, front);
+    }
+
+    /** Seconds a battle fought out of sight is reckoned to last, for the strikes an air wing over it makes. shortcut: a guess. */
+    static final double AIR_SUPPORT_SECONDS = 120;
+    /**
+     * At sea, once the world is in the Steam age, ships' guns shoot at craft over them: the share of strikes that still
+     * land, and each striking craft's chance of being shot down. shortcut: guesses, until steam ships carry real guns.
+     */
+    static final double SHIP_AA_LETS_THROUGH = 0.6, SHIP_AA_DOWNS = 0.1;
+
+    /**
+     * What a side's air wing over the battle is worth, in soldiers: its strikes over the battle, each as many soldiers
+     * as its damage fells. Only a wing holding the sky there: with the foe's wing over the site too, they fight it out
+     * first ({@link #fly}). At sea, ships' guns shoot some down ({@link #SHIP_AA_DOWNS}), lost from the wing.
+     */
+    double airSupport(War w, boolean attacking, Lands lands, Random random) {
+        War.Wing wing = w.air(attacking), foe = w.air(!attacking);
+        if (wing == null || w.airLive || !over(w, wing) || foe != null && over(w, foe)) {
+            return 0;
+        }
+        boolean shipGuns = lands.steamAge() && (w.type == BattleType.OCEAN || w.type == BattleType.AMPHIBIOUS);
+        double soldiers = 0;
+        for (int k = 0; k < AirFleet.KINDS; k++) {
+            rafasconquest.battle.AirCard card = AIR_CARDS[k];
+            if (card.groundDamage <= 0) {
+                continue;
+            }
+            int craft = wing.fleet().has[k];
+            if (shipGuns) {
+                for (int c = craft; c > 0; c--) {
+                    if (random.nextDouble() < SHIP_AA_DOWNS) {
+                        wing.fleet().has[k]--;
+                    }
+                }
+            }
+            double strikes = AIR_SUPPORT_SECONDS / card.groundReload;
+            soldiers += craft * strikes * card.groundDamage / rafasconquest.battle.FieldRules.SOLDIER_HEALTH;
+        }
+        return shipGuns ? soldiers * SHIP_AA_LETS_THROUGH : soldiers;
+    }
+
+    /** Whether a wing is over the war's battle site. */
+    static boolean over(War w, War.Wing wing) {
+        return wing.x == w.siteX && wing.z == w.siteZ;
     }
 
     /**
@@ -1107,6 +1178,8 @@ public final class Politics {
 
     private void peace(War w, long day, Lands lands, String text) {
         wars.remove(w);
+        land(w, true);
+        land(w, false);
         awaiting.remove(w.id);
         log(day, text);
         for (int a : w.side(true)) {
@@ -1114,6 +1187,173 @@ public final class Politics {
                 truces.put(pair(a, b), day + TRUCE_DAYS);
             }
         }
+    }
+
+    // ---- air fleets ----
+
+    /** Each airfield's air fleet, by county. */
+    public Map<Integer, AirFleet> airfields() {
+        return Collections.unmodifiableMap(airfields);
+    }
+
+    /** An airfield in {@code county}'s city, its air fleet raised at random; false if it has one. */
+    public boolean addAirfield(int county, Random random) {
+        return airfields.putIfAbsent(county, AirFleet.raise(random)) == null;
+    }
+
+    /** The airfield in {@code county}'s city gone, and its air fleet (any craft out come home to nothing); false if none. */
+    public boolean removeAirfield(int county) {
+        return airfields.remove(county) != null;
+    }
+
+    /** Each nation, not in a player's counties, builds one airfield: in its largest city without one. */
+    void buildAirfields(Lands lands, Set<Integer> players, Random random) {
+        for (int n = 0; n < lands.nations(); n++) {
+            for (int county : lands.cityCounties(n)) {
+                if (!airfields.containsKey(county) && !players.contains(county)) {
+                    addAirfield(county, random);
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
+     * A war's air wings: each side without one flies out its leader's air fleet from the airfield nearest the battle,
+     * if it has craft there; they fly to the site, and two there fight it out by the numbers.
+     * shortcut: air wings fight only each other; over the armies (bombing, cover) is stage 7.
+     */
+    void fly(War w, double now, double dt, Lands lands, Random random, Front front) {
+        if (w.airLive) {
+            return; // its air battle is being fought live: the wings hold until it is over
+        }
+        for (boolean attacking : new boolean[]{true, false}) {
+            if (w.air(attacking) == null) {
+                w.air(attacking, sortie(w, attacking, now, lands));
+            }
+            War.Wing wing = w.air(attacking);
+            if (wing == null || wing.mustering(now)) {
+                continue;
+            }
+            double step = FLY * Math.min(dt, now - wing.readyAt);
+            double dx = w.siteX - wing.x, dz = w.siteZ - wing.z, left = Math.hypot(dx, dz);
+            if (left > step) {
+                wing.x += dx / left * step;
+                wing.z += dz / left * step;
+            } else {
+                wing.x = w.siteX;
+                wing.z = w.siteZ;
+            }
+        }
+        War.Wing a = w.attackerAir, d = w.defenderAir;
+        if (a != null && d != null && a.x == w.siteX && a.z == w.siteZ && d.x == w.siteX && d.z == w.siteZ) {
+            rafasconquest.battle.Sky sky = sky(a.fleet(), d.fleet(), rafasconquest.battle.Sky.altitude(front.ground(w.siteX, w.siteZ)),
+                    random.nextLong(), w.siteX, w.siteZ);
+            if (front.airForReal(w, sky)) {
+                w.airLive = true;
+                return;
+            }
+            while (!sky.over() && sky.time() < AIR_BATTLE_SECONDS) {
+                sky.step(AIR_STEP);
+            }
+            airBattle(w, sky, (long) Math.floor(now), lands);
+        }
+    }
+
+    /** An air battle fought live ({@link Front#airForReal}) is over: its craft left go back to the wings. */
+    public void airBattleOver(long warId, rafasconquest.battle.Sky sky, double now, Lands lands) {
+        for (War w : wars) {
+            if (w.id == warId && w.airLive) {
+                w.airLive = false;
+                if (w.attackerAir != null && w.defenderAir != null) {
+                    airBattle(w, sky, (long) Math.floor(now), lands);
+                }
+                return;
+            }
+        }
+    }
+
+    /** A side's leader's air fleet from its airfield nearest the battle, flown out; null with none to send. */
+    @Nullable
+    War.Wing sortie(War w, boolean attacking, double now, Lands lands) {
+        int leader = w.side(attacking).get(0);
+        Integer best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (Map.Entry<Integer, AirFleet> e : airfields.entrySet()) {
+            Lands.Fort fort = lands.fort(e.getKey());
+            if (fort == null || e.getValue().empty() || lands.owner(lands.countySeat(e.getKey())) != leader) {
+                continue;
+            }
+            double d = Math.hypot(fort.x() - w.siteX, fort.z() - w.siteZ);
+            if (d < bestDistance) {
+                bestDistance = d;
+                best = e.getKey();
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        Lands.Fort fort = lands.fort(best);
+        return new War.Wing(best, airfields.get(best).sortie(), fort.x(), fort.z(), now + MUSTER);
+    }
+
+    /** An air battle's longest (seconds) and its step, fought out of sight: coarse, cheap and still fair. */
+    static final double AIR_BATTLE_SECONDS = 600, AIR_STEP = 0.5;
+    /** The card each of an air fleet's kinds flies as. */
+    static final rafasconquest.battle.AirCard[] AIR_CARDS = {rafasconquest.battle.AirCard.LARGE, rafasconquest.battle.AirCard.MEDIUM,
+            rafasconquest.battle.AirCard.LIGHT, rafasconquest.battle.AirCard.FIGHTER, rafasconquest.battle.AirCard.BOMBER};
+
+    /**
+     * Two air wings fought it out in {@code sky}, craft by craft: the side left holding the sky (or the stronger, if both
+     * hold on) wins, each keeps the craft it has left, and the beaten one flies home.
+     */
+    void airBattle(War w, rafasconquest.battle.Sky sky, long day, Lands lands) {
+        boolean attackerWon = sky.fighting(1) == 0 || sky.fighting(0) > 0 && sky.strength(0) >= sky.strength(1);
+        for (int k = 0; k < AirFleet.KINDS; k++) {
+            w.attackerAir.fleet().has[k] = sky.alive(0, AIR_CARDS[k]);
+            w.defenderAir.fleet().has[k] = sky.alive(1, AIR_CARDS[k]);
+        }
+        log(day, say("battles.air_won", "w", lands.nationName(attackerWon ? w.attacker : w.defender),
+                "l", lands.nationName(attackerWon ? w.defender : w.attacker), "county", lands.titleName(new Goal(false, w.target))));
+        land(w, !attackerWon);
+        if (w.air(attackerWon) != null && w.air(attackerWon).fleet().empty()) {
+            land(w, attackerWon);
+        }
+    }
+
+    /**
+     * Two air fleets met at {@code altitude}, 800 blocks apart about (x, z), facing each other: side 0 the first, from
+     * the west. Each kind in ranks, heaviest leading.
+     */
+    public static rafasconquest.battle.Sky sky(AirFleet a, AirFleet d, double altitude, long seed, double x, double z) {
+        return sky(a, d, altitude, seed, x, z, AIR_CARDS);
+    }
+
+    /** As above, each of an air fleet's kinds flying as {@code cards} says (a test battle's broadside ships, say). */
+    public static rafasconquest.battle.Sky sky(AirFleet a, AirFleet d, double altitude, long seed, double x, double z,
+                                              rafasconquest.battle.AirCard[] cards) {
+        rafasconquest.battle.Sky sky = new rafasconquest.battle.Sky(seed, x, z);
+        for (int s = 0; s < 2; s++) {
+            AirFleet f = s == 0 ? a : d;
+            int row = 0;
+            for (int k = 0; k < AirFleet.KINDS; k++) {
+                for (int c = 0; c < f.has[k]; c++, row++) {
+                    double across = (row / 5 - 2) * 50, up = (row % 5) * 12; // doubled for the tripled hulls (user, 2026-11-25)
+                    sky.add(s, cards[k], x + (s == 0 ? -400 : 400), altitude + up, z + across, s == 0 ? 1 : -1, 0);
+                }
+            }
+        }
+        sky.formUp();
+        return sky;
+    }
+
+    /** A side's air wing flies home: what is left of it back to its airfield (if that still stands). */
+    private void land(War w, boolean attacking) {
+        War.Wing wing = w.air(attacking);
+        if (wing != null && airfields.containsKey(wing.county)) {
+            airfields.get(wing.county).land(wing.fleet());
+        }
+        w.air(attacking, null);
     }
 
     void log(long day, String text) {
@@ -1146,6 +1386,9 @@ public final class Politics {
         CompoundTag sea = new CompoundTag();
         drowned.forEach((n, count) -> sea.putInt(Integer.toString(n), count));
         tag.put("drowned", sea);
+        CompoundTag air = new CompoundTag();
+        airfields.forEach((county, fleet) -> air.put(Integer.toString(county), fleet.save()));
+        tag.put("airfields", air);
         ListTag events = new ListTag();
         for (Event e : chronicle) {
             CompoundTag et = new CompoundTag();
@@ -1184,6 +1427,10 @@ public final class Politics {
         CompoundTag sea = tag.getCompound("drowned");
         for (String k : sea.getAllKeys()) {
             p.drowned.put(Integer.parseInt(k), sea.getInt(k));
+        }
+        CompoundTag air = tag.getCompound("airfields");
+        for (String k : air.getAllKeys()) {
+            p.airfields.put(Integer.parseInt(k), AirFleet.load(air.getCompound(k)));
         }
         for (Tag e : tag.getList("chronicle", Tag.TAG_COMPOUND)) {
             CompoundTag et = (CompoundTag) e;
