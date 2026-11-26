@@ -114,6 +114,8 @@ public final class AirGuns {
             return id;
         }
         return switch (style) {
+            // The Levitite Age's (the user's, 2026-11-26): iron, turreted, balloonless.
+            case "levitite" -> size.equals("large") ? "levitite_cruiser" : size.equals("medium") ? "levitite_frigate" : "levitite_corvette";
             case "turreted" -> size + "_turreted";
             case "broadside" -> size + "_broadside";
             default -> size + "_airship";

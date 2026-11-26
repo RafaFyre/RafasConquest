@@ -96,6 +96,12 @@ public final class SeaLanes {
         public static final Size LIGHT_TURRETED = builtIn("light_turreted");
         /** A sky battle's fighter flown real near players (its blocks are style.FighterHull's, not this size's hull). Never on the lanes. */
         public static final Size FIGHTER = builtIn("fighter");
+        /** A Levitite air battle's ships (the user's, 2026-11-26): its airships restyled as these, and its missile boats and carriers. */
+        public static final Size LEVITITE_CRUISER = builtIn("levitite_cruiser");
+        public static final Size LEVITITE_FRIGATE = builtIn("levitite_frigate");
+        public static final Size LEVITITE_CORVETTE = builtIn("levitite_corvette");
+        public static final Size LEVITITE_MISSILE_BOAT = builtIn("levitite_missile_boat");
+        public static final Size LEVITITE_CARRIER = builtIn("levitite_carrier");
 
         public final String id;
         private int ordinal;

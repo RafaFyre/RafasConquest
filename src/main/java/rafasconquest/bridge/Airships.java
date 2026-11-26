@@ -127,6 +127,9 @@ final class Airships {
         }
         var seen = sub.logicalPose().position();
         c.last = new Vec3(seen.x(), seen.y(), seen.z());
+        if (c.passive) {
+            return true; // the battle steers it
+        }
         RigidBodyHandle body = RigidBodyHandle.of(sub);
         if (body == null || !body.isValid()) {
             return true;

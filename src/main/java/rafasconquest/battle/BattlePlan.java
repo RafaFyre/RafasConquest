@@ -182,6 +182,9 @@ public final class BattlePlan {
         public static final Arm LARGE_AIRSHIP = builtIn("large_airship");
         public static final Arm MEDIUM_AIRSHIP = builtIn("medium_airship");
         public static final Arm LIGHT_AIRSHIP = builtIn("light_airship");
+        /** A Levitite air battle's missile boats and carriers (the user's, 2026-11-26): air battles only. Last, as above. */
+        public static final Arm LEVITITE_MISSILE_BOAT = builtIn("levitite_missile_boat");
+        public static final Arm LEVITITE_CARRIER = builtIn("levitite_carrier");
 
         public final String id;
         private int ordinal;
@@ -525,7 +528,7 @@ public final class BattlePlan {
             if (AirCard.byId(ship.id) != null) {
                 // An airship is restyled broadside or turreted after its platoon is formed (FieldBattle.restyleAirships):
                 // crewed for whichever of its styles has the most posts, so every gun of it is manned.
-                for (String style : new String[]{"broadside", "turreted"}) {
+                for (String style : new String[]{"broadside", "turreted", "levitite"}) {
                     rafasconquest.core.SeaLanes.Size styled = rafasconquest.core.SeaLanes.Size.byId(AirGuns.styled(ship.id, style));
                     if (styled != null) {
                         crew = Math.max(crew, styled.crewCap(most * SOLDIERS_PER_FORMATION));
@@ -629,6 +632,12 @@ public final class BattlePlan {
         mix[Arm.LARGE_AIRSHIP.ordinal()] = n / 6 * platoonBlocks(Arm.LARGE_AIRSHIP);
         mix[Arm.MEDIUM_AIRSHIP.ordinal()] = n / 3 * platoonBlocks(Arm.MEDIUM_AIRSHIP);
         mix[Arm.LIGHT_AIRSHIP.ordinal()] = (n - n / 6 - n / 3) * platoonBlocks(Arm.LIGHT_AIRSHIP);
+        if (rafasconquest.core.WorldFeatures.ages().has(rafasconquest.core.Age.LEVITITE)) {
+            // A carrier and a missile boat for every six gunships, one of each at least (the user's, 2026-11-26).
+            int support = Math.max(1, n / 6);
+            mix[Arm.LEVITITE_MISSILE_BOAT.ordinal()] = support * platoonBlocks(Arm.LEVITITE_MISSILE_BOAT);
+            mix[Arm.LEVITITE_CARRIER.ordinal()] = support * platoonBlocks(Arm.LEVITITE_CARRIER);
+        }
         return mix;
     }
 

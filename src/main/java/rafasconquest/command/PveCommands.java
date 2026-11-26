@@ -1100,7 +1100,7 @@ public final class PveCommands {
         }
     }
 
-    private static final List<String> AIR_STYLES = List.of("classic", "broadside", "turreted");
+    private static final List<String> AIR_STYLES = List.of("classic", "broadside", "turreted", "levitite");
 
     private static int airshipTake(CommandContext<CommandSourceStack> ctx, String card) {
         if (!rafasconquest.bridge.AirshipLink.available()) {

@@ -259,6 +259,9 @@ final class BattleShips {
     /** Ships tried this many places abeam each side of a blocked formation before waiting for the next second. */
     private static final int MAX_SHIFT = 6;
 
+    /** A Levitite air battle's side, as the stand-in Strategy Board its craft answer to: far off any real one. */
+    static final int SIDE_BOARD = 29_000_000;
+
     /**
      * Where formation {@code h}'s ship would lie clear ({@link #clearAt}): where it is, else a beam and room at a time
      * abeam, nearest first, alternating sides; null if nowhere near is.
@@ -335,12 +338,51 @@ final class BattleShips {
         List<rafasconquest.battle.AirGuns.Turret> turrets = card == null ? List.of() : rafasconquest.battle.AirGuns.turrets(card);
         List<ServerSubLevel> turretBodies = new ArrayList<>();
         rafasconquest.battle.Calibre calibre = card == null ? rafasconquest.battle.Calibre.MEDIUM : card.bigCalibre;
-        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, SableLink.refit(SableLink.outfit(size(h), guns, turrets,
-                card != null && card.levitite() ? "levitite" : style == rafasconquest.style.AirBalloons.Style.RIDING ? "riding" : "hanging",
-                net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe())), calibre), h.nation(), h.air(),
-                turrets.stream().map(t -> SableLink.refit(SableLink.turret(t), calibre)).toList(), turretBodies);
+        boolean levitite = card != null && card.levitite();
+        if (levitite) {
+            style = rafasconquest.style.AirBalloons.Style.LEVITITE; // no balloon: its cores under its keel
+        }
+        List<ShipHulls.Part> parts = new ArrayList<>(SableLink.outfit(size(h), guns, turrets,
+                levitite ? "levitite" : style == rafasconquest.style.AirBalloons.Style.RIDING ? "riding" : "hanging",
+                net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe())));
+        // A Levitite ship as a test one is (SkyShips.spawn): a carrier's flight deck, iron cased, its missiles in their
+        // cells and a carrier's fighters parked on its deck, each a body of its own (the user's, 2026-11-26).
+        boolean carrier = card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER;
+        if (carrier) {
+            parts = rafasconquest.style.CarrierDeck.lay(parts);
+        }
+        if (levitite) {
+            SableLink.encase(parts);
+        }
+        List<List<ShipHulls.Part>> missiles = levitite ? MissileRacks.parts(card, parts) : List.of();
+        List<List<ShipHulls.Part>> fighters = carrier ? rafasconquest.style.CarrierDeck.fighters(CarrierWings.FIGHTERS,
+                net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe())) : List.of();
+        List<List<ShipHulls.Part>> loose = new ArrayList<>(turrets.stream().map(t -> SableLink.refit(SableLink.turret(t), calibre)).toList());
+        loose.addAll(missiles);
+        loose.addAll(fighters);
+        List<ServerSubLevel> looseBodies = new ArrayList<>();
+        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, SableLink.refit(parts, calibre), h.nation(), h.air(), loose, looseBodies);
         if (sub == null) {
             return false;
+        }
+        turretBodies.addAll(looseBodies.subList(0, Math.min(turrets.size(), looseBodies.size())));
+        if (levitite) {
+            // Known to the missiles' and fighters' systems as a craft they fly nothing of (the battle steers it), its side
+            // told by a board of its own, so missiles, flak and fighters know friend from foe.
+            AirshipLink.Craft craft = new AirshipLink.Craft(sub.getUniqueId(), card, 0);
+            craft.passive = true;
+            craft.board = new net.minecraft.core.BlockPos(SIDE_BOARD + h.side(), 0, battle.hashCode());
+            craft.last = new net.minecraft.world.phys.Vec3(hull.x(), h.air(), hull.z());
+            AirshipLink.crafts.put(sub.getUniqueId(), craft);
+            int racked = 0;
+            for (int i = turrets.size(); i < looseBodies.size(); i++) {
+                if (looseBodies.get(i) != null) {
+                    boolean fighter = i >= turrets.size() + missiles.size();
+                    MissileRacks.add(level, sub, looseBodies.get(i), sub.getUniqueId(), battle + "/" + key(h) + "@" + i, fighter);
+                    racked += fighter ? 0 : 1;
+                }
+            }
+            craft.missilesLeft = racked;
         }
         CompoundTag tag = sub.getUserDataTag().copy();
         tag.putString(BATTLE, battle);
@@ -398,6 +440,7 @@ final class BattleShips {
             Vector3d to = new Vector3d(hull.x() - (ox * cos + oz * sin), y, hull.z() - (oz * cos - ox * sin));
             Quaterniond turned = new Quaterniond().rotationY(hull.yaw());
             AirTurrets.follow(level, sub, to, turned); // its turrets with it, where they stand
+            MissileRacks.follow(level, sub, to, turned); // and its racked missiles and parked fighters
             body.teleport(to, turned);
         }
         return true;
@@ -481,6 +524,7 @@ final class BattleShips {
             Vector3d to = new Vector3d(pose.position().x() + h.x() - me.x(), y, pose.position().z() + h.z() - me.z());
             if (h.airship()) {
                 AirTurrets.follow((ServerLevel) sub.getLevel(), sub, to, new Quaterniond(pose.orientation()));
+                MissileRacks.follow((ServerLevel) sub.getLevel(), sub, to, new Quaterniond(pose.orientation()));
             }
             body.teleport(to, new Quaterniond(pose.orientation()));
             body.addLinearAndAngularVelocity(velocity.negate(), spin.negate());

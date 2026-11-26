@@ -448,7 +448,7 @@ public final class SableLink {
      * A levitite gunship's armour (the user's, 2026-11-25): every wooden hull block on its outside (a face open to air)
      * made iron; its guns, glass, rails and side-colour wool stay as they are.
      */
-    static void encase(List<ShipHulls.Part> parts) {
+    public static void encase(List<ShipHulls.Part> parts) {
         Set<Long> at = new HashSet<>();
         parts.forEach(p -> at.add(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())));
         var iron = net.minecraft.world.level.block.Blocks.IRON_BLOCK.defaultBlockState();

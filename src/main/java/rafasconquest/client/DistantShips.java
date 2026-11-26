@@ -259,9 +259,18 @@ final class DistantShips {
             List<rafasconquest.battle.AirGuns.Gun> guns = card == null ? List.of()
                     : rafasconquest.battle.AirGuns.of(card).stream().filter(g -> g.big() || !card.style.isEmpty()).toList();
             List<rafasconquest.battle.AirGuns.Turret> turrets = card == null ? List.of() : rafasconquest.battle.AirGuns.turrets(card);
+            boolean levitite = card != null && card.levitite();
             List<ShipHulls.Part> parts = new java.util.ArrayList<>(rafasconquest.bridge.SableLink.outfit(size, guns, turrets,
-                    ship.riding() ? "riding" : "hanging", DyeColor.byId(ship.sail()), DyeColor.byId(ship.stripe())));
+                    levitite ? "levitite" : ship.riding() ? "riding" : "hanging", DyeColor.byId(ship.sail()), DyeColor.byId(ship.stripe())));
             turrets.forEach(t -> parts.addAll(rafasconquest.bridge.SableLink.turret(t))); // shortcut: far off, turrets stay at rest; turn them as deck guns are if missed
+            if (card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER) { // as the real one is built (BattleShips)
+                List<ShipHulls.Part> laid = rafasconquest.style.CarrierDeck.lay(parts);
+                parts.clear();
+                parts.addAll(laid);
+            }
+            if (levitite) {
+                rafasconquest.bridge.SableLink.encase(parts);
+            }
             // Each deck gun's cannon comes out of the hull, drawn turned to its aim; its mount block stays.
             List<Gun> out = new ArrayList<>();
             java.util.Set<Long> cannonCells = new java.util.HashSet<>();

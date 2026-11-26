@@ -757,7 +757,9 @@ public final class RecruitsBattle {
             // Each nation's airships all broadside or all turreted (as its balloons all hang or all ride), unless the
             // test battle's command said one style for both.
             for (int s = 0; s < 2; s++) {
-                field.restyleAirships(s, airStyle != null ? airStyle : rafasconquest.battle.AirGuns.styleOf(sides[s].faction.id()));
+                // In the Levitite Age, every airship a levitite one (the user's, 2026-11-26).
+                field.restyleAirships(s, airStyle != null ? airStyle : rafasconquest.core.WorldFeatures.ages().has(rafasconquest.core.Age.LEVITITE)
+                        ? "levitite" : rafasconquest.battle.AirGuns.styleOf(sides[s].faction.id()));
             }
         }
         equipTrains(field, sides, survey == null ? null : survey.plan().engines());

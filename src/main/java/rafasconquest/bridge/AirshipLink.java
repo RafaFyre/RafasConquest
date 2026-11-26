@@ -51,6 +51,8 @@ public final class AirshipLink {
         long nextMissile, nextAa;
         /** The player whose squadron it flies in (a major or above at a helm), or null. */
         UUID leader;
+        /** A battle's ship that the battle steers (BattleShips): known here for its missiles, fighters and side, never flown by us. */
+        boolean passive;
         /** The velocity it was last flown at {x, y, z} (its momentum, kept apart from gravity: Airships.flown); null until flown. */
         double[] flown;
 
