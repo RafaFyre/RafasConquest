@@ -39,6 +39,17 @@ public final class LevititeHud {
         return helm.flying();
     }
 
+    /** Until when (ms) an enemy missile is locked on the player's ship; set by the missile warnings. */
+    private static volatile long lockedUntil;
+
+    public static void lock(long millis) {
+        lockedUntil = net.minecraft.Util.getMillis() + millis;
+    }
+
+    static boolean locked() {
+        return net.minecraft.Util.getMillis() < lockedUntil;
+    }
+
     /** At the helm the movement keys are the ship's: read them, send them on change (and every second), and stand still. */
     @SubscribeEvent
     public static void onMovementInput(MovementInputUpdateEvent event) {
@@ -80,11 +91,19 @@ public final class LevititeHud {
             return;
         }
         if (flying()) {
-            readout(event.getGuiGraphics(), mc.font, helm);
+            LevititeScreens.draw(event.getGuiGraphics(), mc, helm, view);
         }
     }
 
-    /** The helm's readout, low on the left: altitude, climb, speed, engine heat, and fire-suppression charges. */
+    /** The corner monitors' last view (null: none yet). */
+    static volatile LevititeNet.HelmView view;
+
+    public static void view(LevititeNet.HelmView v) {
+        LevititeScreens.seen(v);
+        view = v;
+    }
+
+    /** The old plain readout, kept for when the monitors can't be drawn. */
     static void readout(GuiGraphics g, Font font, LevititeNet.HelmState h) {
         int amber = 0xFFE8B048, x = 12, y = g.guiHeight() - 78;
         g.drawString(font, h.ship(), x, y, amber);

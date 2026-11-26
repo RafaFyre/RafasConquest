@@ -44,6 +44,8 @@ public final class AirshipLink {
         UUID pilot;
         int keys;
         final rafasconquest.battle.LevititeHelm.Engine engine = new rafasconquest.battle.LevititeHelm.Engine();
+        /** Fires burning aboard, as last counted ({@code HelmView}). */
+        int fires;
 
         Craft(UUID body, AirCard card, double bowYaw) {
             this.id = body;
@@ -375,6 +377,7 @@ public final class AirshipLink {
                 helmStates(level);
             }
             GunCues.tick(level);
+            HelmView.tick(level);
         } catch (LinkageError e) {
             crafts.clear();
             RafasConquest.LOGGER.warn("Sable's API doesn't match; airships let go", e);

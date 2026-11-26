@@ -45,8 +45,27 @@ public final class LevititeNet {
         return fs;
     }
 
+    /**
+     * Server → client: a pilot's corner monitors: their ship and their target's from the side ({@code battle.Silhouette}
+     * cells, length × height, row by row from the top), each by its id (so damage shows against how it first was), and
+     * the fires burning aboard their own.
+     */
+    public record HelmView(java.util.UUID own, int ownLength, int ownHeight, byte[] ownCells,
+                           java.util.UUID foe, int foeLength, int foeHeight, byte[] foeCells, int fires) {
+    }
+
     static void register(SimpleChannel ch) {
         channel = ch;
+        ch.messageBuilder(HelmView.class, 133, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {
+                    b.writeUUID(m.own()).writeVarInt(m.ownLength()).writeVarInt(m.ownHeight()).writeByteArray(m.ownCells());
+                    b.writeUUID(m.foe()).writeVarInt(m.foeLength()).writeVarInt(m.foeHeight()).writeByteArray(m.foeCells());
+                    b.writeVarInt(m.fires());
+                })
+                .decoder(b -> new HelmView(b.readUUID(), b.readVarInt(), b.readVarInt(), b.readByteArray(1 << 14),
+                        b.readUUID(), b.readVarInt(), b.readVarInt(), b.readByteArray(1 << 14), b.readVarInt()))
+                .consumerMainThread((m, c) -> rafasconquest.client.LevititeHud.view(m))
+                .add();
         ch.messageBuilder(GunCues.class, 132, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {
                     floats(b, m.ships());
@@ -84,6 +103,10 @@ public final class LevititeNet {
 
     public static void helmState(ServerPlayer player, HelmState state) {
         channel.send(player, state);
+    }
+
+    public static void helmView(ServerPlayer player, HelmView view) {
+        channel.send(player, view);
     }
 
     public static void gunCues(ServerPlayer player, GunCues cues) {

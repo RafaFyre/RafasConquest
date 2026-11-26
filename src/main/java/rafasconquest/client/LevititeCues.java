@@ -25,6 +25,8 @@ import rafasconquest.net.LevititeNet;
 @EventBusSubscriber(modid = RafasConquest.MOD_ID, value = Dist.CLIENT)
 public final class LevititeCues {
     private static final String[] CALIBRE = {"L", "M", "H", "S"};
+    /** How far (blocks) a ship's cassette can be read: less at night, and less again in rain. */
+    private static final double DAY_RANGE = 600, NIGHT_RANGE = 450;
     /** Cues older than this (ms) are dropped: the server stopped sending them. */
     private static final long STALE = 1000;
     private static volatile LevititeNet.GunCues cues = new LevititeNet.GunCues(new float[0], new float[0]);
@@ -36,6 +38,11 @@ public final class LevititeCues {
     public static void cues(LevititeNet.GunCues c) {
         cues = c;
         at = net.minecraft.Util.getMillis();
+    }
+
+    /** The cued ships, five floats each, or none when stale. */
+    static float[] ships() {
+        return fresh() ? cues.ships() : new float[0];
     }
 
     private static boolean fresh() {
@@ -79,7 +86,13 @@ public final class LevititeCues {
         }
         GuiGraphics g = event.getGuiGraphics();
         float[] s = cues.ships();
+        long day = mc.level == null ? 6000 : mc.level.getDayTime() % 24000;
+        double seen = day > 13000 && day < 23000 ? NIGHT_RANGE : DAY_RANGE; // HighFleet: 100 km by day, 75 by night
+        seen *= 1 - 0.4 * (mc.level == null ? 0 : mc.level.getRainLevel(1));
         for (int i = 0; i + 4 < s.length; i += 5) {
+            if (mc.player.distanceToSqr(s[i], s[i + 1], s[i + 2]) > seen * seen) {
+                continue;
+            }
             double[] p = project(mc, new Vec3(s[i], s[i + 1], s[i + 2]), g.guiWidth(), g.guiHeight());
             if (p == null) {
                 continue;
