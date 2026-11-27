@@ -72,9 +72,15 @@ final class DistantShips {
             return want != null && want.airship() ? airship(size, battle).guns() : List.of();
         }
 
-        /** Whether Sable's real ship shows for itself, {@code flat} blocks from the camera: the client has it, within {@link #REAL_WITHIN}. */
-        boolean shownReal(double flat) {
-            return real && flat < REAL_WITHIN;
+        /**
+         * Whether Sable's real ship shows for itself, {@code distance} blocks from the camera ({@code flat} of them across):
+         * the client has it, within {@link #REAL_WITHIN}, and all of it nearer than the game's far plane. Sable draws with
+         * the game's projection, which clips at 4x the render distance (768 blocks at 12 chunks): past that the real ship
+         * was cut away and, still "real", got no copy either, so nothing showed till 900 blocks.
+         */
+        boolean shownReal(double flat, double distance) {
+            return real && flat < REAL_WITHIN
+                    && distance + size.length / 2.0 < Minecraft.getInstance().gameRenderer.getDepthFar();
         }
 
         /** How far its deck at world (x, z) stands off where it would on a still sea: its lift, and its pitch and roll there. */
@@ -254,7 +260,7 @@ final class DistantShips {
     }
 
     private static Outfit airship(SeaLanes.Size size, FormationSnapshot.Ship ship) {
-        return AIRSHIPS.computeIfAbsent(size.id + "/" + ship.sail() + "/" + ship.stripe() + "/" + ship.riding(), k -> {
+        return AIRSHIPS.computeIfAbsent(size.id + "/" + ship.sail() + "/" + ship.stripe() + "/" + ship.riding() + "/" + ship.parked(), k -> {
             rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(size.id);
             List<rafasconquest.battle.AirGuns.Gun> guns = card == null ? List.of()
                     : rafasconquest.battle.AirGuns.of(card).stream().filter(g -> g.big() || !card.style.isEmpty()).toList();
@@ -272,10 +278,9 @@ final class DistantShips {
                 rafasconquest.bridge.SableLink.encase(parts);
             }
             if (card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER) {
-                // Its fighters parked on its deck, as the real one's are, not iron cased (the user's, 2026-11-26). A far carrier
-                // is no real one, and only a real one launches, so all six are aboard (CarrierWings.FIGHTERS).
-                // shortcut: a real one past this client's sight that has launched still shows them; send its count if that shows.
-                rafasconquest.style.CarrierDeck.fighters(6, DyeColor.byId(ship.sail()), DyeColor.byId(ship.stripe())).forEach(parts::addAll);
+                // Its fighters still parked on its deck, as the real one's are, not iron cased (the user's, 2026-11-26): the
+                // server's count (FormationSnapshot.Ship.parked), so those launched are gone from it.
+                rafasconquest.style.CarrierDeck.fighters(ship.parked(), DyeColor.byId(ship.sail()), DyeColor.byId(ship.stripe())).forEach(parts::addAll);
             }
             // Each deck gun's cannon comes out of the hull, drawn turned to its aim; its mount block stays.
             List<Gun> out = new ArrayList<>();

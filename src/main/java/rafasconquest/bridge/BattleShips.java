@@ -377,7 +377,9 @@ final class BattleShips {
             SableLink.encase(parts);
         }
         List<List<ShipHulls.Part>> missiles = levitite ? MissileRacks.parts(card, parts) : List.of();
-        List<List<ShipHulls.Part>> fighters = carrier ? rafasconquest.style.CarrierDeck.fighters(CarrierWings.FIGHTERS,
+        // A carrier's craft is the battle's for it (CarrierWings.deck), real or not: its ship parks only the fighters it has left.
+        AirshipLink.Craft deck = carrier ? AirshipLink.crafts.get(CarrierWings.deckId(battle, h.id())) : null;
+        List<List<ShipHulls.Part>> fighters = carrier ? rafasconquest.style.CarrierDeck.fighters(deck == null ? CarrierWings.FIGHTERS : CarrierWings.parked(deck.id),
                 net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe())) : List.of();
         List<List<ShipHulls.Part>> loose = new ArrayList<>(turrets.stream().map(t -> SableLink.refit(SableLink.turret(t), calibre)).toList());
         loose.addAll(missiles);
@@ -391,18 +393,19 @@ final class BattleShips {
         if (levitite) {
             // Known to the missiles' and fighters' systems as a craft they fly nothing of (the battle steers it), its side
             // told by a board of its own, so missiles, flak and fighters know friend from foe.
-            AirshipLink.Craft craft = new AirshipLink.Craft(sub.getUniqueId(), card, 0);
+            AirshipLink.Craft craft = deck != null ? deck : new AirshipLink.Craft(sub.getUniqueId(), card, 0);
+            craft.body = sub.getUniqueId();
             craft.passive = true;
             craft.sail = (byte) h.sail();
             craft.stripe = (byte) h.stripe();
             craft.board = new net.minecraft.core.BlockPos(SIDE_BOARD + h.side(), 0, battle.hashCode());
             craft.last = new net.minecraft.world.phys.Vec3(hull.x(), h.air(), hull.z());
-            AirshipLink.crafts.put(sub.getUniqueId(), craft);
+            AirshipLink.crafts.put(craft.id, craft);
             int racked = 0;
             for (int i = turrets.size(); i < looseBodies.size(); i++) {
                 if (looseBodies.get(i) != null) {
                     boolean fighter = i >= turrets.size() + missiles.size();
-                    MissileRacks.add(level, sub, looseBodies.get(i), sub.getUniqueId(), battle + "/" + key(h) + "@" + i, fighter);
+                    MissileRacks.add(level, sub, looseBodies.get(i), craft.id, battle + "/" + key(h) + "@" + i, fighter);
                     racked += fighter ? 0 : 1;
                 }
             }

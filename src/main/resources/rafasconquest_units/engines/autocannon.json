@@ -1,0 +1,22 @@
+{
+  "name": "Autocannon",
+  "entity": "",
+  "role": "shooter",
+  "per_unit": 1,
+  "age": "steam",
+  "homeland": null,
+  "field": false,
+  "attack": false,
+  "defence": false,
+  "reach": 120,
+  "reload": 4,
+  "damage": 8,
+  "batter": 0,
+  "ammo": {},
+  "projectile": "ball",
+  "sound": "rafasconquest:battle.culverin",
+  "body": "cannon",
+  "size": 1,
+  "heavy": false,
+  "throwing": false
+}

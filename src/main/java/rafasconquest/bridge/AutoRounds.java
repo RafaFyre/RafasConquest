@@ -79,9 +79,13 @@ public final class AutoRounds {
         Object[] out = SableLink.roundOut(level, e.position(), e.getDeltaMovement());
         Vec3 at = (Vec3) out[0], v = (Vec3) out[1];
         rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(new Round(new double[]{at.x, at.y, at.z, v.x, v.y, v.z}, props, (UUID) out[2]));
-        fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, (float) v.x, (float) v.y, (float) v.z});
+        fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, (float) v.x, (float) v.y, (float) v.z,
+                fighterFiring ? 1 : 0});
         return true;
     }
+
+    /** Set while a fighter's burst is fired (CannonLink.fighterBurst): its rounds are told to clients as a fighter's, to glow as one. */
+    static boolean fighterFiring;
 
     @SubscribeEvent
     public static void onTick(LevelTickEvent.Post event) {
@@ -216,9 +220,9 @@ public final class AutoRounds {
         if ((f == null || f.isEmpty()) && (e == null || e.isEmpty())) {
             return;
         }
-        float[] fRows = rows(f, 6), eRows = rows(e, 4);
+        float[] fRows = rows(f, 7), eRows = rows(e, 4); // fired: {x y z vx vy vz fighter}
         for (ServerPlayer p : level.players()) {
-            if (near(p, fRows, 6) || near(p, eRows, 4)) {
+            if (near(p, fRows, 7) || near(p, eRows, 4)) {
                 LevititeNet.rounds(p, new LevititeNet.Rounds(fRows, eRows));
             }
         }

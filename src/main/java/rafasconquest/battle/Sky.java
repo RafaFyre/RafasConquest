@@ -595,7 +595,7 @@ public final class Sky {
     public enum Job { ESCORT, STRIKE, INTERCEPT, SCREEN, BAIT }
 
     /** Seconds between a ship's missiles; a missile's speed and damage (Missiles'). */
-    static final double MISSILE_EVERY = 15, MISSILE_REACH = 700;
+    static final double MISSILE_EVERY = 15, MISSILE_REACH = Missiles.RANGE;
     /** A missile boat (a card carrying this many or more): seconds between its missiles, as LevititeMissiles fires a real one's. */
     static final int SUPPORT_MISSILES = 10;
     static final double SUPPORT_EVERY = 6;

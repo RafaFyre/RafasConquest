@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=up": { "model": "rafasconquest:block/thruster" },
+    "facing=down": { "model": "rafasconquest:block/thruster", "x": 180 },
+    "facing=north": { "model": "rafasconquest:block/thruster", "x": 90 },
+    "facing=south": { "model": "rafasconquest:block/thruster", "x": 90, "y": 180 },
+    "facing=west": { "model": "rafasconquest:block/thruster", "x": 90, "y": 270 },
+    "facing=east": { "model": "rafasconquest:block/thruster", "x": 90, "y": 90 }
+  }
+}

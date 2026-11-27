@@ -134,35 +134,40 @@ public final class SkyFigures {
             double t = Math.min(1, (now - two[1].at()) / 1e9 / SENT_EVERY);
             Map<Short, Integer> before = two[0] == null ? Map.of() : index(two[0].view().row());
             for (int i = 0; i < next.row().length; i++) {
-                double x = next.at()[i * 3], y = next.at()[i * 3 + 1], z = next.at()[i * 3 + 2];
-                if ((next.kind()[i] & 8) != 0 && Math.hypot(x - eye.x, z - eye.z) < renderBlocks - 16) {
+                if (sableDraws(next, i, eye, renderBlocks)) {
                     continue; // flown as a real Sable craft this client has: Sable draws it (past render distance it has none: ours)
                 }
-                Integer j = before.get(next.row()[i]);
-                if (j != null) {
-                    float[] was = two[0].view().at();
-                    // Where it was sent last, eased on to where it was sent now: half a second behind, but smooth.
-                    x = was[j * 3] + (x - was[j * 3]) * t;
-                    y = was[j * 3 + 1] + (y - was[j * 3 + 1]) * t;
-                    z = was[j * 3 + 2] + (z - was[j * 3 + 2]) * t;
-                }
+                double[] at = eased(two, before, i, t);
+                double x = at[0], y = at[1], z = at[2];
                 int shape = next.kind()[i] & 3, side = next.kind()[i] >> 2 & 1;
                 double dx = x - eye.x, dy = y - eye.y, dz = z - eye.z;
                 float scale = (float) DistantOcclusion.scale(Math.sqrt(dx * dx + dy * dy + dz * dz), renderBlocks);
+                // A Levitite airship's thrusters burn on it however far it is, on its blocks or on its sprite (Thrusters.far).
+                boolean thrusters = (next.kind()[i] & 96) != 0 && shape != 3;
+                long key = next.battle() << 16 ^ (next.row()[i] & 0xFFFF);
                 if (Math.hypot(dx, dz) <= DistantShips.SPRITE_PAST) {
                     // Within a far ship's level of detail: its real blocks (guns and balloon too; a fighter's FighterHull), instanced as sea ships' hulls are.
                     Hull h = hull(next.kind()[i], next.dyes()[side * 2], next.dyes()[side * 2 + 1]);
                     if (!h.parts().isEmpty()) {
-                        float yaw = two[1].yaw()[i];
-                        if (j != null) {
-                            float was = two[0].yaw()[j];
-                            yaw = (float) (was + Math.IEEEremainder(yaw - was, 2 * Math.PI) * t);
-                        }
+                        float yaw = (float) at[3];
                         // The real craft's lowest block sits at its row's height (SkyShips.place).
                         OarFigures.skyHull(DistantShips.hullKey(h.parts()), h.parts(), yaw, (float) dx * scale,
                                 (float) (dy - h.bottom()) * scale, (float) dz * scale, scale, lit);
+                        if (thrusters) {
+                            Thrusters.far(key, h.parts(), h.bottom(), x, y, z, at[3], at[3], 1, scale);
+                        }
                         continue;
                     }
+                }
+                if (thrusters) {
+                    // A Levitite ship's sprite is its own hull side on, at its true size (no balloon); its thrusters burn
+                    // on it, broadside to us as the sprite is.
+                    Hull h = hull(next.kind()[i], next.dyes()[side * 2], next.dyes()[side * 2 + 1]);
+                    HullSprite sprite = HullSprite.of(h.parts(), h.bottom());
+                    FigureBatches.add(sprite, sprite::model, two[1].palettes()[side], (float) dx * scale, (float) dy * scale,
+                            (float) dz * scale, scale, rightZ, -rightX, lit, 0);
+                    Thrusters.far(key, h.parts(), h.bottom(), x, y, z, Math.atan2(rightX, rightZ), at[3], 1, scale);
+                    continue;
                 }
                 Craft craft = CRAFT[shape];
                 FigureBatches.add(craft, craft::model, two[1].palettes()[side], (float) dx * scale, (float) dy * scale, (float) dz * scale, scale,
@@ -171,6 +176,74 @@ public final class SkyFigures {
         }
         FigureBatches.draw(pose.last().pose());
     }
+
+    /** Whether craft {@code i} is a real Sable craft this client has, so Sable draws it and not us. */
+    private static boolean sableDraws(ConquestNetwork.SkyView view, int i, Vec3 eye, double renderBlocks) {
+        return (view.kind()[i] & 8) != 0 && Math.hypot(view.at()[i * 3] - eye.x, view.at()[i * 3 + 2] - eye.z) < renderBlocks - 16;
+    }
+
+    /** Craft {@code i} of the last sending, eased on from where it was sent before, {@code t} of the way: {x, y, z, yaw}. */
+    private static double[] eased(Seen[] two, Map<Short, Integer> before, int i, double t) {
+        float[] now = two[1].view().at();
+        double x = now[i * 3], y = now[i * 3 + 1], z = now[i * 3 + 2], yaw = two[1].yaw()[i];
+        Integer j = before.get(two[1].view().row()[i]);
+        if (j != null) {
+            float[] was = two[0].view().at();
+            // Where it was sent last, eased on to where it was sent now: half a second behind, but smooth.
+            x = was[j * 3] + (x - was[j * 3]) * t;
+            y = was[j * 3 + 1] + (y - was[j * 3 + 1]) * t;
+            z = was[j * 3 + 2] + (z - was[j * 3 + 2]) * t;
+            float wasYaw = two[0].yaw()[j];
+            yaw = wasYaw + Math.IEEEremainder(yaw - wasYaw, 2 * Math.PI) * t;
+        }
+        return new double[]{x, y, z, yaw};
+    }
+
+    /**
+     * Each flying fighter's jet engine (the user's, 2026-11-26): a missile's glow streaking back off its tail
+     * ({@link FarSmoke#glowJet}), on the real Sable jet as Sable draws it this frame, else on our far one.
+     * shortcut: a far one's streak lies level (it turns by yaw only, as its sprite does); pitch it if climbs show wrong.
+     */
+    static void glowJets(float partialTick) {
+        Minecraft mc = Minecraft.getInstance();
+        if (battles.isEmpty() || mc.level == null) {
+            return;
+        }
+        Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+        double renderBlocks = mc.options.getEffectiveRenderDistance() * 16.0;
+        long now = System.nanoTime();
+        Map<Short, double[]> real = null;
+        for (Seen[] two : battles.values()) {
+            ConquestNetwork.SkyView next = two[1].view();
+            double t = Math.min(1, (now - two[1].at()) / 1e9 / SENT_EVERY);
+            Map<Short, Integer> before = two[0] == null ? Map.of() : index(two[0].view().row());
+            for (int i = 0; i < next.row().length; i++) {
+                int kind = next.kind()[i];
+                if ((kind & 3) != 3) {
+                    continue; // not a fighter
+                }
+                if (sableDraws(next, i, eye, renderBlocks)) {
+                    if (real == null) {
+                        real = SableSeen.jetTails(mc.level, partialTick);
+                    }
+                    double[] r = real.get(next.row()[i]);
+                    if (r != null) {
+                        FarSmoke.glowJet(r[0], r[1], r[2], r[3], r[4], r[5]);
+                    }
+                    continue;
+                }
+                double[] at = eased(two, before, i, t);
+                int side = kind >> 2 & 1;
+                Hull h = hull(kind, next.dyes()[side * 2], next.dyes()[side * 2 + 1]);
+                double bowX = Math.sin(at[3]), bowZ = Math.cos(at[3]);
+                // Its tail block's back face, at its fuselage's middle (row 0 of its frame, drawn h.bottom under the sent height).
+                FarSmoke.glowJet(at[0] - bowX * TAIL, at[1] - h.bottom() + 0.5, at[2] - bowZ * TAIL, bowX, 0, bowZ);
+            }
+        }
+    }
+
+    /** Blocks from a fighter's middle back to its tail's back face ({@link rafasconquest.style.FighterHull}: its tail block is at z -5). */
+    private static final double TAIL = 5.5;
 
     private static final Craft[] CRAFT = {new Craft(0), new Craft(1), new Craft(2), new Craft(3)};
 

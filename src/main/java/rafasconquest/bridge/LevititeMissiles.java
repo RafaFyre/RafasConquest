@@ -33,7 +33,9 @@ final class LevititeMissiles {
     private static final Random RANDOM = new Random();
     /** Ticks between an AI ship's heat-seekers, and between its anti-air missiles; how near (blocks) an incoming one draws its AA. */
     private static final int HEAT_EVERY = 20 * 15, AA_EVERY = 20 * 4;
-    private static final double AA_REACH = 320, LAUNCH_REACH = 700;
+    static final double AA_REACH = 320, LAUNCH_REACH = Missiles.RANGE;
+    /** A player is sent every missile once one flies this near (blocks): their glows and sprites seen across a battle's whole range. */
+    private static final double SEEN_WITHIN = Missiles.RANGE + 1000;
     /** A hit's blast (as TNT is 4). shortcut: a guess; Sable's bodies take world explosions as Big Cannons' shells do. */
     private static final float BLAST = 3.5f;
     /**
@@ -137,6 +139,18 @@ final class LevititeMissiles {
             }
         }
         return best;
+    }
+
+    /**
+     * A heat-seeker from a battle's ship that is only numbers ({@code shooter}, at {@code at}) at fighter {@code jet}'s
+     * body: on its numbers alone, fuzed to burst near it as a real one is ({@link #FIGHTER_FUZE}).
+     */
+    static void atFighter(ServerLevel level, Object shooter, UUID jet, Vec3 at) {
+        Missiles.Missile m = MISSILES.launch(Missiles.Kind.HEAT, shooter, jet, at.x, at.y + 2, at.z, 0, LEAVE, 0);
+        m.rail = 0;
+        m.climb = CLIMB;
+        m.fuze = FIGHTER_FUZE;
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.NEUTRAL, 4, 0.6f);
     }
 
     private static void launch(ServerLevel level, AirshipLink.Craft c, Missiles.Kind kind, Object target) {
@@ -437,7 +451,7 @@ final class LevititeMissiles {
             }
             boolean near = nearest >= 0;
             for (int k = 0; k < rows.length && !near; k += 5) {
-                near = p.distanceToSqr(rows[k], rows[k + 1], rows[k + 2]) < 800 * 800;
+                near = p.distanceToSqr(rows[k], rows[k + 1], rows[k + 2]) < SEEN_WITHIN * SEEN_WITHIN;
             }
             if (near) {
                 LevititeNet.missiles(p, new LevititeNet.MissileView(rows, nearest,

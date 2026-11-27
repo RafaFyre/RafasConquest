@@ -2489,6 +2489,7 @@ public final class RecruitsBattle {
             watchers.add(new Point(player.getX(), player.getZ()));
         }
         List<Afloat> afloat = new ArrayList<>();
+        List<CarrierWings.Gunner> gunners = new ArrayList<>();
         for (int side = 0; side < 2; side++) {
             for (FieldBlock block : field.army(side).blocks()) {
                 if (block.alive() == 0 || block != field.holder(block)) {
@@ -2503,6 +2504,14 @@ public final class RecruitsBattle {
                 boolean moored = !block.afloat() && landed != null && field.seconds() - landed.second() < MOORED_SECONDS;
                 if (!block.afloat() && !moored) {
                     continue;
+                }
+                if (field.type() == BattleType.AIR && block.afloat() && block.hull() != null) {
+                    tellCarrier(block, side);
+                    rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(block.hull().id);
+                    if (card != null && SableLink.shipAt(block.shipId()) == null) { // only numbers: its fire at fighters is too
+                        gunners.add(new CarrierWings.Gunner(shipRun, block.shipId(), side, card,
+                                new net.minecraft.world.phys.Vec3(block.pos().x(), seaLine(block) + block.hull().deck, block.pos().z())));
+                    }
                 }
                 double near = Double.MAX_VALUE;
                 for (Point w : watchers) {
@@ -2533,6 +2542,9 @@ public final class RecruitsBattle {
                         flag.layers().isEmpty() ? flag.base() : flag.layers().get(0).color(), sides[side].faction.id(), field.wind(), airKeel(block),
                         real && field.type() == BattleType.AIR && !Double.isNaN(block.shelfY()) ? seaLine() + block.aimY() - 1 : airKeel(block)), near - keep, boarded));
             }
+        }
+        if (field.type() == BattleType.AIR) {
+            CarrierWings.gunners(gunners, level.getGameTime());
         }
         // Sable floats every real ship block by block (about 0.8 ms a tick each): only the nearest few are real, the rest
         // drawn by the clients in their place (DistantShips). Boarded ones always, then the nearest, a sailing one first.
@@ -2594,6 +2606,45 @@ public final class RecruitsBattle {
         }
         unpin(held);
         throwHooks();
+    }
+
+    /**
+     * A carrier {@code block} of {@code side} told to its wing (CarrierWings.deck), real or only numbers, with the enemy
+     * airship nearest it, so it launches and its fighters strike wherever it is (the user's, 2026-11-26).
+     */
+    private void tellCarrier(FieldBlock block, int side) {
+        rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(block.hull().id);
+        if (card == null || card.kind != rafasconquest.battle.AirCard.Kind.CARRIER) {
+            return;
+        }
+        FieldBlock foe = null;
+        for (FieldBlock e : field.army(1 - side).blocks()) {
+            if (e.alive() > 0 && e.afloat() && e.hull() != null && e == field.holder(e) && (foe == null || e.pos().distanceTo(block.pos()) < foe.pos().distanceTo(block.pos()))) {
+                foe = e;
+            }
+        }
+        FactionBanner flag = FactionBanner.of(sides[side].faction.id());
+        net.minecraft.world.phys.Vec3 at = new net.minecraft.world.phys.Vec3(block.pos().x(), seaLine(block) + block.hull().deck, block.pos().z());
+        net.minecraft.world.phys.Vec3 foeAt = foe == null ? null
+                : new net.minecraft.world.phys.Vec3(foe.pos().x(), seaLine(foe) + foe.hull().deck, foe.pos().z());
+        CarrierWings.deck(level, shipRun, block.shipId(), side, card, at, foeAt, foe == null ? -1 : foe.shipId(), flag.base(),
+                flag.layers().isEmpty() ? flag.base() : flag.layers().get(0).color());
+    }
+
+    /** A fighter's burst of {@code damage} on ship {@code ship} while it is only numbers (a real one takes the real rounds). */
+    static void fighterStrike(int ship, double damage) {
+        RecruitsBattle battle = current;
+        if (battle == null || battle.field == null || ship < 0 || SableLink.shipAt(ship) != null) {
+            return;
+        }
+        for (int side = 0; side < 2; side++) {
+            for (FieldBlock b : battle.field.army(side).blocks()) {
+                if (b.shipId() == ship && b.alive() > 0 && b == battle.field.holder(b)) {
+                    battle.field.airStrike(b, damage);
+                    return;
+                }
+            }
+        }
     }
 
     /** Soldiers riding their ship on their deck spots ({@link #pin}), by entity id. */
@@ -2985,7 +3036,7 @@ public final class RecruitsBattle {
             }
             if (field.over()) {
                 end();
-            } else if (evening() && clock - phaseSince >= MIN_BATTLE_SECONDS) {
+            } else if (field.type() != BattleType.AIR && evening() && clock - phaseSince >= MIN_BATTLE_SECONDS) { // airships fight on through the night (the user's, 2026-11-26)
                 beginPullback();
             }
         }
@@ -7117,7 +7168,14 @@ public final class RecruitsBattle {
         return new FormationSnapshot.Ship(flag.base(), flag.layers().isEmpty() ? flag.base() : flag.layers().get(0).color(),
                 block == field.holder(block) ? block.hull().ordinal() : -1, gunCrew(block) ? block.hull().ordinal() : -1, block.berth(),
                 SableLink.shipUuid(block.shipId()), field.type() == BattleType.AIR
-                && rafasconquest.style.AirBalloons.of(sides[block.side()].faction.id()) == rafasconquest.style.AirBalloons.Style.RIDING);
+                && rafasconquest.style.AirBalloons.of(sides[block.side()].faction.id()) == rafasconquest.style.AirBalloons.Style.RIDING,
+                carrier(block) ? CarrierWings.parked(CarrierWings.deckId(shipRun, block.shipId())) : 0);
+    }
+
+    /** Whether {@code block} sails a battle's carrier, its ship's holder. */
+    private boolean carrier(FieldBlock block) {
+        rafasconquest.battle.AirCard card = block.hull() == null || block != field.holder(block) ? null : rafasconquest.battle.AirCard.byId(block.hull().id);
+        return card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER;
     }
 
     /** Whether a block is a gunship's crew, at its posts (post): its far figures stand there too (FormationSnapshot.layout). */

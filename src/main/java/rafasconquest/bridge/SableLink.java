@@ -455,9 +455,83 @@ public final class SableLink {
 
     /**
      * A levitite gunship's armour (the user's, 2026-11-25): every wooden hull block on its outside (a face open to air)
-     * made iron; its guns, glass, rails and side-colour wool stay as they are.
+     * made iron; its guns, glass, rails and side-colour wool stay as they are. Then its HighFleet thrusters ({@link #thrusters}).
      */
     public static void encase(List<ShipHulls.Part> parts) {
+        armour(parts);
+        thrusters(parts);
+    }
+
+    /**
+     * A levitite hull's thrusters (the user's layout, 2026-11-26), measured off the hull so every size gets its own:
+     * four clusters under it beside the keel at its fore and aft quarters, firing down (one block on a small hull, two
+     * across on a medium one, 2×2 on a large one); a pair on each side near the bow and near the stern, firing outward
+     * (two along on a large hull); and a pair at the stern tip firing aft and at the bow tip firing ahead (two pairs on
+     * a large hull). Each takes the place of what stood there. None without the Thruster block (unregistered).
+     */
+    static void thrusters(List<ShipHulls.Part> parts) {
+        var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(rafasconquest.RafasConquest.MOD_ID, "thruster"));
+        if (block.isEmpty() || !(block.get() instanceof rafasconquest.content.ThrusterBlock)) {
+            return;
+        }
+        final int row = 2; // the side wall's row the side and end thrusters sit in
+        Set<Long> at = new HashSet<>();
+        int half = 0, bow = 0, stern = 0;
+        for (ShipHulls.Part p : parts) {
+            at.add(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z()));
+            if (p.y() == row) {
+                half = Math.max(half, Math.abs(p.x()));
+                if (p.x() == 0) {
+                    bow = Math.max(bow, p.z());
+                    stern = Math.min(stern, p.z());
+                }
+            }
+        }
+        int flat = 0; // how far fore and aft the hull keeps its full width
+        while (flat + 1 <= Math.min(bow, -stern)
+                && at.contains(net.minecraft.core.BlockPos.asLong(half, row, flat + 1)) && at.contains(net.minecraft.core.BlockPos.asLong(-half, row, flat + 1))
+                && at.contains(net.minecraft.core.BlockPos.asLong(half, row, -flat - 1)) && at.contains(net.minecraft.core.BlockPos.asLong(-half, row, -flat - 1))) {
+            flat++;
+        }
+        if (half < 3 || flat < 4) {
+            return; // no hull to speak of
+        }
+        boolean large = half > 11, medium = half > 8;
+        var facing = rafasconquest.content.ThrusterBlock.FACING;
+        var state = block.get().defaultBlockState();
+        java.util.Map<Long, ShipHulls.Part> fitted = new java.util.LinkedHashMap<>();
+        java.util.function.BiConsumer<int[], net.minecraft.core.Direction> fit = (p, d) ->
+                fitted.put(net.minecraft.core.BlockPos.asLong(p[0], p[1], p[2]), new ShipHulls.Part(p[0], p[1], p[2], state.setValue(facing, d)));
+        int quarter = (int) Math.round(flat * 0.53), out = (half + 2) / 2;
+        for (int sx : new int[]{1, -1}) {
+            for (int sz : new int[]{1, -1}) {
+                // Under it, level with the keel's cores (y -1), firing down.
+                for (int dx = 0; dx < (medium ? 2 : 1); dx++) {
+                    for (int dz = 0; dz < (large ? 2 : 1); dz++) {
+                        int x = medium && !large ? out - dx : out + dx;
+                        fit.accept(new int[]{sx * x, -1, sz * (quarter + dz)}, net.minecraft.core.Direction.DOWN);
+                    }
+                }
+                // In its side wall near the bow or stern, firing outward.
+                for (int dz = 0; dz < (large ? 2 : 1); dz++) {
+                    fit.accept(new int[]{sx * half, row, sz * (flat - 2 - dz)}, sx > 0 ? net.minecraft.core.Direction.EAST : net.minecraft.core.Direction.WEST);
+                }
+            }
+        }
+        // At the bow tip firing ahead (+z) and the stern tip firing aft: beside the tip block, then one further back on a large hull.
+        for (int[] end : new int[][]{{bow, 1}, {stern, -1}}) {
+            for (int k = 1; k <= (large ? 2 : 1); k++) {
+                for (int sx : new int[]{k, -k}) {
+                    fit.accept(new int[]{sx, row, end[0] - end[1] * k}, end[1] > 0 ? net.minecraft.core.Direction.SOUTH : net.minecraft.core.Direction.NORTH);
+                }
+            }
+        }
+        parts.removeIf(p -> fitted.containsKey(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())));
+        parts.addAll(fitted.values());
+    }
+
+    private static void armour(List<ShipHulls.Part> parts) {
         Set<Long> at = new HashSet<>();
         parts.forEach(p -> at.add(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())));
         var iron = net.minecraft.world.level.block.Blocks.IRON_BLOCK.defaultBlockState();

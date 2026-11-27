@@ -107,17 +107,25 @@ public final class LevititeCues {
         sinceSeen = 0;
     }
 
-    /** Each frame, every flying missile burns as a big shell does, white-hot in an orange halo, lighting hulls near it. */
+    /**
+     * Each frame, every missile burns white-hot in an orange halo, bigger than a big shell, lighting hulls near it: its
+     * glow is its sprite, near and far (the user's, 2026-11-26). One on its rail, or just seen, glows where it is.
+     */
     static void glowMissiles(float partialTick) {
         float[] m = seen;
         double[] v = velocity;
         float ahead = sinceSeen + partialTick;
         for (int i = 0, k = 0; i + 4 < m.length && k + 2 < v.length; i += 5, k += 3) {
-            if (!Double.isNaN(v[k])) {
-                FarSmoke.glowShell(m[i] + v[k] * ahead, m[i + 1] + v[k + 1] * ahead, m[i + 2] + v[k + 2] * ahead, v[k], v[k + 1], v[k + 2]);
+            if (Double.isNaN(v[k])) {
+                FarSmoke.glowMissile(m[i], m[i + 1], m[i + 2], 0, RAIL_GLOW, 0);
+            } else {
+                FarSmoke.glowMissile(m[i] + v[k] * ahead, m[i + 1] + v[k + 1] * ahead, m[i + 2] + v[k + 2] * ahead, v[k], v[k + 1], v[k + 2]);
             }
         }
     }
+
+    /** A missile not yet seen moving (on its rail, or new) glows with this short tail under it (blocks a tick): rising. */
+    private static final double RAIL_GLOW = 0.6;
 
     private static double sq(double d) {
         return d * d;

@@ -121,11 +121,14 @@ public final class CannonLink {
             return;
         }
         try {
+            AutoRounds.fighterFiring = true; // its rounds glow as a fighter's (FarSmoke.rounds)
             for (Vec3 at : guns) {
                 CannonMounts.autocannonRound(level, at, dir.scale(CannonMounts.FIGHTER_MUZZLE).add(velocity.scale(1 / 20.0)));
             }
         } catch (LinkageError e) {
             disable(e);
+        } finally {
+            AutoRounds.fighterFiring = false;
         }
     }
 

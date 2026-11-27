@@ -50,6 +50,8 @@ final class AirTurrets {
         /** Its crew's gun: the gunner there turns it ({@link BigGuns#manned}). */
         @Nullable BlockPos lead;
         @Nullable RotaryConstraintHandle joint;
+        /** The hull body its joint holds it to (Sable may rebuild the hull under a new one). */
+        @Nullable UUID jointHull;
 
         Turret(UUID hull, String key, double restYaw, double turn, Vector3d onHull, Vector3d onSelf, UUID body) {
             this.hull = hull;
@@ -163,10 +165,20 @@ final class AirTurrets {
             return true; // not loaded, or being rebuilt: for now
         }
         Vector3d onSelf = min(self).add(t.onSelf);
+        if (t.joint != null && t.joint.isValid() && !hull.getUniqueId().equals(t.jointHull)) {
+            t.joint.remove(); // its ship was rebuilt under a new body: held to that one from now
+            t.joint = null;
+        }
         if (t.joint == null || !t.joint.isValid()) {
+            Vector3d onHull = anchorOn(hull, self, onSelf);
+            if (onHull == null) {
+                return false; // came off its ship: wreckage, taken away by the sweep
+            }
+            t.onHull.set(onHull).sub(min(hull));
             t.joint = container.physicsSystem().getPipeline().addConstraint(self, hull,
-                    new RotaryConstraintConfiguration(onSelf, min(hull).add(t.onHull), UP, UP));
+                    new RotaryConstraintConfiguration(onSelf, onHull, UP, UP));
             t.joint.setContactsEnabled(false);
+            t.jointHull = hull.getUniqueId();
         }
         RigidBodyHandle body = RigidBodyHandle.of(self), ship = RigidBodyHandle.of(hull);
         if (body == null || !body.isValid() || ship == null || !ship.isValid()) {
@@ -219,6 +231,25 @@ final class AirTurrets {
             Vector3d joint = orientation.transform(onHull, new Vector3d()).add(position);
             body.teleport(joint.sub(orientation.transform(onSelf, new Vector3d())), new Quaterniond(orientation));
         }
+    }
+
+    /** How far (blocks) past its ship's blocks a turret's or missile's joint point may lie and still be held on. */
+    private static final int OFF = 4;
+
+    /**
+     * Where a part's joint point ({@code selfPlot}, in its own plot) lies now in {@code hull}'s plot; null when more than
+     * {@link #OFF} past the hull's blocks (it came off). A joint made where the part already is pulls nothing; one made
+     * from a stored offset after Sable rebuilt the hull, or shot away its least corner, yanked both together and flung them.
+     */
+    @Nullable
+    static Vector3d anchorOn(ServerSubLevel hull, ServerSubLevel self, Vector3d selfPlot) {
+        Vector3d world = self.logicalPose().transformPosition(selfPlot, new Vector3d());
+        Vector3d p = hull.logicalPose().transformPositionInverse(world, new Vector3d());
+        BoundingBox3ic b = hull.getPlot().getBoundingBox();
+        boolean on = p.x >= b.minX() - OFF && p.x <= b.maxX() + 1 + OFF
+                && p.y >= b.minY() - OFF && p.y <= b.maxY() + 1 + OFF
+                && p.z >= b.minZ() - OFF && p.z <= b.maxZ() + 1 + OFF;
+        return on ? p : null;
     }
 
     /** Plot point {@code plot} as an offset from the body's pose position, in the body's own (unturned) frame. */

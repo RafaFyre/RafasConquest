@@ -48,6 +48,22 @@ class BattleSnapshotGearTest {
         assertEquals(0, buf.readableBytes());
     }
 
+    /** A carrier's fighters still parked come back with its ship, and what follows reads right. */
+    @Test
+    void aCarriersParkedFightersComeBack() {
+        java.util.UUID sub = java.util.UUID.randomUUID();
+        FormationSnapshot.Ship carrier = new FormationSnapshot.Ship(3, 14, 7, -1, 0, sub, false, 4);
+        FormationSnapshot b = block(1);
+        FormationSnapshot afloat = new FormationSnapshot(1, b.kind(), b.rgb(), b.mark(), b.alive(), b.x(), b.y(), b.z(), b.facingX(), b.facingZ(),
+                b.halfWidth(), b.halfDepth(), b.fighting(), b.leader(), b.soldierIds(), b.leaderId(), carrier);
+        FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+        new ConquestNetwork.BattleSnapshot(List.of(afloat, block(2)), Map.of()).write(buf);
+        List<FormationSnapshot> back = ConquestNetwork.BattleSnapshot.read(buf).formations();
+        assertEquals(carrier, back.get(0).ship());
+        assertEquals(102, back.get(1).leaderId());
+        assertEquals(0, buf.readableBytes());
+    }
+
     private static FormationSnapshot block(int id) {
         return new FormationSnapshot(id, FormationSnapshot.Kind.LEVY, 0x3C44AA, 0xFFFFFF, 20, 10.5, 64, -3.25, 0, -1, 4, 2,
                 false, true, new int[]{100 + id, -1}, 100 + id, null);

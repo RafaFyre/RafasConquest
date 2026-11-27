@@ -1970,6 +1970,7 @@ public final class ConquestNetwork {
                     buf.writeByte(ship.hull());
                     buf.writeByte(ship.gun());
                     buf.writeByte(ship.berth());
+                    buf.writeByte(ship.parked());
                     if (ship.sub() != null) {
                         buf.writeUUID(ship.sub());
                     }
@@ -1988,8 +1989,11 @@ public final class ConquestNetwork {
         /** A formation's ship, after the rest of it; null if its flags say it is ashore. */
         @org.jetbrains.annotations.Nullable
         private static FormationSnapshot.Ship readShip(FriendlyByteBuf buf, int flags) {
-            return (flags & 4) == 0 ? null : new FormationSnapshot.Ship(buf.readByte(), buf.readByte(), buf.readByte(), buf.readByte(), buf.readByte(),
-                    (flags & 8) == 0 ? null : buf.readUUID(), (flags & 64) != 0);
+            if ((flags & 4) == 0) {
+                return null;
+            }
+            int sail = buf.readByte(), stripe = buf.readByte(), hull = buf.readByte(), gun = buf.readByte(), berth = buf.readByte(), parked = buf.readByte();
+            return new FormationSnapshot.Ship(sail, stripe, hull, gun, berth, (flags & 8) == 0 ? null : buf.readUUID(), (flags & 64) != 0, parked);
         }
 
         static BattleSnapshot read(FriendlyByteBuf buf) {

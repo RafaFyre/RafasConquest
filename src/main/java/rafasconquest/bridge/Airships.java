@@ -100,6 +100,9 @@ final class Airships {
                 found = sub;
                 break;
             }
+            if (tag != null && (tag.contains(MissileRacks.TAG) || tag.contains(SkyMissiles.TAG))) {
+                continue; // a racked or flying missile or fighter beside it: flown as the hull, it was flung and dragged the rest
+            }
             if (c.last != null) {
                 var p = sub.logicalPose().position();
                 double d = Math.sqrt(c.last.distanceToSqr(p.x(), p.y(), p.z()));
@@ -121,6 +124,15 @@ final class Airships {
 
     /** One tick of airship {@code c}'s helm; false once its body is gone. */
     static boolean fly(ServerLevel level, AirshipLink.Craft c) {
+        if (c.passive && CarrierWings.isDeck(c.id)) {
+            // A battle's carrier: kept while the battle tells of it, with or without a real ship (never looked for
+            // nearby, which would take a fighter or missile for it).
+            if (SubLevelContainer.getContainer(level).getSubLevel(c.body) instanceof ServerSubLevel real && !real.isRemoved()) {
+                var seen = real.logicalPose().position();
+                c.last = new Vec3(seen.x(), seen.y(), seen.z());
+            }
+            return CarrierWings.fed(c.id, level.getGameTime());
+        }
         ServerSubLevel sub = body(level, c);
         if (sub == null) {
             return false;

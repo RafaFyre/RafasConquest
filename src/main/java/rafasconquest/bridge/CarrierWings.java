@@ -40,6 +40,8 @@ final class CarrierWings {
     static final double FOE_REACH = 7000, DOGFIGHT_REACH = 700;
     /** Seconds rising off the deck, then running ahead before it turns for anything. */
     private static final double RISE = 0.5, RUN = 2;
+    /** Blocks over a numbers carrier's deck a fighter launched from it starts at, clear of its hull if it is built. */
+    private static final double LIFT_OFF = 14;
     /**
      * Passes (blocks, at its card's 360 b/s): turning away inside {@link #BREAK} of the foe, flying on {@link #OUT}
      * before coming round, guns in {@link #GUN_REACH} (tripled, the user's, 2026-11-26); with no foe, circling its
@@ -52,6 +54,8 @@ final class CarrierWings {
     private static final double WING = 15;
     /** Ticks between its bursts (a round from each gun): ten a second, as it closes fast. */
     static final int BURST_EVERY = 2;
+    /** A burst's damage to a ship only numbers: its card's hits a second at its accuracy, shared over its ten bursts a second. shortcut: a guess, tune in game. */
+    private static final double BURST_DAMAGE = AirCard.FIGHTER.gunDamage * AirCard.FIGHTER.accuracy * BURST_EVERY / 20.0;
 
     private static final class Jet {
         final UUID carrier;
@@ -63,6 +67,8 @@ final class CarrierWings {
         double hp = AirCard.FIGHTER.hits, downed = -1;
         /** Where its guns are laid on now (its squad's mark: an enemy fighter or ship), or null. */
         @Nullable Vector3d mark;
+        /** Whether its mark is a ship only numbers (no real one to hit): its bursts strike it as the battle has it. */
+        boolean onNumbers;
         /** Flying on its numbers alone, its body taken away (past ticking chunks: {@link #realOrFar}). */
         boolean far;
         /** Its row in the far view, kept as its body changes. */
@@ -91,6 +97,134 @@ final class CarrierWings {
     private CarrierWings() {
     }
 
+    /**
+     * A battle's carriers, real or only numbers (the user's, 2026-11-26: carriers stay back, past where real ships are
+     * built, and must still launch): by craft id, the tick each was last told of, and the enemy ship nearest it then.
+     */
+    private static final Map<UUID, Long> decks = new HashMap<>();
+    private static final Map<UUID, Vec3> deckFoes = new HashMap<>();
+    private static final Map<UUID, Integer> deckFoeShips = new HashMap<>();
+    /** Ticks a carrier untold of is kept: past them it is sunk, or the battle over, and its wing goes with it. */
+    private static final int DECK_KEPT = 40;
+
+    /** Battle {@code battle}'s carrier formation {@code ship}'s craft id: the same while it lives, real or not. */
+    static UUID deckId(String battle, int ship) {
+        return UUID.nameUUIDFromBytes((battle + "#carrier" + ship).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Each tick from the battle: its carrier {@code ship} of {@code side} is at {@code at} (its deck), the enemy ship
+     * nearest it at {@code foe} (null: none). Its craft is kept for it, with its real ship's body while it has one
+     * (BattleShips), else at its numbers, so its fighters launch and fly wherever it is.
+     */
+    static void deck(ServerLevel level, String battle, int ship, int side, AirCard card, Vec3 at, @Nullable Vec3 foe, int foeShip, int sail, int stripe) {
+        UUID id = deckId(battle, ship);
+        AirshipLink.Craft c = AirshipLink.crafts.get(id);
+        if (c == null) {
+            c = new AirshipLink.Craft(id, card, 0);
+            c.passive = true;
+            c.sail = (byte) sail;
+            c.stripe = (byte) stripe;
+            c.board = new BlockPos(BattleShips.SIDE_BOARD + side, 0, battle.hashCode());
+            AirshipLink.crafts.put(id, c);
+        }
+        if (!(SubLevelContainer.getContainer(level).getSubLevel(c.body) instanceof ServerSubLevel s) || s.isRemoved()) {
+            c.last = at; // only numbers: where they are (a real one's is its body's, Airships.fly)
+        }
+        decks.put(id, level.getGameTime());
+        if (foe == null) {
+            deckFoes.remove(id);
+            deckFoeShips.remove(id);
+        } else {
+            deckFoes.put(id, foe);
+            deckFoeShips.put(id, foeShip);
+        }
+    }
+
+    /** Whether craft {@code id} is a battle's carrier ({@link #deck}). */
+    static boolean isDeck(UUID id) {
+        return decks.containsKey(id);
+    }
+
+    /** Whether battle carrier {@code id} is still told of; one that isn't is forgotten (false). */
+    static boolean fed(UUID id, long now) {
+        Long told = decks.get(id);
+        if (told != null && now - told <= DECK_KEPT) {
+            return true;
+        }
+        decks.remove(id);
+        deckFoes.remove(id);
+        deckFoeShips.remove(id);
+        launched.remove(id);
+        nextLaunch.remove(id);
+        return false;
+    }
+
+    /**
+     * A battle's airship that is only numbers, as the battle has it this tick: battle {@code battle}'s ship {@code ship}
+     * of {@code side} at {@code at}. Its autocannons and missiles fire at fighters as its real ship's would.
+     */
+    record Gunner(String battle, int ship, int side, AirCard card, Vec3 at) {
+    }
+
+    private static List<Gunner> gunners = List.of();
+    private static long gunnersAt;
+    /** Each numbers missile ship's missiles fired, and the tick it may fire again, by battle and ship. */
+    private static final Map<String, Integer> gunnerFired = new HashMap<>();
+    private static final Map<String, Long> gunnerNext = new HashMap<>();
+    /** A numbers ship's flak at a fighter at the heart of its reach, hits a second (a fighter has 20). shortcut: a guess, tune in game. */
+    private static final double FLAK_DPS = 4;
+    /** Ticks between numbers fire: its flak and its missile boats' choice of fighter. */
+    private static final int NUMBERS_EVERY = 10;
+
+    /** Each tick from the battle: every airship of it only numbers now (no real ship to fire real guns). */
+    static void gunners(List<Gunner> now, long tick) {
+        gunners = now;
+        gunnersAt = tick;
+    }
+
+    /**
+     * Fighters under fire from ships only numbers (the user's, 2026-11-26: real ships' guns and missiles reach only
+     * fighters near real ships): flak from each enemy one's autocannons within {@link BigGuns#AA_REACH}, less further
+     * off; and a missile boat's heat-seeker at the nearest within its launch reach, as a real one's support fire.
+     */
+    private static void numbersFire(ServerLevel level, long now) {
+        if (now - gunnersAt > DECK_KEPT) {
+            return; // the battle is over
+        }
+        double dt = NUMBERS_EVERY / 20.0;
+        for (Gunner g : gunners) {
+            Jet nearest = null;
+            double near = Double.MAX_VALUE;
+            for (Jet j : jets) {
+                AirshipLink.Craft c = AirshipLink.crafts.get(j.carrier);
+                if (j.downed >= 0 || j.age < RISE || c == null || !c.passive || side(c) == g.side()) {
+                    continue;
+                }
+                double d = g.at().distanceTo(new Vec3(j.x, j.y, j.z));
+                if (d < near) {
+                    near = d;
+                    nearest = j;
+                }
+                if (g.card().guns > 0 && d < BigGuns.AA_REACH) {
+                    hurt(level, j, FLAK_DPS * dt * (1 - d / BigGuns.AA_REACH));
+                }
+            }
+            String key = g.battle() + "#" + g.ship();
+            if (nearest != null && near < LevititeMissiles.LAUNCH_REACH && g.card().missiles >= LevititeMissiles.SUPPORT_MISSILES
+                    && gunnerFired.getOrDefault(key, 0) < g.card().missiles && now >= gunnerNext.getOrDefault(key, 0L)) {
+                LevititeMissiles.atFighter(level, key, nearest.body, g.at());
+                gunnerFired.merge(key, 1, Integer::sum);
+                gunnerNext.put(key, now + LevititeMissiles.SUPPORT_EVERY);
+            }
+        }
+    }
+
+    /** Fighters still parked on battle carrier {@code id}'s deck, for its real ship when it is built (again). */
+    static int parked(UUID id) {
+        return Math.max(0, FIGHTERS - launched.getOrDefault(id, 0));
+    }
+
     /** Every launched fighter's body (so the racks' sweep leaves them be). */
     static Set<UUID> bodies() {
         Set<UUID> out = new HashSet<>();
@@ -105,10 +239,15 @@ final class CarrierWings {
             // A battle's carrier launches as the battle begins (the user's, 2026-11-26); any other once it has a foe.
             boolean go = c.passive ? RecruitsBattle.fighting() : foe(c) != null;
             if (c.card.kind == AirCard.Kind.CARRIER && c.last != null && go && now >= nextLaunch.getOrDefault(c.id, 0L) && (now >= nextAny || nextAny - now > STAGGER)) { // the second: the game's clock went back (another world)
-                int n = launch(level, c);
-                nextAny = now + STAGGER;
+                int was = launched.getOrDefault(c.id, 0), n = launch(level, c);
+                if (n > was) {
+                    nextAny = now + STAGGER; // only a launch holds the others back, not a carrier with none left
+                }
                 nextLaunch.put(c.id, now + (n % SQUAD == 0 ? SQUAD_EVERY : LAUNCH_EVERY)); // a squad close together, then a pause
             }
+        }
+        if (now % NUMBERS_EVERY == 0) {
+            numbersFire(level, now);
         }
         var container = SubLevelContainer.getContainer(level);
         for (Jet j : new ArrayList<>(jets)) {
@@ -359,17 +498,41 @@ final class CarrierWings {
         return best;
     }
 
+    /**
+     * Where carrier {@code c}'s fighters strike: its foe craft ({@link #foe}), or for a battle's carrier the enemy ship
+     * nearest it as the battle has it, if nearer (most enemy ships are only numbers, with no craft); null if none.
+     */
+    @Nullable
+    private static Vec3 foeAt(AirshipLink.Craft c) {
+        AirshipLink.Craft f = foe(c);
+        Vec3 numbers = deckFoes.get(c.id);
+        if (f == null || c.target == null && numbers != null && numbers.distanceToSqr(c.last) < f.last.distanceToSqr(c.last)) {
+            return numbers;
+        }
+        return f.last;
+    }
+
     /** Launches its next fighter; how many it has launched now (none left aboard: as many as before). */
     private static int launch(ServerLevel level, AirshipLink.Craft c) {
-        ServerSubLevel body = MissileRacks.take(level, c.id, true);
         int n = launched.getOrDefault(c.id, 0);
-        if (body == null) {
+        if (n >= FIGHTERS) {
             return n;
         }
+        ServerSubLevel body = MissileRacks.take(level, c.id, true);
+        if (body == null && !decks.containsKey(c.id)) {
+            return n; // a test carrier with none left aboard
+        }
         launched.put(c.id, n + 1);
-        Vector3d at = body.logicalPose().transformPosition(MissileRacks.middle(body), new Vector3d());
         Vec3 v = Airships.velocity(level, c.body);
-        Jet j = new Jet(c.id, body.getUniqueId(), at.x, at.y, at.z, v == null ? 0 : v.x, v == null ? 0 : v.y, v == null ? 0 : v.z);
+        Jet j;
+        if (body != null) { // off its real deck
+            Vector3d at = body.logicalPose().transformPosition(MissileRacks.middle(body), new Vector3d());
+            j = new Jet(c.id, body.getUniqueId(), at.x, at.y, at.z, v == null ? 0 : v.x, v == null ? 0 : v.y, v == null ? 0 : v.z);
+        } else { // a carrier only numbers: off where it is, far (drawn as a sprite) till it flies into ticking chunks
+            j = new Jet(c.id, UUID.randomUUID(), c.last.x, c.last.y + LIFT_OFF, c.last.z, 0, 0, 0);
+            j.far = true;
+        }
+        Vector3d at = new Vector3d(j.x, j.y, j.z);
         j.squad = n / SQUAD;
         j.slot = n % SQUAD;
         jets.add(j);
@@ -397,7 +560,7 @@ final class CarrierWings {
                 : j.vx * j.vx + j.vz * j.vz > 1e-9 ? new Vector3d(j.vx, j.vy, j.vz).normalize() : new Vector3d(0, 0, 1); // far: its way
         double speed = Math.min(card.speed, Math.sqrt(j.vx * j.vx + j.vy * j.vy + j.vz * j.vz) + card.speed * dt);
         Vector3d dir;
-        AirshipLink.Craft foe = foe(carrier);
+        Vec3 foe = foeAt(carrier);
         if (j.age < RISE) {
             dir = new Vector3d(0, 1, 0); // up off the deck
             speed = 6;
@@ -406,6 +569,7 @@ final class CarrierWings {
         } else {
             Vector3d aim;
             Jet lead = leader(j), enemy;
+            j.onNumbers = false;
             if (lead != null) {
                 // A wingman: in echelon off its leader's quarter (its first wingman left, its second right), where it will be.
                 double h = Math.max(1e-6, Math.hypot(lead.vx, lead.vz)), fx = lead.vx / h, fz = lead.vz / h;
@@ -414,6 +578,7 @@ final class CarrierWings {
                         lead.z + lead.vz * 0.3 - fx * side + fz * back);
                 speed = Math.min(card.speed * 1.15, speed + card.speed * dt); // a little faster, to keep up
                 j.mark = lead.mark; // its guns on its leader's mark
+                j.onNumbers = lead.onNumbers;
             } else if ((enemy = enemyJet(j.carrier, new Vector3d(j.x, j.y, j.z), DOGFIGHT_REACH)) != null) {
                 // A dogfight: after the nearest enemy fighter, aimed where it will be; breaking off only short of ramming it.
                 double lead2 = Math.min(1, new Vector3d(enemy.x, enemy.y, enemy.z).distance(j.x, j.y, j.z) / Math.max(1, speed));
@@ -426,8 +591,9 @@ final class CarrierWings {
                     j.out = 0.5;
                 }
             } else if (foe != null) {
-                aim = new Vector3d(foe.last.x, foe.last.y + 6, foe.last.z);
+                aim = new Vector3d(foe.x, foe.y + 6, foe.z);
                 j.mark = new Vector3d(aim);
+                j.onNumbers = foe == deckFoes.get(carrier.id);
                 double d = aim.distance(j.x, j.y, j.z);
                 if (j.out > 0) {
                     j.out -= dt; // past it: flying on before coming round
@@ -509,6 +675,9 @@ final class CarrierWings {
         Vector3d to = new Vector3d(mark).sub(j.x, j.y, j.z);
         if (to.length() > GUN_REACH + 40 || heading.angle(to) > GUN_CONE) {
             return;
+        }
+        if (j.onNumbers) { // no real ship there for its rounds to hit: the battle takes the burst on its numbers
+            RecruitsBattle.fighterStrike(deckFoeShips.getOrDefault(j.carrier, -1), BURST_DAMAGE);
         }
         if (sub == null) { // far: from its numbers, its bow along its way, as far ships fire
             fire(level, new Vector3d(j.x, j.y, j.z), new Quaterniond().rotationY(Math.atan2(j.vx, j.vz))

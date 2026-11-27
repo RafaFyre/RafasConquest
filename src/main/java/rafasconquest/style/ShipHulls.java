@@ -241,7 +241,7 @@ public final class ShipHulls {
     /**
      * An air battle's airship (a card of the same id, {@link rafasconquest.battle.AirCard}): its guns are its card's Big
      * Cannons, each counted in the numbers as a Medium Cannon (shortcut: no Big Cannon engine card yet; give it its own
-     * once its numbers are tuned), and its crew two at each, the gunner two blocks behind the breech and the loader beside
+     * once its numbers are tuned), and a styled ship's autocannons as Autocannons; and its crew two at each, the gunner two blocks behind the breech and the loader beside
      * him, where {@code bridge.BigGuns} holds them.
      */
     private static void fitAirship(SeaLanes.Size size) {
@@ -258,9 +258,8 @@ public final class ShipHulls {
                 continue;
             }
             Direction along = g.facing() == rafasconquest.battle.AirGuns.Facing.BOW ? Direction.SOUTH : g.x() > 0 ? Direction.EAST : Direction.WEST;
-            if (g.big()) { // autocannons aren't counted in the numbers: shortcut, until they have an engine card of their own
-                (along == Direction.SOUTH ? bow : g.x() > 0 ? left : right).add(gun);
-            }
+            // Autocannons count in the numbers too, as their own engine (the user's, 2026-11-26).
+            (along == Direction.SOUTH ? bow : g.x() > 0 ? left : right).add(g.big() ? gun : rafasconquest.battle.Machine.AUTOCANNON.id);
             // Feet where its mount stands (RecruitsBattle.deckY puts a post's crewman at post.y + 2 over the keel).
             airPosts(posts, g.x(), DECK + 1 + g.up(), g.z(), along, g.big() ? gun : "");
         }
@@ -274,11 +273,9 @@ public final class ShipHulls {
                     lead = x; // the middlemost whose loader stands inside the walls
                 }
             }
-            if (!t.auto()) {
-                for (int i = 0; i < t.gunXs().length; i++) {
-                    right.add(gun);
-                    left.add(gun);
-                }
+            for (int i = 0; i < t.gunXs().length; i++) {
+                right.add(t.auto() ? rafasconquest.battle.Machine.AUTOCANNON.id : gun);
+                left.add(t.auto() ? rafasconquest.battle.Machine.AUTOCANNON.id : gun);
             }
             airPosts(posts, lead, DECK + 2 + t.raise(), t.z(), along, t.auto() ? "" : gun);
         }

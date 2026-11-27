@@ -46,6 +46,8 @@ public final class Machine {
     public static final Machine MEDIUM_CANNON = builtIn("medium_cannon");
     /** A light Bronze-age stone thrower (drawn with the Onager's model: Siegeworks has no catapult). Last, so the others keep their numbers. */
     public static final Machine CATAPULT = builtIn("catapult");
+    /** An airship's autocannon, counted in a fleet battle's numbers (the user's, 2026-11-26); never an army's. Last, so the others keep their numbers. */
+    public static final Machine AUTOCANNON = builtIn("autocannon");
 
     /** Its file's name; its entity's path under {@link #MOD} unless {@link #entity} says otherwise. */
     public final String id;
@@ -102,7 +104,7 @@ public final class Machine {
 
     /** Drops every engine but the built-in ones, before another's set is added in its order ({@link UnitCards#replace}). */
     static void keepBuiltIns() {
-        ALL.subList(CATAPULT.ordinal + 1, ALL.size()).clear(); // the last built-in
+        ALL.subList(AUTOCANNON.ordinal + 1, ALL.size()).clear(); // the last built-in
         array = ALL.toArray(Machine[]::new);
     }
 

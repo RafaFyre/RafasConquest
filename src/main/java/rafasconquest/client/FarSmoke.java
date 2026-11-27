@@ -62,6 +62,11 @@ public final class FarSmoke {
     private static final int CORE_HEAD = 0xFFFFF6D0, CORE_TAIL = 0x60FFA040, HALO_HEAD = 0x80FF8A30, HALO_TAIL = 0x00FF3010;
     /** A big shell's glow against a tracer's: HighFleet's shells burn as bigger, brighter heads. */
     private static final float SHELL_GLOW = 2.5F;
+    /**
+     * A fighter's tracer's glow (the user's, 2026-11-26: never seen before): twice an autocannon tracer's, so its bursts,
+     * gone in a dozen ticks at its speed, still show as bright dashes, near and far.
+     */
+    private static final float FIGHTER_TRACER = 2F;
 
     private static final int EXPLOSION = 0, FLAK = 1, TRAIL = 2, TRACER = 3, MUZZLE = 4;
     private static final String[][] SETS = {
@@ -129,8 +134,11 @@ public final class FarSmoke {
      * drawn as one ({@code fired} {x y z vx vy vz}, {@code ended} {x y z kind} each).
      */
     public static void rounds(float[] fired, float[] ended) {
-        for (int k = 0; k + 5 < fired.length; k += 6) {
+        for (int k = 0; k + 6 < fired.length; k += 7) {
             shell(fired[k], fired[k + 1], fired[k + 2], fired[k + 3], fired[k + 4], fired[k + 5], true);
+            if (fired[k + 6] > 0) {
+                SHELLS.get(SHELLS.size() - 1)[7] = FIGHTER_TRACER; // a fighter's: its own, bigger glow
+            }
         }
         for (int k = 0; k + 3 < ended.length; k += 4) {
             double x = ended[k], y = ended[k + 1], z = ended[k + 2];
@@ -363,7 +371,7 @@ public final class FarSmoke {
         for (double[] s : SHELLS) {
             if (g + 2 * TRACER_DOTS <= MAX_PUFFS) {
                 double x = s[0] + s[3] * partialTick, y = s[1] + s[4] * partialTick, z = s[2] + s[5] * partialTick;
-                float scale = s[7] > 0 ? 1 : SHELL_GLOW;
+                float scale = s[7] > 0 ? (float) s[7] : SHELL_GLOW; // a tracer's own scale (1, a fighter's bigger)
                 g = streak(g, eye, x, y, z, s[3], s[4], s[5], scale);
                 heads.add(new double[]{x, y, z, scale});
             }
@@ -379,16 +387,18 @@ public final class FarSmoke {
             }
         }
         LevititeCues.glowMissiles(partialTick);
+        SkyFigures.glowJets(partialTick);
         for (double[] s : SPRITE_SHELLS) {
             if (g + 2 * TRACER_DOTS <= MAX_PUFFS) {
-                g = streak(g, eye, s[0], s[1], s[2], s[3], s[4], s[5], SHELL_GLOW);
-                heads.add(new double[]{s[0], s[1], s[2], SHELL_GLOW});
+                g = streak(g, eye, s[0], s[1], s[2], s[3], s[4], s[5], (float) s[6]);
+                heads.add(new double[]{s[0], s[1], s[2], s[6]});
             }
         }
         SPRITE_SHELLS.clear();
         if (g > 0) {
             draw(pose.last().pose(), camera, atlas.getId(), g, true);
         }
+        heads.addAll(Thrusters.takeLights());
         RoundLights.update(eye, heads);
     }
 
@@ -397,8 +407,29 @@ public final class FarSmoke {
 
     /** A far airship's sprite shell at (x, y, z) moving (vx, vy, vz) a tick: glows as a real one, drawn this frame or the next. */
     static void glowShell(double x, double y, double z, double vx, double vy, double vz) {
+        glow(x, y, z, vx, vy, vz, SHELL_GLOW);
+    }
+
+    /** A missile's glow (the user's, 2026-11-26: its glow is its look): a big shell's, bigger, its sprite near and far. */
+    private static final float MISSILE_GLOW = 4.5F;
+
+    /** A missile at (x, y, z) moving (vx, vy, vz) a tick: burns as {@link #glowShell}, at {@link #MISSILE_GLOW}. */
+    static void glowMissile(double x, double y, double z, double vx, double vy, double vz) {
+        glow(x, y, z, vx, vy, vz, MISSILE_GLOW);
+    }
+
+    /** A jet engine's glow: a missile's, smaller, its streak {@link #JET_TAIL} blocks back. shortcut: guesses, tune in game. */
+    private static final float JET_GLOW = 2.5F;
+    private static final double JET_TAIL = 6;
+
+    /** A fighter's tail at (x, y, z), its bow along unit (bx, by, bz): its engine burns there, streaking back as a missile's. */
+    static void glowJet(double x, double y, double z, double bx, double by, double bz) {
+        glow(x, y, z, bx * JET_TAIL, by * JET_TAIL, bz * JET_TAIL, JET_GLOW);
+    }
+
+    private static void glow(double x, double y, double z, double vx, double vy, double vz, float scale) {
         if (SPRITE_SHELLS.size() < MAX_PUFFS / (2 * TRACER_DOTS)) {
-            SPRITE_SHELLS.add(new double[]{x, y, z, vx, vy, vz});
+            SPRITE_SHELLS.add(new double[]{x, y, z, vx, vy, vz, scale});
         }
     }
 

@@ -690,8 +690,11 @@ public final class FieldBattle {
 
     /** How far off its mark a gunship lies: within its shortest gun's reach (bow range with no guns). */
     static double gunRange(FieldBlock b) {
-        double reach = java.util.stream.Stream.concat(b.hull.gunsRight.stream(), b.hull.gunsLeft.stream())
-                .map(Machine::byId).filter(java.util.Objects::nonNull).mapToDouble(m -> reach(b, m)).min().orElse(0);
+        List<Machine> guns = java.util.stream.Stream.concat(b.hull.gunsRight.stream(), b.hull.gunsLeft.stream())
+                .map(Machine::byId).filter(java.util.Objects::nonNull).toList();
+        // A ship with Big Cannons lies off at theirs: its autocannons fire when the fight comes closer, never hold it in.
+        boolean big = guns.stream().anyMatch(m -> m != Machine.AUTOCANNON);
+        double reach = guns.stream().filter(m -> !big || m != Machine.AUTOCANNON).mapToDouble(m -> reach(b, m)).min().orElse(0);
         return reach > 0 ? reach * GUN_STANDOFF : ARCHER_STANDOFF * b.hull.archerReach;
     }
 
@@ -4674,7 +4677,7 @@ public final class FieldBattle {
             int winner = routA ? 1 : 0;
             outcome = new Outcome(winner, "side " + winner + " wins; side " + (1 - winner) + " routs", seconds);
             flee(armies[1 - winner]);
-        } else if (seconds >= BattlePlan.TIME_LIMIT_SECONDS) {
+        } else if (type != BattleType.AIR && seconds >= BattlePlan.TIME_LIMIT_SECONDS) { // air battles run till a side retreats (the user's, 2026-11-26)
             outcome = type.walled() ? new Outcome(1, "the walls held (time limit)", seconds) : new Outcome(-1, "draw (time limit)", seconds);
         }
     }

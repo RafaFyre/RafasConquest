@@ -69,6 +69,44 @@ final class SableSeen {
         }
     }
 
+    /**
+     * Each real Sable fighter's tail as drawn this frame, {x, y, z, bow x, bow y, bow z}, by its far-view row (its body's
+     * id hash, as CarrierWings.Jet keeps it): its tail's back face at its fuselage's middle, and its bow a unit vector.
+     * A fighter is told by its plot's length ({@link rafasconquest.style.FighterHull#LENGTH}, bow to tail).
+     */
+    static Map<Short, double[]> jetTails(ClientLevel level, float partialTick) {
+        if (broken || !SableLink.available()) {
+            return Map.of();
+        }
+        try {
+            ClientSubLevelContainer container = SubLevelContainer.getContainer(level);
+            if (container == null) {
+                return Map.of();
+            }
+            Map<Short, double[]> tails = new java.util.HashMap<>();
+            for (ClientSubLevel sub : container.getAllSubLevels()) {
+                BoundingBox3ic plot = sub.getPlot().getBoundingBox();
+                if (sub.isRemoved() || plot.maxZ() - plot.minZ() + 1 != rafasconquest.style.FighterHull.LENGTH) {
+                    continue;
+                }
+                Pose3dc pose = sub.renderPose(partialTick);
+                Vector3d bow = new Quaterniond(pose.orientation()).transform(new Vector3d(0, 0, 1));
+                Vector3d tail = pose.transformPosition(new Vector3d((plot.minX() + plot.maxX() + 1) / 2.0,
+                        plot.minY() + FUSELAGE_UP + 0.5, plot.minZ()));
+                tails.put((short) (sub.getUniqueId().hashCode() & 0x7FFF), new double[]{tail.x, tail.y, tail.z, bow.x, bow.y, bow.z});
+            }
+            return tails;
+        } catch (LinkageError e) {
+            broken = true;
+            RafasConquest.LOGGER.warn("Sable's client API doesn't match; every battle ship will be drawn as a stand-in", e);
+            return Map.of();
+        }
+    }
+
+    /** How far a fighter's fuselage row stands over its lowest block (its levitite cores under it). */
+    private static final int FUSELAGE_UP = -rafasconquest.style.FighterHull.of(net.minecraft.world.item.DyeColor.WHITE,
+            net.minecraft.world.item.DyeColor.WHITE).stream().mapToInt(rafasconquest.style.ShipHulls.Part::y).min().orElse(0);
+
     /** Which of a ship's plot columns (x, z off its box's corner) have a solid block, read again every five seconds. */
     private record Columns(int minX, int minZ, int maxX, int maxZ, int minY, int maxY, boolean[] solid, long readAt) {
         boolean same(BoundingBox3ic b) {

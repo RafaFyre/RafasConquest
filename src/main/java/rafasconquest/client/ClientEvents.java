@@ -116,6 +116,9 @@ public final class ClientEvents {
             OarFigures.drawFar(event.getPoseStack()); // far ships' hulls and oars, put in by renderShips
             // Inside the distant pass: figures' flags share their depth and far plane.
             FarFlags.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            // Thruster fire and smoke inside the distant pass, after the far ships: tested against their depth, so a hull
+            // hides the fire under it (drawn after it, they covered the ships). Before FarSmoke: it hands their lights on.
+            Thrusters.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             // The city manager's far camera sees townsfolk on Distant Horizons' city: they need its depth.
             boolean cityView = DistantHorizonsLink.lodOnly();
             // After the flags: the townsfolk's instanced draw must not touch what they are drawn with.
@@ -124,6 +127,7 @@ public final class ClientEvents {
             }
             DistantOcclusion.end();
             // Near things after the distant pass: its projection clips all within DistantOcclusion.NEAR of the camera.
+            Thrusters.renderBells(event.getPoseStack(), event.getCamera()); // near Sable ships' nozzle bells, in the game's depth
             OarFigures.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             SailFigures.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             if (!cityView) {
@@ -205,6 +209,7 @@ public final class ClientEvents {
         CannonControl.tick();
         NationInformationView.tick();
         FarSmoke.tick();
+        Thrusters.tick();
     }
 
     /** A battle soldier (or its horse) past the handover is hidden; its figure stands in for it. */

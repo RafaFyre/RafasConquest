@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/orientable_vertical",
+  "textures": {
+    "front": "minecraft:block/blast_furnace_front_on",
+    "side": "minecraft:block/blast_furnace_side"
+  }
+}

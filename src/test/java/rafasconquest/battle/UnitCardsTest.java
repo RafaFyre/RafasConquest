@@ -20,7 +20,7 @@ class UnitCardsTest {
     @Test
     void theBuiltInCardsComeFromTheirFilesInTheJar() {
         assertEquals(40, Arm.values().length); // the Levitite missile boat and carrier among them
-        assertEquals(13, Machine.count());
+        assertEquals(14, Machine.count());
         assertTrue(Arm.HEAVY_INFANTRY.shielded());
         assertTrue(Arm.LEVY.expendable());
         assertEquals(Arm.Missile.SHOT, Arm.MUSKETEERS.missile());

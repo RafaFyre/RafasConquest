@@ -54,6 +54,11 @@ public final class ConquestContent {
             () -> new LevititeOreBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.DEEPSLATE_DIAMOND_ORE).lightLevel(s -> 3)));
     public static final DeferredHolder<Item, Item> LEVITITE_ORE_ITEM = ITEMS.register("levitite_ore",
             () -> new BlockItem(LEVITITE_ORE.get(), new Item.Properties()));
+    /** A HighFleet thruster: a mount whose nozzle, fire pillar and smoke the client draws (ThrusterBlock). */
+    public static final DeferredHolder<Block, Block> THRUSTER = BLOCKS.register("thruster",
+            () -> new ThrusterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).lightLevel(s -> 7)));
+    public static final DeferredHolder<Item, Item> THRUSTER_ITEM = ITEMS.register("thruster",
+            () -> new BlockItem(THRUSTER.get(), new Item.Properties()));
     /** Raw levitite, mined from the ore; Create crushes it to dust, which mixes into Aeronautics' levitite blend. */
     public static final DeferredHolder<Item, Item> RAW_LEVITITE = ITEMS.register("raw_levitite", () -> new Item(new Item.Properties()));
     public static final DeferredHolder<Item, Item> LEVITITE_DUST = ITEMS.register("levitite_dust", () -> new Item(new Item.Properties()));
@@ -238,6 +243,7 @@ public final class ConquestContent {
                 output.accept(LEVITITE_ORE_ITEM.get());
                 output.accept(RAW_LEVITITE.get());
                 output.accept(LEVITITE_DUST.get());
+                output.accept(THRUSTER_ITEM.get());
                 output.accept(GRAND_STRATEGY_ITEM.get());
                 output.accept(STRATEGY_BOARD_ITEM.get());
                 output.accept(GRAVEL_SLAB_ITEM.get());

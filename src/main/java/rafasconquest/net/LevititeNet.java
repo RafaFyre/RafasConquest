@@ -67,7 +67,7 @@ public final class LevititeNet {
     }
 
     /**
-     * Server → client: this tick's autocannon and machine-gun rounds (bridge.AutoRounds), {x y z vx vy vz} each fired
+     * Server → client: this tick's autocannon and machine-gun rounds (bridge.AutoRounds), {x y z vx vy vz fighter} each fired
      * (blocks, blocks a tick), {x y z kind} each ended (0 struck, 1 flak burst, 2 spent).
      */
     public record Rounds(float[] fired, float[] ended) {

@@ -24,7 +24,11 @@ public final class Missiles {
     public enum Kind { HEAT, AA }
 
     /** Seconds on the rail, top speeds (blocks a second), acceleration, turn (radians a second), and fuel (seconds). */
-    public static final double RAIL = 1.2, HEAT_SPEED = 90, AA_SPEED = 130, ACCEL = 120, HEAT_TURN = 1.6, AA_TURN = 3.5, FUEL = 14;
+    public static final double RAIL = 1.2, HEAT_SPEED = 90, AA_SPEED = 130, ACCEL = 120, HEAT_TURN = 1.6, AA_TURN = 3.5;
+    /** How far (blocks) a ship launches a heat-seeker at its target (the user's, 2026-11-26). */
+    public static final double RANGE = 2000;
+    /** Fuel enough to fly {@link #RANGE} at a heat-seeker's speed, and some to turn after its target. */
+    public static final double FUEL = RANGE / HEAT_SPEED + 4;
     /** A hit: within this of its target. A heat-seeker's warhead's damage (hits, as cards count them). */
     public static final double HIT = 4, DAMAGE = 120;
     /** The flare window, blocks off, and how long a flare burns (seconds). */
@@ -44,6 +48,8 @@ public final class Missiles {
         public double climb;
         /** Lured by a flare: it flies on blind, lost. */
         public boolean decoyed;
+        /** How near (blocks) a heat-seeker bursts on its target: {@link #HIT}, more on a fighter (a proximity fuze). */
+        public double fuze = HIT;
 
         Missile(int id, Kind kind, Object shooter, Object target, double x, double y, double z, double vx, double vy, double vz) {
             this.id = id;
@@ -162,7 +168,7 @@ public final class Missiles {
             m.x += m.vx * dt;
             m.y += m.vy * dt;
             m.z += m.vz * dt;
-            if (aim != null && m.distanceTo(aim) <= (m.kind == Kind.AA ? SHRAPNEL * 0.5 : HIT)) {
+            if (aim != null && m.distanceTo(aim) <= (m.kind == Kind.AA ? SHRAPNEL * 0.5 : m.fuze)) {
                 if (m.kind == Kind.AA) {
                     burst.add(m);
                 } else {

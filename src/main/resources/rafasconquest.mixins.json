@@ -17,7 +17,8 @@
     "BetterCombatOneHandMixin",
     "SablePhysicsTimingMixin",
     "SableInhabitChunkMixin",
-    "SableStorageSyncMixin"
+    "SableStorageSyncMixin",
+    "SableRemovedBodyMixin"
   ],
   "client": [
     "ClientChunkWindowMixin",
@@ -31,7 +32,8 @@
     "ShoulderSurfingPickMixin",
     "LocalPlayerCameraMixin",
     "PlayerSkinMixin",
-    "ContraptionRendererMixin"
+    "ContraptionRendererMixin",
+    "GameRendererFarPlaneMixin"
   ],
   "injectors": {
     "defaultRequire": 0

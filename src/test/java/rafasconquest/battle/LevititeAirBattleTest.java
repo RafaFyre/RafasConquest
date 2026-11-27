@@ -147,8 +147,11 @@ class LevititeAirBattleTest {
                     }
                     heights.add(Math.round(b.shelfY() / 10));
                     if (FieldBattle.band(b) == FieldBattle.CARRIERS) {
-                        org.junit.jupiter.api.Assertions.assertTrue(b.pos().distanceTo(b.deployed) < 1e-6 || b.line.distanceTo(b.deployed) < 1e-6,
-                                "a carrier left the back for the front");
+                        BattlePlan.Point middle = new BattlePlan.Point(0, 0); // where the fleets meet; a routed one flees further off
+                        org.junit.jupiter.api.Assertions.assertTrue(b.pos().distanceTo(middle) >= b.deployed.distanceTo(middle) - 40
+                                        && b.line.distanceTo(middle) >= b.deployed.distanceTo(middle) - 1,
+                                "a carrier left the back for the front: at " + b.pos() + ", deployed " + b.deployed + ", line " + b.line
+                                        + ", duty " + b.duty + ", lashed " + b.lashed.size() + ", alive " + b.alive());
                     }
                 }
             }

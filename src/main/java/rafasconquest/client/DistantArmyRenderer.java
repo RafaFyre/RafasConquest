@@ -516,11 +516,11 @@ public final class DistantArmyRenderer {
             double dx = ship.x() - eye.x;
             double dz = ship.z() - eye.z;
             double flat = Math.hypot(dx, dz);
-            if (ship.shownReal(flat)) {
-                continue; // Sable draws it
-            }
             double dy = ship.keelY() - eye.y; // the sea's, or an airship's height
             double distance = Math.hypot(flat, dy);
+            if (ship.shownReal(flat, distance)) {
+                continue; // Sable draws it
+            }
             float scale = (float) DistantOcclusion.scale(distance, renderBlocks);
             if (ship.real()) {
                 // The real one is still drawn here, but Distant Horizons fades it to holes, and its depth hid this copy:
@@ -537,9 +537,19 @@ public final class DistantArmyRenderer {
                 if (ship.want() != null && ship.want().key() instanceof Integer id) {
                     OarFigures.farGuns(ship, x, y, z, scale, lit, ArrowVolleys.aim(id)); // its deck guns laid at what it shoots
                 }
+            } else if (levitite(ship)) { // a Levitite airship: its own hull side on, not a sailing ship (HullSprite)
+                HullSprite sprite = HullSprite.of(ship.parts(), 0);
+                FigureBatches.add(sprite, sprite::model, NO_PALETTE, x, y, z, scale, rightZ, -rightX, lit, 0);
             } else { // too far for its tilt or bob to show
                 ShipSprite sprite = new ShipSprite(ship.size().length, ship.warship());
                 FigureBatches.add(sprite, sprite::model, NO_PALETTE, x, y, z, scale, rightZ, -rightX, lit, 0);
+            }
+            // A Levitite airship's thrusters burn however far it is: on its blocks, or broadside to us as its sprite is
+            // (Thrusters.far; only a hull with Thruster blocks has any). The client's real one has its own (Thrusters).
+            if (!ship.real() && ship.want() != null && ship.want().airship()) {
+                boolean blocks = flat <= DistantShips.SPRITE_PAST;
+                Thrusters.far(ship.want().key(), ship.parts(), 0, ship.x(), ship.keelY() + (blocks ? ship.lift() : 0), ship.z(),
+                        blocks ? ship.yaw() : Math.atan2(rightX, rightZ), ship.yaw(), 1, scale);
             }
         }
         FigureBatches.draw(pose.last().pose());
@@ -550,6 +560,15 @@ public final class DistantArmyRenderer {
      * is drawn now: last frame's left them a frame astern. Render thread only.
      */
     private static List<DistantShips.Far> shipsThisFrame = List.of();
+
+    /** Whether a far ship is an air battle's Levitite airship (its hull iron cased, its keel levitite). */
+    private static boolean levitite(DistantShips.Far ship) {
+        if (ship.want() == null || !ship.want().airship()) {
+            return false;
+        }
+        rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(ship.size().id);
+        return card != null && card.levitite();
+    }
 
     /** How many blocks nearer the camera a real ship's copy is drawn, so it covers the real one's depth. */
     private static final double REAL_SHIP_PULL = 4;

@@ -46,6 +46,8 @@ final class MissileRacks {
         final Vector3d onHull, onSelf;
         UUID body;
         @Nullable FixedConstraintHandle joint;
+        /** The hull body its joint holds it to (Sable may rebuild the hull under a new one). */
+        @Nullable UUID jointHull;
 
         Rack(UUID craft, String key, boolean fighter, Vector3d onHull, Vector3d onSelf, UUID body) {
             this.craft = craft;
@@ -170,17 +172,27 @@ final class MissileRacks {
             if (self != null && hull != null && self.getUniqueId().equals(hull.getUniqueId())) {
                 return true; // Sable rebuilt the ship with this missile as part of it: nothing separate left to hold
             }
-            if (craft == null) {
+            if (craft == null || hull == null && CarrierWings.isDeck(r.craft)) { // a battle carrier's real ship taken away: what it held with it
                 if (self != null) {
                     container.removeSubLevel(self, SubLevelRemovalReason.REMOVED);
                 }
                 return true;
             }
+            if (self != null && hull != null && r.joint != null && r.joint.isValid() && !hull.getUniqueId().equals(r.jointHull)) {
+                r.joint.remove(); // its ship was rebuilt under a new body: held to that one from now
+                r.joint = null;
+            }
             if (self != null && hull != null && (r.joint == null || !r.joint.isValid())) {
+                Vector3d onSelf = min(self).add(r.onSelf);
+                Vector3d onHull = AirTurrets.anchorOn(hull, self, onSelf);
+                if (onHull == null) {
+                    return true; // came off its ship: a stray now, taken away by the sweep
+                }
+                r.onHull.set(onHull).sub(min(hull));
                 Quaterniond rel = new Quaterniond(hull.logicalPose().orientation()).conjugate().mul(self.logicalPose().orientation());
-                r.joint = container.physicsSystem().getPipeline().addConstraint(self, hull,
-                        new FixedConstraintConfiguration(min(self).add(r.onSelf), min(hull).add(r.onHull), rel));
+                r.joint = container.physicsSystem().getPipeline().addConstraint(self, hull, new FixedConstraintConfiguration(onSelf, onHull, rel));
                 r.joint.setContactsEnabled(false);
+                r.jointHull = hull.getUniqueId();
             }
             return false;
         });
