@@ -275,7 +275,7 @@ final class DistantShips {
                 parts.addAll(laid);
             }
             if (levitite) {
-                rafasconquest.bridge.SableLink.encase(parts);
+                rafasconquest.bridge.SableLink.encase(parts, DyeColor.byId(ship.sail()));
             }
             if (card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER) {
                 // Its fighters still parked on its deck, as the real one's are, not iron cased (the user's, 2026-11-26): the

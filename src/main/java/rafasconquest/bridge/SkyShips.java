@@ -190,7 +190,7 @@ final class SkyShips {
             parts = rafasconquest.style.CarrierDeck.lay(parts);
         }
         if (balloon == rafasconquest.style.AirBalloons.Style.LEVITITE) {
-            SableLink.encase(parts); // as a battle's levitite craft are (SableLink.skyCraft)
+            SableLink.encase(parts, armed ? DyeColor.WHITE : DyeColor.GRAY); // as a battle's levitite craft are (SableLink.skyCraft)
         }
         SeaLanes.Ship ship = new SeaLanes.Ship("test-" + ++tests, x, z, Math.sin(yaw), Math.cos(yaw), 0, 0, true, size, "", "");
         // Its turrets are built on it, then each made a body of its own (AirTurrets).

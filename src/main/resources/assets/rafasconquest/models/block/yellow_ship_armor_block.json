@@ -1,0 +1,1 @@
+{ "parent": "minecraft:block/cube_all", "textures": { "all": "rafasconquest:block/yellow_ship_armor_block" } }

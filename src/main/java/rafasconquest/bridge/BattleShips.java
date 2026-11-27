@@ -374,7 +374,7 @@ final class BattleShips {
             parts = rafasconquest.style.CarrierDeck.lay(parts);
         }
         if (levitite) {
-            SableLink.encase(parts);
+            SableLink.encase(parts, net.minecraft.world.item.DyeColor.byId(h.sail()));
         }
         List<List<ShipHulls.Part>> missiles = levitite ? MissileRacks.parts(card, parts) : List.of();
         // A carrier's craft is the battle's for it (CarrierWings.deck), real or not: its ship parks only the fighters it has left.

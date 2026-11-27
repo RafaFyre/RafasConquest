@@ -59,6 +59,23 @@ public final class ConquestContent {
             () -> new ThrusterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).lightLevel(s -> 7)));
     public static final DeferredHolder<Item, Item> THRUSTER_ITEM = ITEMS.register("thruster",
             () -> new BlockItem(THRUSTER.get(), new Item.Properties()));
+    /**
+     * Ship Armor Blocks, one a dye (the user's, 2026-11-26): obsidian's hardness and blast resistance, an iron plate's
+     * look, and an iron block's weight in Sable (tag sable:super_heavy). Levitite hulls are cased in their nation's colour.
+     */
+    public static final java.util.Map<net.minecraft.world.item.DyeColor, DeferredHolder<Block, Block>> SHIP_ARMOR =
+            new java.util.EnumMap<>(net.minecraft.world.item.DyeColor.class);
+    public static final java.util.List<DeferredHolder<Item, Item>> SHIP_ARMOR_ITEMS = new java.util.ArrayList<>();
+
+    static {
+        for (net.minecraft.world.item.DyeColor dye : net.minecraft.world.item.DyeColor.values()) {
+            String id = dye.getName() + "_ship_armor_block";
+            DeferredHolder<Block, Block> block = BLOCKS.register(id, () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.OBSIDIAN)
+                    .sound(net.minecraft.world.level.block.SoundType.METAL).mapColor(dye)));
+            SHIP_ARMOR.put(dye, block);
+            SHIP_ARMOR_ITEMS.add(ITEMS.register(id, () -> new BlockItem(block.get(), new Item.Properties())));
+        }
+    }
     /** Raw levitite, mined from the ore; Create crushes it to dust, which mixes into Aeronautics' levitite blend. */
     public static final DeferredHolder<Item, Item> RAW_LEVITITE = ITEMS.register("raw_levitite", () -> new Item(new Item.Properties()));
     public static final DeferredHolder<Item, Item> LEVITITE_DUST = ITEMS.register("levitite_dust", () -> new Item(new Item.Properties()));
@@ -244,6 +261,7 @@ public final class ConquestContent {
                 output.accept(RAW_LEVITITE.get());
                 output.accept(LEVITITE_DUST.get());
                 output.accept(THRUSTER_ITEM.get());
+                SHIP_ARMOR_ITEMS.forEach(armor -> output.accept(armor.get()));
                 output.accept(GRAND_STRATEGY_ITEM.get());
                 output.accept(STRATEGY_BOARD_ITEM.get());
                 output.accept(GRAVEL_SLAB_ITEM.get());

@@ -448,17 +448,18 @@ public final class SableLink {
         List<ShipHulls.Part> laid = card.kind == rafasconquest.battle.AirCard.Kind.CARRIER
                 ? new java.util.ArrayList<>(rafasconquest.style.CarrierDeck.lay(parts)) : parts;
         if (rafasconquest.style.AirBalloons.style(card.balloon) == rafasconquest.style.AirBalloons.Style.LEVITITE) {
-            encase(laid);
+            encase(laid, sail);
         }
         return refit(laid, card.bigCalibre);
     }
 
     /**
      * A levitite gunship's armour (the user's, 2026-11-25): every wooden hull block on its outside (a face open to air)
-     * made iron; its guns, glass, rails and side-colour wool stay as they are. Then its HighFleet thrusters ({@link #thrusters}).
+     * made Ship Armor in its nation's colour {@code colour} (iron where that block isn't registered); its guns, glass, rails
+     * and side-colour wool stay as they are. Then its HighFleet thrusters ({@link #thrusters}).
      */
-    public static void encase(List<ShipHulls.Part> parts) {
-        armour(parts);
+    public static void encase(List<ShipHulls.Part> parts, DyeColor colour) {
+        armour(parts, colour);
         thrusters(parts);
     }
 
@@ -531,10 +532,13 @@ public final class SableLink {
         parts.addAll(fitted.values());
     }
 
-    private static void armour(List<ShipHulls.Part> parts) {
+    private static void armour(List<ShipHulls.Part> parts, DyeColor colour) {
         Set<Long> at = new HashSet<>();
         parts.forEach(p -> at.add(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())));
-        var iron = net.minecraft.world.level.block.Blocks.IRON_BLOCK.defaultBlockState();
+        // By id, not ConquestContent's holder: unit tests have no mod blocks registered, and get iron.
+        var iron = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation
+                        .fromNamespaceAndPath(rafasconquest.RafasConquest.MOD_ID, colour.getName() + "_ship_armor_block"))
+                .orElse(net.minecraft.world.level.block.Blocks.IRON_BLOCK).defaultBlockState();
         parts.replaceAll(p -> {
             String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(p.state().getBlock()).getPath();
             boolean wood = id.endsWith("_planks") || id.endsWith("_log"); // by name, not tag: tags aren't bound in unit tests

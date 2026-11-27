@@ -27,8 +27,10 @@ class LevititeHullTest {
             }
         }
         parts.add(new ShipHulls.Part(5, 0, 0, Blocks.GLASS.defaultBlockState()));
-        SableLink.encase(parts);
-        assertEquals(26, parts.stream().filter(p -> p.state().is(Blocks.IRON_BLOCK)).count());
+        SableLink.encase(parts, net.minecraft.world.item.DyeColor.RED);
+        // The nation's colour of Ship Armor (the test launcher registers the mod's blocks).
+        assertEquals(26, parts.stream().filter(p -> p.state().is(rafasconquest.content.ConquestContent.SHIP_ARMOR
+                .get(net.minecraft.world.item.DyeColor.RED).get())).count());
         assertTrue(parts.stream().anyMatch(p -> p.x() == 1 && p.y() == 1 && p.z() == 1 && p.state().is(Blocks.SPRUCE_PLANKS)));
         assertTrue(parts.stream().anyMatch(p -> p.state().is(Blocks.GLASS)));
     }
