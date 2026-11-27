@@ -64,6 +64,8 @@ public final class AirCard {
     public boolean drops;
     /** The ship card ({@code units/ships}) whose hull it is built from as a real Sable craft near players; "" stays a figure. */
     public String hull = "";
+    /** Its size class, "large", "medium" or "light" (turret count, deployment band); "" reads it from its id or hull. */
+    public String size = "";
     /**
      * How its Big Cannons are mounted: "broadside", down both sides, every {@link AirGuns#BROADSIDE_GAP} blocks over its
      * full beam, firing out (it circles a foe with one side in); "turreted", in batteries on turrets; "" as {@link AirGuns}
@@ -92,7 +94,7 @@ public final class AirCard {
 
     /** Whether it is a light ship (a light airship or corvette, not a missile boat): the skirmish shelf's, its guns on missiles first. */
     public boolean light() {
-        return kind == Kind.AIRSHIP && missiles < Sky.SUPPORT_MISSILES && (id.startsWith("light") || hull.startsWith("light"));
+        return kind == Kind.AIRSHIP && missiles < Sky.SUPPORT_MISSILES && AirGuns.size(this).equals("light");
     }
 
     /** Whether it is a Levitite Age gunship (levitite cores, no balloon). */

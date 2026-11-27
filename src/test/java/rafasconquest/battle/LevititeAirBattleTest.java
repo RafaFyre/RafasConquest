@@ -13,6 +13,17 @@ class LevititeAirBattleTest {
         assertEquals("levitite_corvette", AirGuns.styled("light_turreted", "levitite"));
     }
 
+    /** Levitite cards are built from their own ship cards, not the airships', and keep their size class's turrets. */
+    @Test
+    void levititeCardsHaveTheirOwnHulls() {
+        for (String id : new String[]{"levitite_cruiser", "levitite_frigate", "levitite_corvette", "levitite_missile_boat", "levitite_carrier"}) {
+            assertEquals(id, AirCard.byId(id).hull, id);
+        }
+        assertEquals(5, AirGuns.turrets(AirCard.byId("levitite_cruiser")).size());
+        assertEquals(3, AirGuns.turrets(AirCard.byId("levitite_frigate")).size());
+        assertEquals(2, AirGuns.turrets(AirCard.byId("levitite_corvette")).size());
+    }
+
     /** Light ships, whose guns go for missiles first: light airships and corvettes, never a missile boat on a light hull. */
     @Test
     void lightShipsAreTheLightGunshipsOnly() {

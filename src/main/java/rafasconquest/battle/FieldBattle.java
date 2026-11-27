@@ -1804,7 +1804,7 @@ public final class FieldBattle {
         if (card.light()) {
             return SKIRMISH;
         }
-        return card.missiles >= Sky.SUPPORT_MISSILES || card.hull.startsWith("medium") ? BOMBARD : BATTLESHIPS;
+        return card.missiles >= Sky.SUPPORT_MISSILES || AirGuns.size(card).equals("medium") ? BOMBARD : BATTLESHIPS;
     }
 
     /**

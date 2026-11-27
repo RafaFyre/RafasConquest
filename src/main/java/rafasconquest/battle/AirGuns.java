@@ -62,8 +62,11 @@ public final class AirGuns {
         return "broadside".equals(card.style) && size != null ? broadside(size.length, size.width, size(card).equals("light")) : of(card.id);
     }
 
-    /** A card's size, large, medium or light: from its id (large_turreted), else its hull (a levitite cruiser's large_airship). */
+    /** A card's size, large, medium or light: its card's {@code size}, else from its id (large_turreted), else its hull. */
     static String size(AirCard card) {
+        if (!card.size.isEmpty()) {
+            return card.size;
+        }
         for (String size : new String[]{"large", "medium", "light"}) {
             if (card.id.startsWith(size) || card.hull.startsWith(size)) {
                 return size;

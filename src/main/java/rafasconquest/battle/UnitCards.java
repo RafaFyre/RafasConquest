@@ -267,6 +267,7 @@ public final class UnitCards {
         c.minElevation = num(o, "min_elevation", c.minElevation);
         c.maxElevation = num(o, "max_elevation", c.maxElevation);
         c.hull = str(o, "hull", c.hull);
+        c.size = str(o, "size", c.size);
         c.style = str(o, "style", c.style);
         c.balloon = str(o, "balloon", c.balloon);
         c.accel = Math.max(0, num(o, "accel", c.accel));
