@@ -37,7 +37,7 @@ import java.util.UUID;
 @EventBusSubscriber(modid = RafasConquest.MOD_ID)
 public final class AutoRounds {
     /** How far (blocks) round news is sent to players, as far blasts are; how near a ship's middle must be to be looked at. */
-    static final double FAR = FarBlasts.FAR, SHIP_REACH = 160;
+    static final double FAR = 10000, SHIP_REACH = 160; // tracers seen from 10,000 blocks (the user's, 2026-11-28)
     /** A fighter's or missile's half size, blocks: a fuze or burst reaches it this much further than its middle. */
     static final double AIR_SIZE = 4;
 

@@ -44,6 +44,8 @@ public final class FarSmoke {
     /** Past this the game drops non-forced particles (LevelRenderer's 32 blocks): ours take over. */
     static final double NEAR = 32;
     private static final int MAX_PUFFS = 8000;
+    /** Glow records a frame (a tracer is 2 x TRACER_DOTS): 3000 tracers, as jets now fire over a thousand at once (2026-11-28). */
+    private static final int MAX_GLOW = 60000;
     /** A far puff is never drawn smaller than this share of its distance, so smoke stays seen far off. */
     private static final float MIN_SHARE = 0.006F;
     /** A far shell's flight, Big Cannons' usual: gravity and drag a tick. shortcut: one shell's numbers for all; send them if shells differ much. */
@@ -348,7 +350,7 @@ public final class FarSmoke {
         }
         Vec3 eye = camera.getPosition();
         if (instances == null) {
-            instances = MemoryUtil.memAlloc(MAX_PUFFS * INSTANCE_BYTES);
+            instances = MemoryUtil.memAlloc(Math.max(MAX_PUFFS, MAX_GLOW) * INSTANCE_BYTES);
         }
         int n = 0;
         for (int i = 0; i < puffs; i++) {
@@ -375,8 +377,9 @@ public final class FarSmoke {
         // onto what is behind them so they burn, and the nearest light the hulls about them (RoundLights, Veil).
         int g = 0;
         List<double[]> heads = new ArrayList<>();
-        for (double[] s : SHELLS) {
-            if (g + 2 * TRACER_DOTS <= MAX_PUFFS) {
+        for (int k = SHELLS.size() - 1; k >= 0; k--) { // newest first: past the budget, the oldest go unseen, not fresh bursts
+            double[] s = SHELLS.get(k);
+            if (g + 2 * TRACER_DOTS <= MAX_GLOW) {
                 double x = s[0] + s[3] * partialTick, y = s[1] + s[4] * partialTick, z = s[2] + s[5] * partialTick;
                 float scale = s[7] > 0 ? (float) s[7] : SHELL_GLOW; // a tracer's own scale (1, a fighter's bigger)
                 g = streak(g, eye, x, y, z, s[3], s[4], s[5], scale);
@@ -385,7 +388,7 @@ public final class FarSmoke {
         }
         for (Entity e : mc.level.entitiesForRendering()) {
             boolean tracer = e.distanceToSqr(eye) > TRACER_NEAR * TRACER_NEAR && tracer(e);
-            if (g + 2 * TRACER_DOTS <= MAX_PUFFS && (tracer || bigShell(e))) {
+            if (g + 2 * TRACER_DOTS <= MAX_GLOW && (tracer || bigShell(e))) {
                 Vec3 v = e.getDeltaMovement();
                 Vec3 p = e.getPosition(partialTick);
                 float scale = tracer ? 1 : SHELL_GLOW;
@@ -396,7 +399,7 @@ public final class FarSmoke {
         LevititeCues.glowMissiles(partialTick);
         SkyFigures.glowJets(partialTick);
         for (double[] s : SPRITE_SHELLS) {
-            if (g + 2 * TRACER_DOTS <= MAX_PUFFS) {
+            if (g + 2 * TRACER_DOTS <= MAX_GLOW) {
                 g = streak(g, eye, s[0], s[1], s[2], s[3], s[4], s[5], (float) s[6]);
                 heads.add(new double[]{s[0], s[1], s[2], s[6]});
             }
@@ -435,7 +438,7 @@ public final class FarSmoke {
     }
 
     private static void glow(double x, double y, double z, double vx, double vy, double vz, float scale) {
-        if (SPRITE_SHELLS.size() < MAX_PUFFS / (2 * TRACER_DOTS)) {
+        if (SPRITE_SHELLS.size() < MAX_GLOW / (2 * TRACER_DOTS)) {
             SPRITE_SHELLS.add(new double[]{x, y, z, vx, vy, vz, scale});
         }
     }

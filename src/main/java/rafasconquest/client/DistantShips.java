@@ -493,35 +493,44 @@ final class DistantShips {
         float rowLeft, rowRight;
         /** A far Levitite airship's: its smoothed velocity (blocks a second) and its deck's slope {x, z} ({@link #lean}). */
         boolean moving;
-        double vx, vz;
+        double vx, vz, leanX, leanZ;
+        long leanAt;
         double[] slope = {0, 0};
     }
 
+    /** Seconds a far Levitite ship's measured velocity takes to come most of the way round: smooths out its once-a-second snapshots. */
+    private static final double LEAN_SMOOTH = 0.6;
+
     /**
      * A far Levitite airship's deck slope {x, z}, as the server leans the real one ({@link rafasconquest.battle.AirHelm#lean}):
-     * to the change in its motion where it is drawn now, once a game tick. Its first motion only primes it, not a lurch.
+     * to the change in its motion where it is drawn now. Every frame, timed by the wall clock as its position glides
+     * (DistantArmies): timing it by game ticks made each uneven tick a lurch, so it jittered (the user's, 2026-11-28).
+     * Its first motion only primes it, not a lurch.
      */
     private static double[] lean(Object key, double x, double z) {
         Riding r = RIDES.computeIfAbsent(key, k -> new Riding());
         r.seen = true;
-        long now = Minecraft.getInstance().level.getGameTime();
-        long ticks = now - r.tick;
-        if (ticks > 0 && ticks <= SETTLE_TICKS) {
+        long now = System.nanoTime();
+        double dt = (now - r.leanAt) / 1e9;
+        if (dt < 1e-3) {
+            return r.slope; // drawn twice this frame
+        }
+        if (r.leanAt != 0 && dt <= SETTLE_TICKS / 20.0) {
             double[] had = {r.vx, 0, r.vz};
-            double vx = (x - r.x) * 20 / ticks, vz = (z - r.z) * 20 / ticks;
-            // Smoothed: a battle's ships come in uneven steps.
-            r.vx = r.moving ? r.vx + (vx - r.vx) * 0.3 : vx;
-            r.vz = r.moving ? r.vz + (vz - r.vz) * 0.3 : vz;
+            double vx = (x - r.leanX) / dt, vz = (z - r.leanZ) / dt;
+            double k = r.moving ? 1 - Math.exp(-dt / LEAN_SMOOTH) : 1;
+            r.vx += (vx - r.vx) * k;
+            r.vz += (vz - r.vz) * k;
             if (r.moving) {
-                r.slope = rafasconquest.battle.AirHelm.lean(r.slope, had, new double[]{r.vx, 0, r.vz}, ticks / 20.0);
+                // The server's ease a tick, as a share of this frame's time.
+                double ease = 1 - Math.pow(1 - rafasconquest.battle.AirHelm.LEAN_EASE, dt * 20);
+                r.slope = rafasconquest.battle.AirHelm.lean(r.slope, had, new double[]{r.vx, 0, r.vz}, dt, ease);
             }
             r.moving = true;
         }
-        if (ticks > 0) {
-            r.x = x;
-            r.z = z;
-            r.tick = now;
-        }
+        r.leanX = x;
+        r.leanZ = z;
+        r.leanAt = now;
         return r.slope;
     }
 

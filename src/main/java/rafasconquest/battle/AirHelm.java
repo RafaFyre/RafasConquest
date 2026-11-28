@@ -66,12 +66,17 @@ public final class AirHelm {
      * speeds up and lifts as it brakes, and it lists into a turn and toward a side-step.
      */
     public static double[] lean(double[] lean, double[] had, double[] took, double dt) {
+        return lean(lean, had, took, dt, LEAN_EASE);
+    }
+
+    /** As above, eased {@code ease} of the way (a frame's share, for a client leaning far ones every frame). */
+    public static double[] lean(double[] lean, double[] had, double[] took, double dt, double ease) {
         double ax = (took[0] - had[0]) / dt * LEAN, az = (took[2] - had[2]) / dt * LEAN, a = Math.hypot(ax, az);
         if (a > MOST_LEAN) {
             ax *= MOST_LEAN / a;
             az *= MOST_LEAN / a;
         }
-        return new double[]{lean[0] + (-ax - lean[0]) * LEAN_EASE, lean[1] + (-az - lean[1]) * LEAN_EASE};
+        return new double[]{lean[0] + (-ax - lean[0]) * ease, lean[1] + (-az - lean[1]) * ease};
     }
 
     /**
