@@ -11,6 +11,8 @@ public final class AirCard {
     public enum Kind { AIRSHIP, FIGHTER, BOMBER, CARRIER }
 
     private static final List<AirCard> ALL = new ArrayList<>();
+    /** ALL by id: the far ship drawer looks a card up for every ship every frame. */
+    private static final java.util.Map<String, AirCard> BY_ID = new java.util.concurrent.ConcurrentHashMap<>();
 
     public static final AirCard AIRSHIP = builtIn("airship");
     /** An air fleet's kinds of craft (as {@code politics.AirFleet} counts them). */
@@ -129,17 +131,13 @@ public final class AirCard {
         if (c == null) {
             c = new AirCard(id);
             ALL.add(c);
+            BY_ID.put(id, c);
         }
         return c;
     }
 
     public static AirCard byId(String id) {
-        for (AirCard c : ALL) {
-            if (c.id.equals(id)) {
-                return c;
-            }
-        }
-        return null;
+        return id == null ? null : BY_ID.get(id);
     }
 
     public static List<AirCard> values() {
@@ -148,6 +146,7 @@ public final class AirCard {
 
     public static void keepBuiltIns() {
         ALL.removeIf(c -> !c.builtIn);
+        BY_ID.values().removeIf(c -> !c.builtIn);
     }
 
     public boolean builtIn() {

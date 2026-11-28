@@ -5,6 +5,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix3f;
 import org.joml.Vector3f;
 import rafasconquest.net.ConquestNetwork;
 
@@ -31,7 +32,7 @@ public final class SkyFigures {
     private static final float[] LENGTH = {28, 18, 12};
 
     /** A sending, when it came, each side's palette from its dyes, and each craft's heading (from how it moved since the last). */
-    private record Seen(ConquestNetwork.SkyView view, long at, int[][] palettes, float[] yaw) {
+    private record Seen(ConquestNetwork.SkyView view, long at, int[][] palettes, float[] yaw, float[] pitch) {
     }
 
     /** An airship's blocks as the server builds the real one ({@code SableLink.skyCraft}), and its lowest block's height. */
@@ -54,7 +55,7 @@ public final class SkyFigures {
         }
         Seen[] two = battles.computeIfAbsent(view.battle(), k -> new Seen[2]);
         two[0] = two[1];
-        float[] yaw = new float[view.row().length];
+        float[] yaw = new float[view.row().length], pitch = new float[yaw.length];
         Map<Short, Integer> before = two[0] == null ? Map.of() : index(two[0].view().row());
         for (int i = 0; i < yaw.length; i++) {
             Integer j = before.get(view.row()[i]);
@@ -62,11 +63,15 @@ public final class SkyFigures {
                 continue;
             }
             float[] was = two[0].view().at(), now = view.at();
-            double dx = now[i * 3] - was[j * 3], dz = now[i * 3 + 2] - was[j * 3 + 2];
+            double dx = now[i * 3] - was[j * 3], dy = now[i * 3 + 1] - was[j * 3 + 1], dz = now[i * 3 + 2] - was[j * 3 + 2];
             // Bow along its course (+z turned to it, as the real craft are); hovering, as it was.
             yaw[i] = dx * dx + dz * dz > 0.01 ? (float) Math.atan2(dx, dz) : two[0].yaw()[j];
+            // A fighter's nose up or down its climb or dive (the user's, 2026-11-28); airships rise and sink level.
+            if ((view.kind()[i] & 3) == 3) {
+                pitch[i] = dx * dx + dy * dy + dz * dz > 0.01 ? (float) Math.atan2(dy, Math.hypot(dx, dz)) : two[0].pitch()[j];
+            }
         }
-        two[1] = new Seen(view, System.nanoTime(), new int[][]{palette(view.dyes()[0], view.dyes()[1]), palette(view.dyes()[2], view.dyes()[3])}, yaw);
+        two[1] = new Seen(view, System.nanoTime(), new int[][]{palette(view.dyes()[0], view.dyes()[1]), palette(view.dyes()[2], view.dyes()[3])}, yaw, pitch);
     }
 
     private static Map<Short, Integer> index(short[] rows) {
@@ -149,10 +154,11 @@ public final class SkyFigures {
                     // Within a far ship's level of detail: its real blocks (guns and balloon too; a fighter's FighterHull), instanced as sea ships' hulls are.
                     Hull h = hull(next.kind()[i], next.dyes()[side * 2], next.dyes()[side * 2 + 1]);
                     if (!h.parts().isEmpty()) {
-                        float yaw = (float) at[3];
-                        // The real craft's lowest block sits at its row's height (SkyShips.place).
-                        OarFigures.skyHull(DistantShips.hullKey(h.parts()), h.parts(), yaw, (float) dx * scale,
-                                (float) (dy - h.bottom()) * scale, (float) dz * scale, scale, lit);
+                        // Its frame's row h.bottom sits at its row's height (an airship's lowest block, SkyShips.place; a
+                        // fighter's middle), and it turns about that: a diving jet pitches about its middle.
+                        Vector3f off = turned(at[3], at[4]).transform(new Vector3f(0, h.bottom(), 0));
+                        OarFigures.skyHull(DistantShips.hullKey(h.parts()), h.parts(), at[3], at[4], (float) (dx - off.x) * scale,
+                                (float) (dy - off.y) * scale, (float) (dz - off.z) * scale, scale, lit);
                         if (thrusters) {
                             Thrusters.far(key, h.parts(), h.bottom(), x, y, z, at[3], at[3], 1, scale);
                         }
@@ -185,7 +191,7 @@ public final class SkyFigures {
     /** Craft {@code i} of the last sending, eased on from where it was sent before, {@code t} of the way: {x, y, z, yaw}. */
     private static double[] eased(Seen[] two, Map<Short, Integer> before, int i, double t) {
         float[] now = two[1].view().at();
-        double x = now[i * 3], y = now[i * 3 + 1], z = now[i * 3 + 2], yaw = two[1].yaw()[i];
+        double x = now[i * 3], y = now[i * 3 + 1], z = now[i * 3 + 2], yaw = two[1].yaw()[i], pitch = two[1].pitch()[i];
         Integer j = before.get(two[1].view().row()[i]);
         if (j != null) {
             float[] was = two[0].view().at();
@@ -195,14 +201,20 @@ public final class SkyFigures {
             z = was[j * 3 + 2] + (z - was[j * 3 + 2]) * t;
             float wasYaw = two[0].yaw()[j];
             yaw = wasYaw + Math.IEEEremainder(yaw - wasYaw, 2 * Math.PI) * t;
+            pitch = two[0].pitch()[j] + (pitch - two[0].pitch()[j]) * t;
         }
-        return new double[]{x, y, z, yaw};
+        return new double[]{x, y, z, yaw, pitch};
+    }
+
+    /** A craft's turn: bow to {@code yaw}, nose up by {@code pitch} (as OarFigures.skyHull draws it). */
+    private static Matrix3f turned(double yaw, double pitch) {
+        return new Matrix3f().rotationY((float) yaw).rotateX((float) -pitch);
     }
 
     /**
      * Each flying fighter's jet engine (the user's, 2026-11-26): a missile's glow streaking back off its tail
-     * ({@link FarSmoke#glowJet}), on the real Sable jet as Sable draws it this frame, else on our far one.
-     * shortcut: a far one's streak lies level (it turns by yaw only, as its sprite does); pitch it if climbs show wrong.
+     * ({@link FarSmoke#glowJet}), on the real Sable jet as Sable draws it this frame, else on our far one; and its
+     * white air streak behind ({@link #jetStreak}).
      */
     static void glowJets(float partialTick) {
         Minecraft mc = Minecraft.getInstance();
@@ -213,6 +225,7 @@ public final class SkyFigures {
         double renderBlocks = mc.options.getEffectiveRenderDistance() * 16.0;
         long now = System.nanoTime();
         Map<Short, double[]> real = null;
+        Map<Short, double[]> laid = new HashMap<>();
         for (Seen[] two : battles.values()) {
             ConquestNetwork.SkyView next = two[1].view();
             double t = Math.min(1, (now - two[1].at()) / 1e9 / SENT_EVERY);
@@ -229,17 +242,44 @@ public final class SkyFigures {
                     double[] r = real.get(next.row()[i]);
                     if (r != null) {
                         FarSmoke.glowJet(r[0], r[1], r[2], r[3], r[4], r[5]);
+                        jetStreak(laid, next.row()[i], r[0], r[1], r[2]);
                     }
                     continue;
                 }
                 double[] at = eased(two, before, i, t);
                 int side = kind >> 2 & 1;
                 Hull h = hull(kind, next.dyes()[side * 2], next.dyes()[side * 2 + 1]);
-                double bowX = Math.sin(at[3]), bowZ = Math.cos(at[3]);
-                // Its tail block's back face, at its fuselage's middle (row 0 of its frame, drawn h.bottom under the sent height).
-                FarSmoke.glowJet(at[0] - bowX * TAIL, at[1] - h.bottom() + 0.5, at[2] - bowZ * TAIL, bowX, 0, bowZ);
+                Matrix3f turn = turned(at[3], at[4]);
+                Vector3f bow = turn.transform(new Vector3f(0, 0, 1));
+                // Its tail block's back face, at its fuselage's middle (row 0 of its frame, h.bottom under the sent
+                // height), turned with it about that height.
+                Vector3f tail = turn.transform(new Vector3f(0, 0.5F - h.bottom(), (float) -TAIL));
+                double tx = at[0] + tail.x, ty = at[1] + tail.y, tz = at[2] + tail.z;
+                FarSmoke.glowJet(tx, ty, tz, bow.x, bow.y, bow.z);
+                jetStreak(laid, next.row()[i], tx, ty, tz);
             }
         }
+        streakEnds = laid;
+    }
+
+    /** Where each fighter's air streak was last laid to (the user's, 2026-11-28), by its row id. */
+    private static Map<Short, double[]> streakEnds = new HashMap<>();
+    /** Blocks between a jet's streak puffs and how long (ticks) it hangs: a missile's would spend every puff on 50 jets. */
+    private static final double JET_STREAK_STEP = 5, JET_STREAK_JUMP = 80;
+    private static final int JET_STREAK_TICKS = 25;
+
+    /** Lays fighter {@code id}'s air streak from where it was last laid to its tail at (x, y, z); one jumped further is new: none. */
+    private static void jetStreak(Map<Short, double[]> laid, short id, double x, double y, double z) {
+        double[] last = streakEnds.get(id);
+        double d = last == null ? Double.MAX_VALUE : Math.sqrt((x - last[0]) * (x - last[0]) + (y - last[1]) * (y - last[1]) + (z - last[2]) * (z - last[2]));
+        if (d < JET_STREAK_STEP) {
+            laid.put(id, last); // not far enough for a puff yet
+            return;
+        }
+        if (d < JET_STREAK_JUMP) {
+            FarSmoke.airStreak(last[0], last[1], last[2], x, y, z, JET_STREAK_STEP, JET_STREAK_TICKS, 1.5F);
+        }
+        laid.put(id, new double[]{x, y, z});
     }
 
     /** Blocks from a fighter's middle back to its tail's back face ({@link rafasconquest.style.FighterHull}: its tail block is at z -5). */

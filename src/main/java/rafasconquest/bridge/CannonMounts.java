@@ -404,7 +404,8 @@ final class CannonMounts {
     static boolean autocannonRound(ServerLevel level, Vec3 from, Vec3 v) {
         net.minecraft.world.item.ItemStack round = new net.minecraft.world.item.ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
                 .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("createbigcannons", "ap_autocannon_round")));
-        if (!(round.getItem() instanceof rbasamoyai.createbigcannons.munitions.autocannon.AutocannonAmmoItem ammo)) {
+        // A bare round is an AutocannonRoundItem; AutocannonAmmoItem is only the cartridge (this check was why jets never fired).
+        if (!(round.getItem() instanceof rbasamoyai.createbigcannons.munitions.autocannon.AutocannonRoundItem ammo)) {
             return false;
         }
         rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile p = ammo.getAutocannonProjectile(round, level);

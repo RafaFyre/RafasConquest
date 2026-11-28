@@ -30,24 +30,36 @@ final class HullSprite {
         return MADE.computeIfAbsent(parts, p -> new HullSprite(p, bottom));
     }
 
-    /** Its rectangles: each row's runs of one colour, bow (+z) to the right. */
+    /**
+     * Its rectangles: each row's runs of one colour, bow (+z) to the right; a build longer along x than z (a player's,
+     * any way round) is seen from its +z side instead, so a sprite always shows a ship's long side.
+     */
     int[] model() {
-        Map<Long, int[]> side = new HashMap<>(); // (y, z) -> {x, colour} of the outermost coloured block there
+        int loX = Integer.MAX_VALUE, hiX = Integer.MIN_VALUE, loZ = Integer.MAX_VALUE, hiZ = Integer.MIN_VALUE;
+        for (ShipHulls.Part p : parts) {
+            loX = Math.min(loX, p.x());
+            hiX = Math.max(hiX, p.x());
+            loZ = Math.min(loZ, p.z());
+            hiZ = Math.max(hiZ, p.z());
+        }
+        boolean alongX = hiX - loX > hiZ - loZ;
+        Map<Long, int[]> side = new HashMap<>(); // (y, along) -> {across, colour} of the outermost coloured block there
         int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
         for (ShipHulls.Part p : parts) {
             int colour = p.state().getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).col;
             if (colour == 0) {
                 continue; // see-through: glass, air, a block with no map colour
             }
-            long cell = (long) p.y() << 32 | p.z() & 0xFFFFFFFFL;
+            int along = alongX ? p.x() : p.z(), across = alongX ? p.z() : p.x();
+            long cell = (long) p.y() << 32 | along & 0xFFFFFFFFL;
             int[] was = side.get(cell);
-            if (was == null || p.x() > was[0]) {
-                side.put(cell, new int[]{p.x(), colour});
+            if (was == null || across > was[0]) {
+                side.put(cell, new int[]{across, colour});
             }
             minY = Math.min(minY, p.y());
             maxY = Math.max(maxY, p.y());
-            minZ = Math.min(minZ, p.z());
-            maxZ = Math.max(maxZ, p.z());
+            minZ = Math.min(minZ, along); // minZ..maxZ: its run along its length
+            maxZ = Math.max(maxZ, along);
         }
         FigureBatches.Corners f = new FigureBatches.Corners();
         for (int y = minY; y <= maxY; y++) {

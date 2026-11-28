@@ -51,25 +51,25 @@ final class DistantShips {
      */
     record Far(double x, double z, double yaw, SeaLanes.Size size, boolean real, @Nullable SeaLanes.Ship lane,
                @Nullable FormationSnapshot.Ship battle, double fore, double port, double lift, float rowLeft, float rowRight,
-               @Nullable Want want) {
+               @Nullable Want want, @Nullable FarBodies.Body body) {
         boolean warship() {
             return lane == null || lane.warship();
         }
 
         /** Where its keel lies on a still sea, or an air battle's airship's keel in the air. */
         double keelY() {
-            return want != null && want.airship() ? want.air() : keel();
+            return body != null ? body.pose()[5] : want != null && want.airship() ? want.air() : keel();
         }
 
         /** Its hull's blocks, in its own frame, as the real one is built. */
         List<ShipHulls.Part> parts() {
-            return want != null && want.airship() ? airship(size, battle).hull() : lane != null ? laneHull(lane)
+            return body != null ? body.hull().parts() : want != null && want.airship() ? airship(size, battle).hull() : lane != null ? laneHull(lane)
                     : ShipHulls.battle(size,DyeColor.byId(battle.sail()), DyeColor.byId(battle.stripe()));
         }
 
         /** Its hull as its far sprite shows it: an airship's with its deck guns and turrets in place. */
         List<ShipHulls.Part> sprite() {
-            return want != null && want.airship() ? airship(size, battle).whole() : parts();
+            return body == null && want != null && want.airship() ? airship(size, battle).whole() : parts();
         }
 
         /** An airship's deck guns, drawn apart from its hull to turn to their aim ({@link OarFigures#farGuns}); none for any other ship. */
@@ -85,7 +85,12 @@ final class DistantShips {
          */
         boolean shownReal(double flat, double distance) {
             return real && flat < REAL_WITHIN
-                    && distance + size.length / 2.0 < Minecraft.getInstance().gameRenderer.getDepthFar();
+                    && distance + length() / 2.0 < Minecraft.getInstance().gameRenderer.getDepthFar();
+        }
+
+        /** Its length, bow to stern: its card's, or a fed body's own (along its z). */
+        int length() {
+            return body != null ? body.hull().length() : size.length;
         }
 
         /** How far its deck at world (x, z) stands off where it would on a still sea: its lift, and its pitch and roll there. */
@@ -96,6 +101,21 @@ final class DistantShips {
             double cos = Math.cos(yaw);
             // Into its own frame (as OarFigures shears the hull): +z to the bow, +x to port.
             return lift + (dx * sin + dz * cos) * fore + (dx * cos - dz * sin) * port;
+        }
+
+        /**
+         * Its deck's tilt, in the world's frame: the least turn taking up to its deck's normal, so it leans and pitches as
+         * the real one does (its masts, balloons and turrets with it), not sheared level-sided. Its deck is that of
+         * {@link #deckLift}: in its own frame it rises {@code fore} along +z and {@code port} along +x.
+         */
+        org.joml.Quaterniond tilt() {
+            org.joml.Vector3d n = new org.joml.Vector3d(-port, 1, -fore).rotateY(yaw);
+            return new org.joml.Quaterniond().rotationTo(0, 1, 0, n.x, n.y, n.z);
+        }
+
+        /** Its whole turn as drawn: to its heading (+z to its bow), then tilted ({@link #tilt}). */
+        org.joml.Quaterniond turn() {
+            return tilt().mul(new org.joml.Quaterniond().rotationY(yaw));
         }
 
         /**
@@ -237,6 +257,11 @@ final class DistantShips {
             }
         }
         RIDES.values().removeIf(r -> !r.seen);
+        // Every other Sable body (a player's own build, of any shape), as the server feeds it ({@link FarBodies}).
+        for (FarBodies.Body b : FarBodies.now(real)) {
+            double[] p = b.pose();
+            ships.add(new Far(p[0], p[1], p[2], null, b.real(), null, null, p[3], p[4], 0, 0, 0, null, b));
+        }
         if (!announced && battle > 0) {
             announced = true;
             rafasconquest.RafasConquest.LOGGER.info("Drawing a battle's {} ships beyond the real ones ({} of them real on this client, {} Sable ships in all)",
@@ -305,7 +330,11 @@ final class DistantShips {
     }
 
     /** An air battle's airships' blocks, by kind, sail, stripe and style: as the server builds them (BattleShips.buildAirship). Client thread only. */
-    private static final Map<String, Outfit> AIRSHIPS = new HashMap<>();
+    private static final Map<OutfitKey, Outfit> AIRSHIPS = new HashMap<>();
+
+    /** An outfit's look-up: a record, not a joined string, as it is looked up for every far airship several times a frame. */
+    private record OutfitKey(String size, int sail, int stripe, boolean riding, int parked) {
+    }
 
     /** A far airship: its hull without its deck guns' cannons, and those guns. */
     record Outfit(List<ShipHulls.Part> hull, List<Gun> guns, List<ShipHulls.Part> whole) {
@@ -319,7 +348,7 @@ final class DistantShips {
     }
 
     private static Outfit airship(SeaLanes.Size size, FormationSnapshot.Ship ship) {
-        return AIRSHIPS.computeIfAbsent(size.id + "/" + ship.sail() + "/" + ship.stripe() + "/" + ship.riding() + "/" + ship.parked(), k -> {
+        return AIRSHIPS.computeIfAbsent(new OutfitKey(size.id, ship.sail(), ship.stripe(), ship.riding(), ship.parked()), k -> {
             rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(size.id);
             List<rafasconquest.battle.AirGuns.Gun> guns = card == null ? List.of()
                     : rafasconquest.battle.AirGuns.of(card).stream().filter(g -> g.big() || !card.style.isEmpty()).toList();
@@ -437,13 +466,19 @@ final class DistantShips {
         // (An airship's lowest block is a riding balloon's, under its keel; it flies level at its height, no swell, no oars.)
         double bottom = w.airship() && w.battle.riding() ? rafasconquest.style.AirBalloons.below(rafasconquest.style.AirBalloons.Style.RIDING) : 0;
         double heave = own != null ? own[5] + bottom - (w.airship() ? w.air : keel()) : 0;
+        if (w.airship() && own == null && rafasconquest.battle.AirCard.byId(size.id) instanceof rafasconquest.battle.AirCard card && card.levitite()) {
+            // No real one here: it leans as the server leans the real one, from where it is drawn.
+            double[] slope = lean(w.key, x, z);
+            double sin = Math.sin(yaw), cos = Math.cos(yaw);
+            return new Far(x, z, yaw, size, false, lane, battle, slope[0] * sin + slope[1] * cos, slope[0] * cos - slope[1] * sin, 0, 0, 0, w, null);
+        }
         if (flat > SPRITE_PAST || own != null && flat < REAL_WITHIN || w.airship()) {
-            return new Far(x, z, yaw, size, own != null, lane, battle, own != null ? own[3] : 0, own != null ? own[4] : 0, heave, 0, 0, w);
+            return new Far(x, z, yaw, size, own != null, lane, battle, own != null ? own[3] : 0, own != null ? own[4] : 0, heave, 0, 0, w, null);
         }
         Riding r = ride(w.key, x, z, yaw, size);
         Swell.Ride ride = r.ride;
-        return own != null ? new Far(x, z, yaw, size, true, lane, battle, own[3], own[4], heave, r.rowLeft, r.rowRight, w)
-                : new Far(x, z, yaw, size, false, lane, battle, ride.fore(), ride.port(), ride.offset(), r.rowLeft, r.rowRight, w);
+        return own != null ? new Far(x, z, yaw, size, true, lane, battle, own[3], own[4], heave, r.rowLeft, r.rowRight, w, null)
+                : new Far(x, z, yaw, size, false, lane, battle, ride.fore(), ride.port(), ride.offset(), r.rowLeft, r.rowRight, w, null);
     }
 
     /**
@@ -456,6 +491,38 @@ final class DistantShips {
         boolean seen;
         double x, z, yaw, forward, turn;
         float rowLeft, rowRight;
+        /** A far Levitite airship's: its smoothed velocity (blocks a second) and its deck's slope {x, z} ({@link #lean}). */
+        boolean moving;
+        double vx, vz;
+        double[] slope = {0, 0};
+    }
+
+    /**
+     * A far Levitite airship's deck slope {x, z}, as the server leans the real one ({@link rafasconquest.battle.AirHelm#lean}):
+     * to the change in its motion where it is drawn now, once a game tick. Its first motion only primes it, not a lurch.
+     */
+    private static double[] lean(Object key, double x, double z) {
+        Riding r = RIDES.computeIfAbsent(key, k -> new Riding());
+        r.seen = true;
+        long now = Minecraft.getInstance().level.getGameTime();
+        long ticks = now - r.tick;
+        if (ticks > 0 && ticks <= SETTLE_TICKS) {
+            double[] had = {r.vx, 0, r.vz};
+            double vx = (x - r.x) * 20 / ticks, vz = (z - r.z) * 20 / ticks;
+            // Smoothed: a battle's ships come in uneven steps.
+            r.vx = r.moving ? r.vx + (vx - r.vx) * 0.3 : vx;
+            r.vz = r.moving ? r.vz + (vz - r.vz) * 0.3 : vz;
+            if (r.moving) {
+                r.slope = rafasconquest.battle.AirHelm.lean(r.slope, had, new double[]{r.vx, 0, r.vz}, ticks / 20.0);
+            }
+            r.moving = true;
+        }
+        if (ticks > 0) {
+            r.x = x;
+            r.z = z;
+            r.tick = now;
+        }
+        return r.slope;
     }
 
     private static final Map<Object, Riding> RIDES = new HashMap<>();

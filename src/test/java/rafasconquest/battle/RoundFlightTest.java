@@ -18,6 +18,21 @@ class RoundFlightTest {
         assertEquals(100 - 0.025 * 0.99, r[1], 1e-12);
     }
 
+    /** A jet's AP round (6 a tick on its jet's 18) flies its 1300 blocks well inside its tick cap: a dive's bursts from 1200 off arrive. */
+    @Test
+    void aFightersRoundReachesItsRangeBeforeItsCap() {
+        double[] r = {0, 0, 0, 24, 0, 0};
+        double flown = 0;
+        int ticks = 0;
+        while (flown <= RoundFlight.FIGHTER_REACH && ticks < RoundFlight.FIGHTER_LIFE) {
+            double x = r[0], y = r[1], z = r[2];
+            RoundFlight.step(r, -0.025, 0.01);
+            flown += Math.sqrt((r[0] - x) * (r[0] - x) + (r[1] - y) * (r[1] - y) + (r[2] - z) * (r[2] - z));
+            ticks++;
+        }
+        assertTrue(ticks < 100, "took " + ticks + " ticks");
+    }
+
     /** AP (2) breaks iron (5) but not obsidian (50); flak and bullets (1) break wood (2), not iron; bedrock (-1) never. */
     @Test
     void penetrationDecidesWhatBreaks() {

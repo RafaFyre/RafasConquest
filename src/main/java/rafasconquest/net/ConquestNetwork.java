@@ -27,7 +27,7 @@ import java.util.Map;
  * beyond the range at which soldiers are seen.
  */
 public final class ConquestNetwork {
-    private static final String VERSION = "5";
+    private static final String VERSION = "6"; // 6: far ship shapes and feed (FarShipsNet)
     private static final int MAP_PART_BYTES = 256 * 1024;
     private static final SimpleChannel CHANNEL = new SimpleChannel(VERSION);
 
@@ -40,6 +40,7 @@ public final class ConquestNetwork {
 
     static {
         LevititeNet.register(CHANNEL);
+        FarShipsNet.register(CHANNEL);
         CHANNEL.messageBuilder(RequestFactionInfo.class, 0, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((msg, buf) -> {
                 })

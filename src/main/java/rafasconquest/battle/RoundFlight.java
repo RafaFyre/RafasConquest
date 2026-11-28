@@ -8,6 +8,12 @@ package rafasconquest.battle;
 public final class RoundFlight {
     /** Ticks a round flies before it is spent (a flak round bursts then). */
     public static final int LIFE = 60;
+    /**
+     * A fighter's round flies this far (blocks) before it is spent, so a dive's bursts from 1200 off reach the ship (the
+     * user's, 2026-11-28); and at most {@link #FIGHTER_LIFE} ticks, for a round too slow to get there.
+     */
+    public static final double FIGHTER_REACH = 1300;
+    public static final int FIGHTER_LIFE = 200;
     /** A round breaks a block no harder than this times its penetration (AP 2: iron's 5 and under; flak, bullets 1: wood, stone, dirt). */
     public static final double HARDNESS_PER_PENETRATION = 3;
     /** A flak round's proximity fuze: it bursts this far short of a hull or a living thing in its path. */

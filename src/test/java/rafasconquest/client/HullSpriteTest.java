@@ -29,8 +29,9 @@ class HullSpriteTest {
             maxY = Math.max(maxY, y);
             assertEquals(0, x * 2 - Math.round(x * 2), 1e-4); // on block edges (half blocks about centred z)
         }
-        assertEquals(-25.5F, minX, 1e-4);
-        assertEquals(25.5F, maxX, 1e-4);
+        // bow to stern: its hull's own run along z (the Lightning's 23 since a272247; was 51), half a block past each end block
+        assertEquals(parts.stream().mapToInt(ShipHulls.Part::z).min().orElseThrow() - 0.5F, minX, 1e-4);
+        assertEquals(parts.stream().mapToInt(ShipHulls.Part::z).max().orElseThrow() + 0.5F, maxX, 1e-4);
         assertEquals(0, minY, 1e-4);
         assertEquals(top - bottom + 1, maxY, 1e-4);
     }

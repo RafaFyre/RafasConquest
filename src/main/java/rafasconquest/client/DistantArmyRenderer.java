@@ -530,16 +530,18 @@ public final class DistantArmyRenderer {
             float x = (float) dx * scale;
             float y = (float) dy * scale;
             float z = (float) dz * scale;
-            if (flat <= DistantShips.SPRITE_PAST) {
-                List<ShipHulls.Part> parts = ship.parts(); // keyed by its parts: a lane's list is rebuilt every few seconds
-                OarFigures.hull(DistantShips.hullKey(parts), parts, ship, x, y, z, scale, lit);
-                OarFigures.far(ship, parts, x, y, z, scale, lit, partialTick);
+            boolean blocks = flat <= DistantShips.SPRITE_PAST;
+            List<ShipHulls.Part> parts = blocks ? ship.parts() : null; // keyed by its parts: a lane's list is rebuilt every few seconds
+            org.joml.Quaterniond turn = blocks ? ship.turn() : null; // once a frame: hull, oars, guns and thrusters share it
+            if (blocks) {
+                OarFigures.hull(DistantShips.hullKey(parts), parts, ship, turn, x, y, z, scale, lit);
+                OarFigures.far(ship, turn, parts, x, y, z, scale, lit, partialTick);
                 if (ship.want() != null && ship.want().key() instanceof Integer id) {
                     FormationSnapshot shot = ArrowVolleys.aim(id);
                     // its deck guns laid at what it shoots; an airship's turrets, between shots, at its nearest foe (as the real ones are)
-                    OarFigures.farGuns(ship, x, y, z, scale, lit, shot != null || !ship.want().airship() ? shot : DistantShips.nearestFoe(id));
+                    OarFigures.farGuns(ship, turn, x, y, z, scale, lit, shot != null || !ship.want().airship() ? shot : DistantShips.nearestFoe(id));
                 }
-            } else if (levitite(ship)) { // a Levitite airship: its own hull side on, not a sailing ship (HullSprite)
+            } else if (ship.body() != null || levitite(ship)) { // a Levitite airship or a fed body: its own hull side on (HullSprite)
                 HullSprite sprite = HullSprite.of(ship.sprite(), 0);
                 FigureBatches.add(sprite, sprite::model, NO_PALETTE, x, y, z, scale, rightZ, -rightX, lit, 0);
             } else { // too far for its tilt or bob to show
@@ -548,10 +550,9 @@ public final class DistantArmyRenderer {
             }
             // A Levitite airship's thrusters burn however far it is: on its blocks, or broadside to us as its sprite is
             // (Thrusters.far; only a hull with Thruster blocks has any). The client's real one has its own (Thrusters).
-            if (!ship.real() && ship.want() != null && ship.want().airship()) {
-                boolean blocks = flat <= DistantShips.SPRITE_PAST;
-                Thrusters.far(ship.want().key(), ship.parts(), 0, ship.x(), ship.keelY() + (blocks ? ship.lift() : 0), ship.z(),
-                        blocks ? ship.yaw() : Math.atan2(rightX, rightZ), ship.yaw(), 1, scale);
+            if (!ship.real() && (ship.body() != null || ship.want() != null && ship.want().airship())) {
+                Thrusters.far(ship.body() != null ? ship.body().id() : ship.want().key(), blocks ? parts : ship.parts(), 0, ship.x(), ship.keelY() + (blocks ? ship.lift() : 0), ship.z(),
+                        blocks ? turn : new org.joml.Quaterniond().rotationY(Math.atan2(rightX, rightZ)), ship.yaw(), 1, scale);
             }
         }
         FigureBatches.draw(pose.last().pose());

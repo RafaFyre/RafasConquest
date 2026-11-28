@@ -46,10 +46,14 @@ public final class AutoRounds {
         final double gravity, drag, damage, penetration;
         final boolean flak;
         @Nullable final UUID shooter;
+        /** A fighter's: spent at RoundFlight.FIGHTER_REACH blocks flown, not at RoundFlight.LIFE. */
+        final boolean fighter;
         int age;
+        double flown;
 
-        Round(double[] r, double[] props, @Nullable UUID shooter) {
+        Round(double[] r, double[] props, @Nullable UUID shooter, boolean fighter) {
             this.r = r;
+            this.fighter = fighter;
             this.gravity = props[0];
             this.drag = props[1];
             this.damage = props[2];
@@ -77,7 +81,7 @@ public final class AutoRounds {
         }
         Object[] out = SableLink.roundOut(level, e.position(), e.getDeltaMovement());
         Vec3 at = (Vec3) out[0], v = (Vec3) out[1];
-        rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(new Round(new double[]{at.x, at.y, at.z, v.x, v.y, v.z}, props, (UUID) out[2]));
+        rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(new Round(new double[]{at.x, at.y, at.z, v.x, v.y, v.z}, props, (UUID) out[2], fighterFiring));
         fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, (float) v.x, (float) v.y, (float) v.z,
                 fighterFiring ? 1 : 0});
         return true;
@@ -106,7 +110,10 @@ public final class AutoRounds {
         Vec3 from = new Vec3(r.r[0], r.r[1], r.r[2]);
         RoundFlight.step(r.r, r.gravity, r.drag);
         Vec3 to = new Vec3(r.r[0], r.r[1], r.r[2]);
-        if (++r.age > RoundFlight.LIFE || to.y < level.getMinBuildHeight()) {
+        r.flown += from.distanceTo(to);
+        boolean spent = r.fighter ? r.flown > RoundFlight.FIGHTER_REACH || r.age >= RoundFlight.FIGHTER_LIFE : r.age >= RoundFlight.LIFE;
+        r.age++;
+        if (spent || to.y < level.getMinBuildHeight()) {
             if (r.flak) {
                 burst(level, r, to);
             } else {

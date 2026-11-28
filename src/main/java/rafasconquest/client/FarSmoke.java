@@ -202,11 +202,16 @@ public final class FarSmoke {
      * have no vanilla particles), that widens and thins out as it hangs.
      */
     static void airStreak(double x0, double y0, double z0, double x1, double y1, double z1) {
+        airStreak(x0, y0, z0, x1, y1, z1, STREAK_STEP, STREAK_TICKS, 1);
+    }
+
+    /** {@link #airStreak} with puffs {@code step} blocks apart, hanging {@code ticks}, {@code width} times a missile's. */
+    static void airStreak(double x0, double y0, double z0, double x1, double y1, double z1, double step, int ticks, float width) {
         double dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
-        int n = Math.max(1, (int) Math.ceil(Math.sqrt(sq(dx, dy, dz)) / STREAK_STEP));
+        int n = Math.max(1, (int) Math.ceil(Math.sqrt(sq(dx, dy, dz)) / step));
         for (int k = 0; k < n; k++) {
             double t = k / (double) n;
-            puff(x0 + dx * t, y0 + dy * t, z0 + dz * t, 0.004, TRAIL, 0.5F, 2.2F, STREAK_TICKS - RANDOM.nextInt(8),
+            puff(x0 + dx * t, y0 + dy * t, z0 + dz * t, 0.004, TRAIL, 0.5F * width, 2.2F * width, ticks - RANDOM.nextInt(8),
                     0xC0F4F6FA, 0x00E4E8EE, 0.002F);
         }
     }
@@ -276,7 +281,9 @@ public final class FarSmoke {
             if (!tracer) {
                 trail(s[0], s[1], s[2]);
             }
-            return ++s[6] > (tracer ? TRACER_TICKS : SHELL_TICKS) || s[1] < mc.level.getMinBuildHeight()
+            // A fighter's tracer burns as long as the server flies it (RoundFlight.FIGHTER_REACH); the server's end news takes it out.
+            int life = s[7] == FIGHTER_TRACER ? rafasconquest.battle.RoundFlight.FIGHTER_LIFE : tracer ? TRACER_TICKS : SHELL_TICKS;
+            return ++s[6] > life || s[1] < mc.level.getMinBuildHeight()
                     || !mc.level.getBlockState(net.minecraft.core.BlockPos.containing(s[0], s[1], s[2])).isAir();
         });
         for (Entity e : mc.level.entitiesForRendering()) {

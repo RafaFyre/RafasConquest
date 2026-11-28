@@ -243,25 +243,26 @@ final class OarFigures {
     /**
      * A far ship's hull ({@link DistantArmyRenderer#renderShips}), its own blocks' models with their textures, placed as
      * its oars are ({@link #far}): its middle {@code x y z} from the camera, drawn {@code scale} size, turned to its
-     * heading, its deck sheared along the swell's slope and lifted on it. Drawn with the oars in {@link #render}, next.
+     * heading and tilted as its deck lies ({@code turn}, its {@link DistantShips.Far#turn}), and lifted. Drawn with the oars
+     * in {@link #render}, next.
      */
-    static void hull(Object key, java.util.List<ShipHulls.Part> parts, DistantShips.Far ship, float x, float y, float z, float scale, int light) {
+    static void hull(Object key, java.util.List<ShipHulls.Part> parts, DistantShips.Far ship, org.joml.Quaterniondc turn,
+                     float x, float y, float z, float scale, int light) {
         if (Minecraft.getInstance().level == null || !ready()) {
             return;
         }
         Model m = HULLS.computeIfAbsent(key, k -> upload(hullModel(parts)));
-        // y' = y + fore * z + port * x: the deck rising toward the bow and toward port, a few degrees at most.
-        Matrix3f shear = new Matrix3f().m01((float) ship.port()).m21((float) ship.fore());
-        Matrix3f turn = new Matrix3f().rotationY((float) ship.yaw()).mul(shear).scale(scale);
-        put(m, x, y + (float) ship.lift() * scale, z, turn, light);
+        put(m, x, y + (float) ship.lift() * scale, z, new Matrix3f().set(new Quaternionf(turn)).scale(scale), light);
     }
 
     /** A sky craft's hull ({@link SkyFigures}), as {@link #hull} but level: turned to {@code yaw}, no swell. Drawn in {@link #drawFar}. */
-    static void skyHull(Object key, java.util.List<ShipHulls.Part> parts, double yaw, float x, float y, float z, float scale, int light) {
+    static void skyHull(Object key, java.util.List<ShipHulls.Part> parts, double yaw, double pitch, float x, float y, float z, float scale, int light) {
         if (Minecraft.getInstance().level == null || !ready()) {
             return;
         }
-        put(HULLS.computeIfAbsent(key, k -> upload(hullModel(parts))), x, y, z, new Matrix3f().rotationY((float) yaw).scale(scale), light);
+        // Its bow along its way, nose up by pitch (as CarrierWings.steer turns a real jet).
+        put(HULLS.computeIfAbsent(key, k -> upload(hullModel(parts))), x, y, z,
+                new Matrix3f().rotationY((float) yaw).rotateX((float) -pitch).scale(scale), light);
     }
 
     /**
@@ -367,8 +368,8 @@ final class OarFigures {
      * and turned as its far model is (its middle {@code x y z} from the camera, drawn {@code scale} size), rowing as
      * {@link DistantShips.Far#rowLeft} and {@code rowRight} say. Drawn with the near oars in {@link #render}, next.
      */
-    static void far(DistantShips.Far ship, java.util.List<ShipHulls.Part> parts, float x, float y, float z, float scale, int light,
-                    float partialTick) {
+    static void far(DistantShips.Far ship, org.joml.Quaterniondc yaw, java.util.List<ShipHulls.Part> parts, float x, float y, float z,
+                    float scale, int light, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || !ready()) {
             return;
@@ -378,7 +379,6 @@ final class OarFigures {
         }
         var oars = FAR_OARS.computeIfAbsent(parts, k -> k.stream().filter(p -> p.state().getBlock() instanceof OarBlock).toList());
         double phase = phase(mc, partialTick);
-        Quaterniond yaw = new Quaterniond().rotationY(ship.yaw()); // the far model's turn (FigureBatches' Facing)
         Matrix3f turn = new Matrix3f();
         Vector3d at = new Vector3d();
         for (ShipHulls.Part p : oars) {
@@ -386,8 +386,7 @@ final class OarFigures {
             boolean right = side == p.state().getValue(OarBlock.FACING).getClockWise();
             double hx = p.x() + side.getStepX() * 0.5;
             double hz = p.z() + side.getStepZ() * 0.5;
-            // Lifted as the model's deck is sheared on the swell; not tilted, only a few degrees.
-            yaw.transform(at.set(hx, p.y() + 0.5 + hz * ship.fore() + hx * ship.port() + ship.lift(), hz));
+            yaw.transform(at.set(hx, p.y() + 0.5, hz)).add(0, ship.lift(), 0);
             Quaterniond q = new Quaterniond(yaw).mul(oarTurn(side, right, right ? ship.rowRight() : ship.rowLeft(), phase));
             turn.set(new Quaternionf(q)).scale(scale);
             put(oarModel, x + (float) at.x * scale, y + (float) at.y * scale, z + (float) at.z * scale, turn, light);
@@ -404,15 +403,16 @@ final class OarFigures {
      * at {@code target} (what its formation shoots at, {@link ArrowVolleys#aim}), or at rest with none or out of its arc.
      * shortcut: laid straight at the target, no allowance for the shell's drop; lay them by Ballistics if it shows.
      */
-    static void farGuns(DistantShips.Far ship, float x, float y, float z, float scale, int light, @org.jetbrains.annotations.Nullable rafasconquest.battle.FormationSnapshot target) {
+    static void farGuns(DistantShips.Far ship, org.joml.Quaterniondc shipTurn, float x, float y, float z, float scale, int light,
+                        @org.jetbrains.annotations.Nullable rafasconquest.battle.FormationSnapshot target) {
         java.util.List<DistantShips.Gun> guns = ship.guns();
         if (guns.isEmpty() || Minecraft.getInstance().level == null || !ready()) {
             return;
         }
-        Matrix3f hullTurn = new Matrix3f().rotationY((float) ship.yaw()).scale(scale);
+        Matrix3f hullTurn = new Matrix3f().set(new Quaternionf(shipTurn)).scale(scale);
         // The target as seen from the ship's keel middle, in the hull's own frame (z to the bow, y up from the keel).
-        Vector3d toward = target == null ? null : new Vector3d(target.x() - ship.x(), target.y() - ship.keelY(), target.z() - ship.z())
-                .rotateY(-ship.yaw());
+        Vector3d toward = target == null ? null : shipTurn.transformInverse(
+                new Vector3d(target.x() - ship.x(), target.y() - ship.keelY(), target.z() - ship.z()));
         float lift = y + (float) ship.lift() * scale;
         Vector3f at = new Vector3f();
         for (DistantShips.Gun g : guns) {

@@ -390,6 +390,12 @@ public final class Thrusters {
      */
     static void far(Object key, List<ShipHulls.Part> parts, double bottom, double x, double y, double z, double frameYaw,
                     double course, double size, float scale) {
+        far(key, parts, bottom, x, y, z, new org.joml.Quaterniond().rotationY(frameYaw), course, size, scale);
+    }
+
+    /** As above, its frame turned by {@code frame} (a leaning hull's whole turn, not only its yaw). */
+    static void far(Object key, List<ShipHulls.Part> parts, double bottom, double x, double y, double z, org.joml.Quaterniondc frame,
+                    double course, double size, float scale) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || broken) {
             return;
@@ -425,16 +431,17 @@ public final class Thrusters {
         craft.smokedTick = tick;
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         Vector3d mount = new Vector3d(), rest = new Vector3d(), push = new Vector3d(), aim = new Vector3d(), arm = new Vector3d(), mouth = new Vector3d();
+        org.joml.Quaterniond back = new org.joml.Quaterniond(frame).conjugate();
         for (Nozzle n : craft.nozzles) {
             double fx = n.facing.getStepX(), fy = n.facing.getStepY(), fz = n.facing.getStepZ();
-            arm.set(n.x + fx * 0.5, n.y - bottom + 0.5 + fy * 0.5, n.z + fz * 0.5).mul(size).rotateY(frameYaw);
+            arm.set(n.x + fx * 0.5, n.y - bottom + 0.5 + fy * 0.5, n.z + fz * 0.5).mul(size).rotate(frame);
             mount.set(at).add(arm);
-            rest.set(fx, fy, fz).rotateY(frameYaw);
+            rest.set(fx, fy, fz).rotate(frame);
             ThrustAim.push(new Vector3d(), craft.velocity, craft.turn, 0, arm, push);
             ThrustAim.aim(rest, push, aim);
-            n.aim.lerp(aim.rotateY(-frameYaw), dt == 0 ? 1 : ease).normalize(); // kept in its frame, as a real one's
+            n.aim.lerp(aim.rotate(back), dt == 0 ? 1 : ease).normalize(); // kept in its frame, as a real one's
             n.throttle += ((float) ThrustAim.throttle(rest, push) - n.throttle) * (float) (dt == 0 ? 1 : ease);
-            Vector3d dir = new Vector3d(n.aim).rotateY(frameYaw);
+            Vector3d dir = new Vector3d(n.aim).rotate(frame);
             mouth.set(dir).mul(BELL * size).add(mount);
             float throttle = n.throttle;
             if (smoke) {
