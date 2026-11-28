@@ -269,7 +269,12 @@ final class DistantShips {
             List<ShipHulls.Part> parts = new java.util.ArrayList<>(rafasconquest.bridge.SableLink.outfit(size, guns, turrets,
                     levitite ? "levitite" : ship.riding() ? "riding" : "hanging", DyeColor.byId(ship.sail()), DyeColor.byId(ship.stripe())));
             turrets.forEach(t -> parts.addAll(rafasconquest.bridge.SableLink.turret(t))); // shortcut: far off, turrets stay at rest; turn them as deck guns are if missed
-            if (card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER) { // as the real one is built (BattleShips)
+            boolean handBuilt = card != null && ShipHulls.handBuilt(card.hull); // its deck, missiles and jets its builder's
+            if (handBuilt) {
+                // shortcut: the server sends a carrier's parked count only; another ship's jets show till it is near.
+                ShipHulls.dressRacks(parts, size, card.kind == rafasconquest.battle.AirCard.Kind.CARRIER ? ship.parked() : Integer.MAX_VALUE);
+            }
+            if (card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER && !handBuilt) { // as the real one is built (BattleShips)
                 List<ShipHulls.Part> laid = rafasconquest.style.CarrierDeck.lay(parts);
                 parts.clear();
                 parts.addAll(laid);
@@ -277,7 +282,7 @@ final class DistantShips {
             if (levitite) {
                 rafasconquest.bridge.SableLink.encase(parts, DyeColor.byId(ship.sail()));
             }
-            if (card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER) {
+            if (card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER && !handBuilt) {
                 // Its fighters still parked on its deck, as the real one's are, not iron cased (the user's, 2026-11-26): the
                 // server's count (FormationSnapshot.Ship.parked), so those launched are gone from it.
                 rafasconquest.style.CarrierDeck.fighters(ship.parked(), DyeColor.byId(ship.sail()), DyeColor.byId(ship.stripe())).forEach(parts::addAll);

@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=south": { "model": "rafasconquest:block/jet_marker", "y": 0 },
+    "facing=west": { "model": "rafasconquest:block/jet_marker", "y": 90 },
+    "facing=north": { "model": "rafasconquest:block/jet_marker", "y": 180 },
+    "facing=east": { "model": "rafasconquest:block/jet_marker", "y": 270 }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "type=bottom": {
+      "model": "rafasconquest:block/purple_ship_armor_slab"
+    },
+    "type=double": {
+      "model": "rafasconquest:block/purple_ship_armor_block"
+    },
+    "type=top": {
+      "model": "rafasconquest:block/purple_ship_armor_slab_top"
+    }
+  }
+}

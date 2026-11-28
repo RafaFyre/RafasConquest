@@ -1,0 +1,12 @@
+{
+  "variants": {
+    "auto=false,facing=south": { "model": "rafasconquest:block/turret_marker", "y": 0 },
+    "auto=false,facing=west": { "model": "rafasconquest:block/turret_marker", "y": 90 },
+    "auto=false,facing=north": { "model": "rafasconquest:block/turret_marker", "y": 180 },
+    "auto=false,facing=east": { "model": "rafasconquest:block/turret_marker", "y": 270 },
+    "auto=true,facing=south": { "model": "rafasconquest:block/turret_marker", "y": 0 },
+    "auto=true,facing=west": { "model": "rafasconquest:block/turret_marker", "y": 90 },
+    "auto=true,facing=north": { "model": "rafasconquest:block/turret_marker", "y": 180 },
+    "auto=true,facing=east": { "model": "rafasconquest:block/turret_marker", "y": 270 }
+  }
+}

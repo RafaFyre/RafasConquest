@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/lectern",
+  "textures": {
+    "particle": "rafasconquest:block/levitite_helm_sides",
+    "bottom": "rafasconquest:block/levitite_helm_base",
+    "base": "rafasconquest:block/levitite_helm_base",
+    "front": "rafasconquest:block/levitite_helm_front",
+    "sides": "rafasconquest:block/levitite_helm_sides",
+    "top": "rafasconquest:block/levitite_helm_top"
+  }
+}

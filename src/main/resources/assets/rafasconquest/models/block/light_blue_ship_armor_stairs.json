@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/stairs",
+  "textures": {
+    "bottom": "rafasconquest:block/light_blue_ship_armor_block",
+    "side": "rafasconquest:block/light_blue_ship_armor_block",
+    "top": "rafasconquest:block/light_blue_ship_armor_block"
+  }
+}

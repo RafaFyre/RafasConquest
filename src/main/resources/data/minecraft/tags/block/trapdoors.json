@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    "rafasconquest:white_ship_armor_trapdoor",
+    "rafasconquest:orange_ship_armor_trapdoor",
+    "rafasconquest:magenta_ship_armor_trapdoor",
+    "rafasconquest:light_blue_ship_armor_trapdoor",
+    "rafasconquest:yellow_ship_armor_trapdoor",
+    "rafasconquest:lime_ship_armor_trapdoor",
+    "rafasconquest:pink_ship_armor_trapdoor",
+    "rafasconquest:gray_ship_armor_trapdoor",
+    "rafasconquest:light_gray_ship_armor_trapdoor",
+    "rafasconquest:cyan_ship_armor_trapdoor",
+    "rafasconquest:purple_ship_armor_trapdoor",
+    "rafasconquest:blue_ship_armor_trapdoor",
+    "rafasconquest:brown_ship_armor_trapdoor",
+    "rafasconquest:green_ship_armor_trapdoor",
+    "rafasconquest:red_ship_armor_trapdoor",
+    "rafasconquest:black_ship_armor_trapdoor"
+  ]
+}

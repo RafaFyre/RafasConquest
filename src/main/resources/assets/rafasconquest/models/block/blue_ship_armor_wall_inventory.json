@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/wall_inventory",
+  "textures": {
+    "wall": "rafasconquest:block/blue_ship_armor_block"
+  }
+}

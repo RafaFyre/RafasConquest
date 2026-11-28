@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/button",
+  "textures": {
+    "texture": "rafasconquest:block/magenta_ship_armor_block"
+  }
+}

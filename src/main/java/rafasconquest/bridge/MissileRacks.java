@@ -48,6 +48,14 @@ final class MissileRacks {
         @Nullable FixedConstraintHandle joint;
         /** The hull body its joint holds it to (Sable may rebuild the hull under a new one). */
         @Nullable UUID jointHull;
+        /**
+         * A jet's nose bearing in its body (0: +z; a hand-built one parked another way), and its own blocks, centred, to build
+         * it again in flight; null: the stock fighter's.
+         */
+        double nose;
+        @Nullable List<rafasconquest.style.ShipHulls.Part> parts;
+        /** Its body as {@link #takeRack} took it. */
+        @Nullable ServerSubLevel taken;
 
         Rack(UUID craft, String key, boolean fighter, Vector3d onHull, Vector3d onSelf, UUID body) {
             this.craft = craft;
@@ -107,6 +115,12 @@ final class MissileRacks {
 
     /** Missile body {@code body}, just built where it stands on {@code hull} (both as built), racked aboard craft {@code craft}. */
     static void add(ServerLevel level, ServerSubLevel hull, ServerSubLevel body, UUID craft, String key, boolean fighter) {
+        add(level, hull, body, craft, key, fighter, 0, null);
+    }
+
+    /** As above, a jet with its nose bearing and (hand-built) its own blocks. */
+    static void add(ServerLevel level, ServerSubLevel hull, ServerSubLevel body, UUID craft, String key, boolean fighter,
+                    double nose, @Nullable List<rafasconquest.style.ShipHulls.Part> parts) {
         Vector3d own = middle(body);
         Vector3d world = body.logicalPose().transformPosition(own, new Vector3d());
         Vector3d onHull = hull.logicalPose().transformPositionInverse(world, new Vector3d()).sub(min(hull));
@@ -115,7 +129,10 @@ final class MissileRacks {
         body.setUserDataTag(tag);
         body.setName((fighter ? "Fighter " : "Missile ") + key);
         SubLevelContainer.getContainer(level).addForceLoadTicket(body, dev.ryanhcode.sable.api.sublevel.ticket.SubLevelLoadingTicketType.COMMAND_FORCED, net.minecraft.util.Unit.INSTANCE);
-        racks.add(new Rack(craft, key, fighter, onHull, own.sub(min(body), new Vector3d()), body.getUniqueId()));
+        Rack r = new Rack(craft, key, fighter, onHull, own.sub(min(body), new Vector3d()), body.getUniqueId());
+        r.nose = nose;
+        r.parts = parts == null ? null : rafasconquest.style.ShipHulls.centred(parts);
+        racks.add(r);
     }
 
     /** Missiles still racked aboard craft {@code craft}. */
@@ -126,6 +143,13 @@ final class MissileRacks {
     /** Unracks one of craft {@code craft}'s missiles (its joint let go) and gives its body; null with none left aboard. */
     @Nullable
     static ServerSubLevel take(ServerLevel level, UUID craft, boolean fighter) {
+        Rack r = takeRack(level, craft, fighter);
+        return r == null ? null : r.taken;
+    }
+
+    /** As {@link #take}, the rack itself (a jet's nose and blocks with it), its body in {@link Rack#taken}. */
+    @Nullable
+    static Rack takeRack(ServerLevel level, UUID craft, boolean fighter) {
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         for (Rack r : racks) {
             ServerSubLevel self = r.craft.equals(craft) && r.fighter == fighter && container != null ? body(container, r) : null;
@@ -134,7 +158,8 @@ final class MissileRacks {
                     r.joint.remove();
                 }
                 racks.remove(r);
-                return self;
+                r.taken = self;
+                return r;
             }
         }
         return null;

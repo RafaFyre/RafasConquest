@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/button_pressed",
+  "textures": {
+    "texture": "rafasconquest:block/white_ship_armor_block"
+  }
+}

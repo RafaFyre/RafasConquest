@@ -445,12 +445,14 @@ public final class SableLink {
         List<rafasconquest.battle.AirGuns.Turret> turrets = rafasconquest.battle.AirGuns.turrets(card);
         List<ShipHulls.Part> parts = new java.util.ArrayList<>(outfit(size, guns, turrets, card.balloon, sail, stripe));
         turrets.forEach(t -> parts.addAll(turret(t))); // a battle's craft's turrets stand fast, part of it
-        List<ShipHulls.Part> laid = card.kind == rafasconquest.battle.AirCard.Kind.CARRIER
+        boolean handBuilt = ShipHulls.handBuilt(card.hull);
+        List<ShipHulls.Part> laid = card.kind == rafasconquest.battle.AirCard.Kind.CARRIER && !handBuilt
                 ? new java.util.ArrayList<>(rafasconquest.style.CarrierDeck.lay(parts)) : parts;
+        ShipHulls.dressRacks(laid, size, Integer.MAX_VALUE);
         if (rafasconquest.style.AirBalloons.style(card.balloon) == rafasconquest.style.AirBalloons.Style.LEVITITE) {
             encase(laid, sail);
         }
-        return refit(laid, card.bigCalibre);
+        return ShipHulls.handBuilt(card.hull) ? laid : refit(laid, card.bigCalibre); // a builder's guns are the calibre built
     }
 
     /**
@@ -473,8 +475,9 @@ public final class SableLink {
     static void thrusters(List<ShipHulls.Part> parts) {
         var block = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(
                 net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(rafasconquest.RafasConquest.MOD_ID, "thruster"));
-        if (block.isEmpty() || !(block.get() instanceof rafasconquest.content.ThrusterBlock)) {
-            return;
+        if (block.isEmpty() || !(block.get() instanceof rafasconquest.content.ThrusterBlock)
+                || parts.stream().anyMatch(p -> p.state().is(block.get()))) {
+            return; // a hand-built hull's builder placed its own
         }
         final int row = 2; // the side wall's row the side and end thrusters sit in
         Set<Long> at = new HashSet<>();
@@ -540,7 +543,15 @@ public final class SableLink {
                         .fromNamespaceAndPath(rafasconquest.RafasConquest.MOD_ID, colour.getName() + "_ship_armor_block"))
                 .orElse(net.minecraft.world.level.block.Blocks.IRON_BLOCK).defaultBlockState();
         parts.replaceAll(p -> {
-            String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(p.state().getBlock()).getPath();
+            var key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(p.state().getBlock());
+            String id = key.getPath();
+            int armour = id.indexOf("_ship_armor_");
+            if (armour > 0 && key.getNamespace().equals(rafasconquest.RafasConquest.MOD_ID)) {
+                // A builder's Ship Armor, any shape, made its nation's colour.
+                var own = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation
+                        .fromNamespaceAndPath(rafasconquest.RafasConquest.MOD_ID, colour.getName() + id.substring(armour)));
+                return own.isEmpty() ? p : new ShipHulls.Part(p.x(), p.y(), p.z(), own.get().withPropertiesOf(p.state()));
+            }
             boolean wood = id.endsWith("_planks") || id.endsWith("_log"); // by name, not tag: tags aren't bound in unit tests
             if (!wood) {
                 return p;

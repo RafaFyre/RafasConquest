@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/button_inventory",
+  "textures": {
+    "texture": "rafasconquest:block/light_blue_ship_armor_block"
+  }
+}

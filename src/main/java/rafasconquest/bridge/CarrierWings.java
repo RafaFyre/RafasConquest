@@ -34,8 +34,8 @@ import java.util.UUID;
  * missiles' shrapnel don't touch them yet; they never land.
  */
 final class CarrierWings {
-    /** Fighters a carrier carries, in squads of {@link #SQUAD}; ticks between launches in a squad, and between squads. */
-    static final int FIGHTERS = 6, SQUAD = 3, LAUNCH_EVERY = 10, SQUAD_EVERY = 60;
+    /** Fighters launch in squads of {@link #SQUAD}; ticks between launches in a squad, and between squads. How many: its card's jets, or those racked aboard. */
+    static final int SQUAD = 3, LAUNCH_EVERY = 10, SQUAD_EVERY = 60;
     /** A carrier's range: how far off it finds a foe to send its fighters at (the user's, 2026-11-26); a fighter's dogfight reach. */
     static final double FOE_REACH = 7000, DOGFIGHT_REACH = 700;
     /** Seconds rising off the deck, then running ahead before it turns for anything. */
@@ -73,6 +73,12 @@ final class CarrierWings {
         boolean far;
         /** Its row in the far view, kept as its body changes. */
         final short row;
+        /**
+         * Its nose's bearing in its body (0: +z; a hand-built jet parked another way), and its own blocks to build it again
+         * in flight (null: the stock fighter's) (the user's, 2026-11-27: a jet keeps its build).
+         */
+        double nose;
+        @Nullable List<rafasconquest.style.ShipHulls.Part> parts;
 
         Jet(UUID carrier, UUID body, double x, double y, double z, double vx, double vy, double vz) {
             this.carrier = carrier;
@@ -220,9 +226,15 @@ final class CarrierWings {
         }
     }
 
-    /** Fighters still parked on battle carrier {@code id}'s deck, for its real ship when it is built (again). */
+    /** Fighters still parked on battle carrier {@code id}'s deck, for its real ship when it is built (again): its card's jets. */
     static int parked(UUID id) {
-        return Math.max(0, FIGHTERS - launched.getOrDefault(id, 0));
+        AirshipLink.Craft c = AirshipLink.crafts.get(id);
+        return parked(id, c == null ? 0 : c.card.jets);
+    }
+
+    /** As above, of {@code aboard} it carried (a hand-built ship: the jets its builder placed). */
+    static int parked(UUID id, int aboard) {
+        return Math.max(0, aboard - launched.getOrDefault(id, 0));
     }
 
     /** Every launched fighter's body (so the racks' sweep leaves them be). */
@@ -238,7 +250,9 @@ final class CarrierWings {
         for (AirshipLink.Craft c : AirshipLink.crafts.values()) {
             // A battle's carrier launches as the battle begins (the user's, 2026-11-26); any other once it has a foe.
             boolean go = c.passive ? RecruitsBattle.fighting() : foe(c) != null;
-            if (c.card.kind == AirCard.Kind.CARRIER && c.last != null && go && now >= nextLaunch.getOrDefault(c.id, 0L) && (now >= nextAny || nextAny - now > STAGGER)) { // the second: the game's clock went back (another world)
+            // Any ship with jets aboard (the user's, 2026-11-27: a carrier is a ship armed with jets, not jets with a ship), as missiles.
+            boolean jets = c.card.jets > 0 || MissileRacks.loaded(c.id, true) > 0;
+            if (jets && c.last != null && go && now >= nextLaunch.getOrDefault(c.id, 0L) && (now >= nextAny || nextAny - now > STAGGER)) { // the second: the game's clock went back (another world)
                 int was = launched.getOrDefault(c.id, 0), n = launch(level, c);
                 if (n > was) {
                     nextAny = now + STAGGER; // only a launch holds the others back, not a carrier with none left
@@ -345,8 +359,8 @@ final class CarrierWings {
             return null;
         }
         rafasconquest.core.SeaLanes.Ship ship = new rafasconquest.core.SeaLanes.Ship(j.body.toString(), j.x, j.z, 0, 1, 0, 0, true, size, "", "");
-        ServerSubLevel back = SableShips.assemble(level, ship, MissileRacks.TAG, SableLink.skyCraft(AirCard.FIGHTER,
-                net.minecraft.world.item.DyeColor.byId(carrier.sail), net.minecraft.world.item.DyeColor.byId(carrier.stripe)), null, j.y);
+        ServerSubLevel back = SableShips.assemble(level, ship, MissileRacks.TAG, j.parts != null ? j.parts // a hand-built jet as built
+                : SableLink.skyCraft(AirCard.FIGHTER, net.minecraft.world.item.DyeColor.byId(carrier.sail), net.minecraft.world.item.DyeColor.byId(carrier.stripe)), null, j.y);
         if (back == null) {
             return null; // something in the way: on its numbers a while longer
         }
@@ -515,12 +529,11 @@ final class CarrierWings {
     /** Launches its next fighter; how many it has launched now (none left aboard: as many as before). */
     private static int launch(ServerLevel level, AirshipLink.Craft c) {
         int n = launched.getOrDefault(c.id, 0);
-        if (n >= FIGHTERS) {
-            return n;
-        }
-        ServerSubLevel body = MissileRacks.take(level, c.id, true);
-        if (body == null && !decks.containsKey(c.id)) {
-            return n; // a test carrier with none left aboard
+        // Its jets are what it carries: every one racked aboard; a ship only numbers, its card's.
+        MissileRacks.Rack rack = MissileRacks.takeRack(level, c.id, true);
+        ServerSubLevel body = rack == null ? null : rack.taken;
+        if (body == null && (!decks.containsKey(c.id) || n >= c.card.jets)) {
+            return n; // none left aboard
         }
         launched.put(c.id, n + 1);
         Vec3 v = Airships.velocity(level, c.body);
@@ -531,6 +544,10 @@ final class CarrierWings {
         } else { // a carrier only numbers: off where it is, far (drawn as a sprite) till it flies into ticking chunks
             j = new Jet(c.id, UUID.randomUUID(), c.last.x, c.last.y + LIFT_OFF, c.last.z, 0, 0, 0);
             j.far = true;
+        }
+        if (rack != null) {
+            j.nose = rack.nose;
+            j.parts = rack.parts;
         }
         Vector3d at = new Vector3d(j.x, j.y, j.z);
         j.squad = n / SQUAD;
@@ -556,7 +573,7 @@ final class CarrierWings {
     private static void fly(ServerLevel level, Jet j, @Nullable ServerSubLevel sub, AirshipLink.Craft carrier, double dt) {
         AirCard card = AirCard.FIGHTER;
         j.age += dt;
-        Vector3d heading = sub != null ? new Quaterniond(sub.logicalPose().orientation()).transform(new Vector3d(0, 0, 1)) // its bow
+        Vector3d heading = sub != null ? new Quaterniond(sub.logicalPose().orientation()).transform(new Vector3d(Math.sin(j.nose), 0, Math.cos(j.nose))) // its nose
                 : j.vx * j.vx + j.vz * j.vz > 1e-9 ? new Vector3d(j.vx, j.vy, j.vz).normalize() : new Vector3d(0, 0, 1); // far: its way
         double speed = Math.min(card.speed, Math.sqrt(j.vx * j.vx + j.vy * j.vy + j.vz * j.vz) + card.speed * dt);
         Vector3d dir;
@@ -658,7 +675,7 @@ final class CarrierWings {
         Vector3d want = new Vector3d(j.vx, j.vy, j.vz).add(new Vector3d(j.x, j.y, j.z).sub(middle).mul(6));
         double horiz = Math.hypot(j.vx, j.vz);
         Quaterniond goal = horiz < 1e-6 ? new Quaterniond(sub.logicalPose().orientation())
-                : new Quaterniond().rotationY(Math.atan2(j.vx, j.vz)).rotateX(-Math.atan2(j.vy, horiz));
+                : new Quaterniond().rotationY(Math.atan2(j.vx, j.vz)).rotateX(-Math.atan2(j.vy, horiz)).rotateY(-j.nose); // its nose on its way
         Quaterniond turn = goal.mul(new Quaterniond(sub.logicalPose().orientation()).invert()).normalize();
         double s = turn.w < 0 ? -1 : 1;
         Vector3d axis = new Vector3d(turn.x * s, turn.y * s, turn.z * s);
@@ -684,8 +701,8 @@ final class CarrierWings {
                     .rotateX(-Math.atan2(j.vy, Math.hypot(j.vx, j.vz))), new Vec3(j.vx, j.vy, j.vz));
             return;
         }
-        fire(level, sub.logicalPose().transformPosition(MissileRacks.middle(sub), new Vector3d()), sub.logicalPose().orientation(),
-                new Vec3(j.vx, j.vy, j.vz));
+        fire(level, sub.logicalPose().transformPosition(MissileRacks.middle(sub), new Vector3d()),
+                new Quaterniond(sub.logicalPose().orientation()).rotateY(j.nose), new Vec3(j.vx, j.vy, j.vz)); // along its nose
     }
 
     /** Where on the flight {@code from}–{@code to} a round of {@code shooter}'s side passes within {@code reach} of a far enemy fighter (it has no body to strike); null if nowhere. */

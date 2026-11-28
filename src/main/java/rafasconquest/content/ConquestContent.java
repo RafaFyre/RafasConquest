@@ -66,15 +66,65 @@ public final class ConquestContent {
     public static final java.util.Map<net.minecraft.world.item.DyeColor, DeferredHolder<Block, Block>> SHIP_ARMOR =
             new java.util.EnumMap<>(net.minecraft.world.item.DyeColor.class);
     public static final java.util.List<DeferredHolder<Item, Item>> SHIP_ARMOR_ITEMS = new java.util.ArrayList<>();
+    /** A turret's place in a hand-built hull file, set by the turret items below (TurretMarkerBlock). */
+    public static final DeferredHolder<Block, Block> TURRET_MARKER = BLOCKS.register("turret_marker",
+            () -> new TurretMarkerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.DARK_OAK_PLANKS).noLootTable()));
+    /** A hand-placed Light Missile's or parked jet's place in a hull file (RackMarkerBlock). */
+    public static final DeferredHolder<Block, Block> MISSILE_MARKER = BLOCKS.register("missile_marker",
+            () -> new RackMarkerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.NETHERITE_BLOCK).noLootTable(), false));
+    public static final DeferredHolder<Block, Block> JET_MARKER = BLOCKS.register("jet_marker",
+            () -> new RackMarkerBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.WHITE_CONCRETE).noLootTable(), true));
+    /**
+     * Place a ship part on a hull being built (ShipPartItem): a Main Turret (three Big Cannons), an Autocannon Turret (two
+     * autocannons), a Light Missile, or a parked Jet.
+     */
+    public static final DeferredHolder<Item, Item> MAIN_TURRET = ITEMS.register("main_turret",
+            () -> new ShipPartItem(new Item.Properties(), f -> ShipPartItem.turret(false, f)));
+    public static final DeferredHolder<Item, Item> AUTOCANNON_TURRET = ITEMS.register("autocannon_turret",
+            () -> new ShipPartItem(new Item.Properties(), f -> ShipPartItem.turret(true, f)));
+    public static final DeferredHolder<Item, Item> MISSILE = ITEMS.register("light_missile",
+            () -> new ShipPartItem(new Item.Properties(), ShipPartItem::missile));
+    public static final DeferredHolder<Item, Item> JET = ITEMS.register("jet",
+            () -> new ShipPartItem(new Item.Properties(), ShipPartItem::jet));
+
+    /**
+     * Ship Armor trapdoors and buttons work by hand (crews go through them), with iron's sounds; the trapdoor has the
+     * spruce trapdoor's look (the user's, 2026-11-27).
+     */
+    private static final net.minecraft.world.level.block.state.properties.BlockSetType SHIP_ARMOR_SET =
+            net.minecraft.world.level.block.state.properties.BlockSetType.register(new net.minecraft.world.level.block.state.properties.BlockSetType(
+                    RafasConquest.MOD_ID + ":ship_armor", true, true, false,
+                    net.minecraft.world.level.block.state.properties.BlockSetType.PressurePlateSensitivity.MOBS,
+                    net.minecraft.world.level.block.SoundType.METAL,
+                    net.minecraft.sounds.SoundEvents.IRON_DOOR_CLOSE, net.minecraft.sounds.SoundEvents.IRON_DOOR_OPEN,
+                    net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_CLOSE, net.minecraft.sounds.SoundEvents.IRON_TRAPDOOR_OPEN,
+                    net.minecraft.sounds.SoundEvents.METAL_PRESSURE_PLATE_CLICK_OFF, net.minecraft.sounds.SoundEvents.METAL_PRESSURE_PLATE_CLICK_ON,
+                    net.minecraft.sounds.SoundEvents.STONE_BUTTON_CLICK_OFF, net.minecraft.sounds.SoundEvents.STONE_BUTTON_CLICK_ON));
 
     static {
+        // Each dye's block, wall, fence, trapdoor, bars, button, stairs and slab, all but the button with obsidian's stats.
         for (net.minecraft.world.item.DyeColor dye : net.minecraft.world.item.DyeColor.values()) {
-            String id = dye.getName() + "_ship_armor_block";
-            DeferredHolder<Block, Block> block = BLOCKS.register(id, () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.OBSIDIAN)
-                    .sound(net.minecraft.world.level.block.SoundType.METAL).mapColor(dye)));
+            String id = dye.getName() + "_ship_armor";
+            java.util.function.Supplier<BlockBehaviour.Properties> armour = () -> BlockBehaviour.Properties.ofFullCopy(Blocks.OBSIDIAN)
+                    .sound(net.minecraft.world.level.block.SoundType.METAL).mapColor(dye);
+            DeferredHolder<Block, Block> block = BLOCKS.register(id + "_block", () -> new Block(armour.get()));
             SHIP_ARMOR.put(dye, block);
-            SHIP_ARMOR_ITEMS.add(ITEMS.register(id, () -> new BlockItem(block.get(), new Item.Properties())));
+            shipArmorItem(block);
+            shipArmorItem(BLOCKS.register(id + "_wall", () -> new net.minecraft.world.level.block.WallBlock(armour.get().forceSolidOn())));
+            shipArmorItem(BLOCKS.register(id + "_fence", () -> new net.minecraft.world.level.block.FenceBlock(armour.get())));
+            shipArmorItem(BLOCKS.register(id + "_trapdoor", () -> new net.minecraft.world.level.block.TrapDoorBlock(SHIP_ARMOR_SET,
+                    armour.get().noOcclusion().isValidSpawn(Blocks::never))));
+            shipArmorItem(BLOCKS.register(id + "_bars", () -> new net.minecraft.world.level.block.IronBarsBlock(armour.get().noOcclusion())));
+            // A button's own reach and feel: obsidian's hardness would make it a chore to break.
+            shipArmorItem(BLOCKS.register(id + "_button", () -> new net.minecraft.world.level.block.ButtonBlock(SHIP_ARMOR_SET, 20,
+                    BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BUTTON).sound(net.minecraft.world.level.block.SoundType.METAL).mapColor(dye))));
+            shipArmorItem(BLOCKS.register(id + "_stairs", () -> new net.minecraft.world.level.block.StairBlock(block.get().defaultBlockState(), armour.get())));
+            shipArmorItem(BLOCKS.register(id + "_slab", () -> new net.minecraft.world.level.block.SlabBlock(armour.get())));
         }
+    }
+
+    private static void shipArmorItem(DeferredHolder<Block, Block> block) {
+        SHIP_ARMOR_ITEMS.add(ITEMS.register(block.getId().getPath(), () -> new BlockItem(block.get(), new Item.Properties())));
     }
     /** Raw levitite, mined from the ore; Create crushes it to dust, which mixes into Aeronautics' levitite blend. */
     public static final DeferredHolder<Item, Item> RAW_LEVITITE = ITEMS.register("raw_levitite", () -> new Item(new Item.Properties()));
@@ -128,6 +178,14 @@ public final class ConquestContent {
             () -> new HelmBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).mapColor(net.minecraft.world.level.material.MapColor.COLOR_RED)));
     public static final DeferredHolder<Item, Item> HELM_ITEM = ITEMS.register("helm",
             () -> new BlockItem(HELM.get(), new Item.Properties()));
+    /**
+     * The Levitite Age Ship Helm: a green Helm (the user's, 2026-11-27). In a hand-built hull file its front is the bow,
+     * so the hull is turned to match however it was built (ShipHulls.read).
+     */
+    public static final DeferredHolder<Block, Block> LEVITITE_HELM = BLOCKS.register("levitite_helm",
+            () -> new HelmBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).mapColor(net.minecraft.world.level.material.MapColor.COLOR_GREEN)));
+    public static final DeferredHolder<Item, Item> LEVITITE_HELM_ITEM = ITEMS.register("levitite_helm",
+            () -> new BlockItem(LEVITITE_HELM.get(), new Item.Properties()));
     /** The Throne Seat: where court is held ({@link ThroneBlock}). */
     public static final DeferredHolder<Block, Block> THRONE = BLOCKS.register("throne",
             () -> new ThroneBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS).noOcclusion()));
@@ -262,6 +320,10 @@ public final class ConquestContent {
                 output.accept(LEVITITE_DUST.get());
                 output.accept(THRUSTER_ITEM.get());
                 SHIP_ARMOR_ITEMS.forEach(armor -> output.accept(armor.get()));
+                output.accept(MAIN_TURRET.get());
+                output.accept(AUTOCANNON_TURRET.get());
+                output.accept(MISSILE.get());
+                output.accept(JET.get());
                 output.accept(GRAND_STRATEGY_ITEM.get());
                 output.accept(STRATEGY_BOARD_ITEM.get());
                 output.accept(GRAVEL_SLAB_ITEM.get());
@@ -271,6 +333,7 @@ public final class ConquestContent {
                 output.accept(OAR_LEFT_ITEM.get());
                 output.accept(OAR_RIGHT_ITEM.get());
                 output.accept(HELM_ITEM.get());
+                output.accept(LEVITITE_HELM_ITEM.get());
                 output.accept(THRONE_ITEM.get());
                 output.accept(MEDIUM_CANNON_ITEM.get());
                 SHIP_ENGINE_ITEMS.values().forEach(i -> output.accept(i.get()));

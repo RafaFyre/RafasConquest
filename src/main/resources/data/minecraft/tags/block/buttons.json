@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    "rafasconquest:white_ship_armor_button",
+    "rafasconquest:orange_ship_armor_button",
+    "rafasconquest:magenta_ship_armor_button",
+    "rafasconquest:light_blue_ship_armor_button",
+    "rafasconquest:yellow_ship_armor_button",
+    "rafasconquest:lime_ship_armor_button",
+    "rafasconquest:pink_ship_armor_button",
+    "rafasconquest:gray_ship_armor_button",
+    "rafasconquest:light_gray_ship_armor_button",
+    "rafasconquest:cyan_ship_armor_button",
+    "rafasconquest:purple_ship_armor_button",
+    "rafasconquest:blue_ship_armor_button",
+    "rafasconquest:brown_ship_armor_button",
+    "rafasconquest:green_ship_armor_button",
+    "rafasconquest:red_ship_armor_button",
+    "rafasconquest:black_ship_armor_button"
+  ]
+}

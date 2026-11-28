@@ -252,6 +252,15 @@ public final class ShipHulls {
         String gun =rafasconquest.battle.Machine.MEDIUM_CANNON.id;
         List<String> right = new ArrayList<>(), left = new ArrayList<>(), bow = new ArrayList<>();
         List<SeaLanes.Size.Post> posts = new ArrayList<>();
+        SeaLanes.Size built = SeaLanes.Size.byId(card.hull);
+        if (built != null && handBuilt(card.hull)) {
+            fitHandBuilt(hull(built, false), turrets(built), gun, right, left, bow, posts);
+            size.gunsRight = List.copyOf(right);
+            size.gunsLeft = List.copyOf(left);
+            size.gunsBow = List.copyOf(bow);
+            size.posts = List.copyOf(posts);
+            return;
+        }
         boolean styled = !card.style.isEmpty(); // a broadside's or turreted ship's autocannons are built and crewed too
         for (rafasconquest.battle.AirGuns.Gun g : rafasconquest.battle.AirGuns.of(card)) {
             if (!g.big() && !styled) {
@@ -283,6 +292,49 @@ public final class ShipHulls {
         size.gunsLeft = List.copyOf(left);
         size.gunsBow = List.copyOf(bow);
         size.posts = List.copyOf(posts);
+    }
+
+    /**
+     * A hand-built hull's guns in the battle's numbers, from its own Big Cannons mounts: a deck gun on the side it faces
+     * (over the bow, or aft or abeam on both sides), a turret's on both sides as it turns; an autocannon (its gun two over
+     * its mount is one) as an Autocannon. Two posts behind each deck gun, and a turret's two at its gun nearest its marker.
+     */
+    static void fitHandBuilt(List<Part> hull, List<Turret> turrets, String gun, List<String> right, List<String> left,
+                             List<String> bow, List<SeaLanes.Size.Post> posts) {
+        Map<Long, Part> at = new java.util.HashMap<>();
+        hull.forEach(p -> at.put(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z()), p));
+        Map<Turret, Part> nearest = new java.util.HashMap<>();
+        for (Part p : hull) {
+            if (!mount(p.state())) {
+                continue;
+            }
+            Part above = at.get(net.minecraft.core.BlockPos.asLong(p.x(), p.y() + 2, p.z()));
+            boolean auto = above != null && BuiltInRegistries.BLOCK.getKey(above.state().getBlock()).getPath().contains("autocannon");
+            String engine = auto ? rafasconquest.battle.Machine.AUTOCANNON.id : gun;
+            Direction along = p.state().hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
+                    ? p.state().getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING) : Direction.SOUTH;
+            Turret on = turrets.stream().filter(t -> t.cells().contains(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z()))).findFirst().orElse(null);
+            if (on != null) {
+                right.add(engine);
+                left.add(engine);
+                Part was = nearest.get(on);
+                if (was == null || Math.abs(p.x() - on.x()) + Math.abs(p.z() - on.z()) < Math.abs(was.x() - on.x()) + Math.abs(was.z() - on.z())) {
+                    nearest.put(on, p);
+                }
+                continue;
+            }
+            switch (along) {
+                case SOUTH -> bow.add(engine);
+                case EAST -> left.add(engine); // +x is its left
+                case WEST -> right.add(engine);
+                default -> { // aft: either side's numbers
+                    right.add(engine);
+                    left.add(engine);
+                }
+            }
+            airPosts(posts, p.x(), p.y(), p.z(), along, auto ? "" : gun);
+        }
+        nearest.forEach((t, p) -> airPosts(posts, p.x(), p.y(), p.z(), t.facing(), t.auto() ? "" : gun));
     }
 
     /** A gun's two posts, its mount at (x, mountY, z) pointing {@code along}: its gunner two behind it, his loader beside him. */
@@ -365,13 +417,278 @@ public final class ShipHulls {
         BYTES.clear();
         MADE.clear();
         BATTLE.clear();
+        TURRETS.clear();
+        RACKS.clear();
+        HAND_BUILT.clear();
     }
 
     private static void put(String name, byte[] bytes) throws IOException {
         List<SeaLanes.Size.Post> posts = new ArrayList<>();
-        FILES.put(name, read(NbtIo.readCompressed(new ByteArrayInputStream(bytes), NbtAccounter.unlimitedHeap()), posts));
+        List<Part> parts = read(NbtIo.readCompressed(new ByteArrayInputStream(bytes), NbtAccounter.unlimitedHeap()), posts);
+        FILES.put(name, parts);
         POSTS.put(name, List.copyOf(posts));
         BYTES.put(name, bytes);
+        List<Turret> turrets = turretsOf(parts, name);
+        TURRETS.put(name, turrets);
+        List<Rack> racks = racksOf(parts, name);
+        RACKS.put(name, racks);
+        if (!turrets.isEmpty() || !racks.isEmpty() || parts.stream().anyMatch(p -> mount(p.state()))) {
+            HAND_BUILT.add(name);
+        }
+    }
+
+    /**
+     * A turret in a hand-built hull file (the user's, 2026-11-27): its {@link rafasconquest.content.TurretMarkerBlock} at
+     * (x, y, z), the middle of its floor and the point it turns about; which way its guns point at rest; a main or an
+     * autocannon turret; and its blocks' cells, every block joined to its marker at or above the marker's height.
+     */
+    public record Turret(int x, int y, int z, Direction facing, boolean auto, Set<Long> cells) {
+        /** Its guns' rest bearing from its ship's bow, as {@code bridge.AirTurrets} takes it (0 forward, pi aft, +x its left). */
+        public double restYaw() {
+            return Math.atan2(facing.getStepX(), facing.getStepZ());
+        }
+    }
+
+    /** Hull files' turrets, by file name; and the files built armed by hand (turrets, racks or Big Cannons of their own). */
+    private static final Map<String, List<Turret>> TURRETS = new ConcurrentHashMap<>();
+    private static final Set<String> HAND_BUILT = ConcurrentHashMap.newKeySet();
+    /** More blocks than any turret holds: a fill this big has run into the hull (no air gap round the turret). */
+    static final int MOST_TURRET_BLOCKS = 6000;
+
+    /** Each Turret Marker's turret in {@code parts} ({@link #fill}). */
+    static List<Turret> turretsOf(List<Part> parts, String file) {
+        Map<Long, Part> at = cells(parts);
+        List<Turret> out = new ArrayList<>();
+        for (Part marker : parts) {
+            if (marker.state().getBlock() instanceof rafasconquest.content.TurretMarkerBlock) {
+                boolean auto = marker.state().getValue(rafasconquest.content.TurretMarkerBlock.AUTO);
+                Set<Long> cells = fill(at, marker, file, auto ? "an autocannon turret" : "a main turret", false);
+                if (cells != null) {
+                    out.add(new Turret(marker.x(), marker.y(), marker.z(),
+                            marker.state().getValue(rafasconquest.content.TurretMarkerBlock.FACING), auto, cells));
+                }
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    /**
+     * Each Missile or Jet Marker's rack in {@code parts}. A jet is what its builder built (the user's, 2026-11-27: it keeps
+     * its build, as a turret does), flood-filled with its corners ({@link #fill}); a missile's placeholder is the cells its
+     * shape fills there ({@link #missileParts}), the real one built there at spawn.
+     */
+    static List<Rack> racksOf(List<Part> parts, String file) {
+        Map<Long, Part> at = cells(parts);
+        List<Rack> out = new ArrayList<>();
+        for (Part marker : parts) {
+            if (marker.state().getBlock() instanceof rafasconquest.content.RackMarkerBlock rack) {
+                Rack where = new Rack(marker.x(), marker.y(), marker.z(),
+                        marker.state().getValue(rafasconquest.content.RackMarkerBlock.FACING), rack.jet, Set.of());
+                Set<Long> cells;
+                if (rack.jet) {
+                    cells = fill(at, marker, file, "a jet", true);
+                    if (cells == null) {
+                        continue;
+                    }
+                } else {
+                    cells = new HashSet<>();
+                    for (Part p : missileParts(where)) {
+                        long cell = net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z());
+                        if (at.containsKey(cell)) {
+                            cells.add(cell);
+                        }
+                    }
+                }
+                out.add(new Rack(where.x(), where.y(), where.z(), where.facing(), rack.jet, Set.copyOf(cells)));
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    private static Map<Long, Part> cells(List<Part> parts) {
+        Map<Long, Part> at = new java.util.HashMap<>();
+        parts.forEach(p -> at.put(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z()), p));
+        return at;
+    }
+
+    /** A block's six face neighbours, and all 26 (edges and corners too: a jet's tailplanes touch it only at corners). */
+    private static final int[][] FACES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    private static final int[][] AROUND = java.util.stream.IntStream.range(0, 27).filter(i -> i != 13)
+            .mapToObj(i -> new int[]{i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1}).toArray(int[][]::new);
+
+    /**
+     * The blocks a marker stands for (a turret, a jet): flood-filled from it (faces touching, or with {@code corners} edges
+     * and corners too) through every block at or above its height, so it is whatever its builder made it, of any size. One
+     * that runs into another marker, a helm, or past {@link #MOST_TURRET_BLOCKS} (it touches the hull: it needs a block of
+     * air round it) stays part of the hull: null, logged.
+     */
+    @org.jetbrains.annotations.Nullable
+    private static Set<Long> fill(Map<Long, Part> at, Part marker, String file, String what, boolean corners) {
+        Set<Long> cells = new HashSet<>();
+        java.util.ArrayDeque<Part> open = new java.util.ArrayDeque<>(List.of(marker));
+        cells.add(net.minecraft.core.BlockPos.asLong(marker.x(), marker.y(), marker.z()));
+        String fault = null;
+        while (!open.isEmpty() && fault == null) {
+            Part p = open.poll();
+            for (int[] d : corners ? AROUND : FACES) {
+                long cell = net.minecraft.core.BlockPos.asLong(p.x() + d[0], p.y() + d[1], p.z() + d[2]);
+                Part next = at.get(cell);
+                if (next == null || next.y() < marker.y() || !cells.add(cell)) {
+                    continue;
+                }
+                var block = next.state().getBlock();
+                if (block instanceof rafasconquest.content.TurretMarkerBlock || block instanceof rafasconquest.content.RackMarkerBlock) {
+                    fault = "it touches the marker at " + next.x() + "," + next.y() + "," + next.z() + ": leave a block of air between";
+                } else if (block instanceof HelmBlock) {
+                    fault = "it touches the bridge (its helm): leave a block of air round it";
+                } else if (cells.size() > MOST_TURRET_BLOCKS) {
+                    fault = "it runs into the hull (leave a block of air round it)";
+                }
+                open.add(next);
+            }
+        }
+        if (fault != null) {
+            rafasconquest.RafasConquest.LOGGER.warn("Hull {}: {} at {},{},{} stays fixed: {}", file, what, marker.x(), marker.y(), marker.z(), fault);
+            return null;
+        }
+        rafasconquest.RafasConquest.LOGGER.info("Hull {}: {} at {},{},{}, {} blocks", file, what, marker.x(), marker.y(), marker.z(), cells.size());
+        return Set.copyOf(cells);
+    }
+
+    /** Ship card {@code size}'s hand-built turrets (none for a made hull, or a file without Turret Markers). */
+    public static List<Turret> turrets(SeaLanes.Size size) {
+        return size.hull.isBlank() ? List.of() : TURRETS.getOrDefault(size.hull, List.of());
+    }
+
+    /**
+     * Whether ship card {@code sizeId}'s hull file was armed by its builder (Turret, Missile or Jet Markers, or Big Cannons of
+     * its own): its guns, turrets, missiles and jets are its own, so none are laid out for it ({@code AirGuns},
+     * {@code MissileRacks}, {@code CarrierDeck}), nor refitted to its card's calibre.
+     */
+    public static boolean handBuilt(String sizeId) {
+        SeaLanes.Size size = SeaLanes.Size.byId(sizeId);
+        return size != null && !size.hull.isBlank() && HAND_BUILT.contains(size.hull);
+    }
+
+    /** Takes each set of {@code cells}' blocks out of {@code parts} (as they are now: cased, refitted); each set's blocks. */
+    public static List<List<Part>> cut(List<Part> parts, List<Set<Long>> cells) {
+        List<List<Part>> out = new ArrayList<>();
+        for (Set<Long> c : cells) {
+            List<Part> taken = new ArrayList<>();
+            parts.removeIf(p -> c.contains(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())) && taken.add(p));
+            out.add(taken);
+        }
+        return out;
+    }
+
+    /**
+     * A rack's place in a hand-built hull file: its {@link rafasconquest.content.RackMarkerBlock} at (x, y, z), a Light
+     * Missile standing on it or (a jet) a parked jet about it, its nose {@code facing}; its cells, cut away at spawn: a
+     * missile's placeholder for the real one ({@link #missileParts}), a jet's own blocks for its body ({@link #body}).
+     */
+    public record Rack(int x, int y, int z, Direction facing, boolean jet, Set<Long> cells) {
+        /** Its nose's bearing in its ship's frame, as a turret's rest bearing ({@link Turret#restYaw}). */
+        public double nose() {
+            return Math.atan2(facing.getStepX(), facing.getStepZ());
+        }
+    }
+
+    private static final Map<String, List<Rack>> RACKS = new ConcurrentHashMap<>();
+    /** A Light Missile's height, standing on its marker (bridge.MissileRacks). */
+    public static final int MISSILE_HEIGHT = 3;
+
+    /** Ship card {@code size}'s hand-placed missiles and parked jets (none for a made hull). */
+    public static List<Rack> racks(SeaLanes.Size size) {
+        return size.hull.isBlank() ? List.of() : RACKS.getOrDefault(size.hull, List.of());
+    }
+
+    /** A Light Missile's blocks on rack {@code r}: netherite, upright from its marker. */
+    public static List<Part> missileParts(Rack r) {
+        List<Part> out = new ArrayList<>();
+        for (int y = 0; y < MISSILE_HEIGHT; y++) {
+            out.add(new Part(r.x(), r.y() + y, r.z(), Blocks.NETHERITE_BLOCK.defaultBlockState()));
+        }
+        return out;
+    }
+
+    /**
+     * A fighter facing {@code facing}, its bottom middle block (where a Jet item puts its marker) at (0, 0, 0): the lowest
+     * of its blocks nearest its middle.
+     */
+    public static List<Part> jetParts(Direction facing, DyeColor sail, DyeColor stripe) {
+        List<Part> one = FighterHull.of(sail, stripe);
+        int low = one.stream().mapToInt(Part::y).min().orElse(0);
+        Part anchor = one.stream().filter(p -> p.y() == low)
+                .min(java.util.Comparator.comparingInt(p -> Math.abs(p.x()) + Math.abs(p.z()))).orElseThrow();
+        return turned(one.stream().map(p -> new Part(p.x() - anchor.x(), p.y() - low, p.z() - anchor.z(), p.state())).toList(), facing);
+    }
+
+    /** The first {@code count} of {@code racks} that are jets (or missiles). */
+    public static List<Rack> pick(List<Rack> racks, boolean jets, int count) {
+        return racks.stream().filter(r -> r.jet() == jets).limit(count).toList();
+    }
+
+    /**
+     * Rack {@code r}'s body's blocks: a missile's built new on its marker; a jet's own, as its builder built it, from {@code
+     * cut} (each of {@code racks}' blocks as {@link #cut} took them, in order).
+     */
+    public static List<Part> body(Rack r, List<Rack> racks, List<List<Part>> cut) {
+        return r.jet() ? cut.get(racks.indexOf(r)) : missileParts(r);
+    }
+
+    /**
+     * A hand-built hull as drawn whole (a battle's craft, or far off): its missiles' placeholders swapped for them, and its
+     * jets past the first {@code jets} (those parked) taken away. Nothing for any other hull.
+     */
+    public static void dressRacks(List<Part> parts, SeaLanes.Size size, int jets) {
+        List<Rack> racks = racks(size);
+        List<List<Part>> cut = cut(parts, racks.stream().map(Rack::cells).toList());
+        pick(racks, false, Integer.MAX_VALUE).forEach(r -> parts.addAll(missileParts(r)));
+        pick(racks, true, jets).forEach(r -> parts.addAll(body(r, racks, cut)));
+    }
+
+    /** {@code parts} moved so their middle across and along is (0, 0) and their lowest at y 0: a body built on its own. */
+    public static List<Part> centred(List<Part> parts) {
+        int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+        for (Part p : parts) {
+            minX = Math.min(minX, p.x());
+            maxX = Math.max(maxX, p.x());
+            minY = Math.min(minY, p.y());
+            minZ = Math.min(minZ, p.z());
+            maxZ = Math.max(maxZ, p.z());
+        }
+        int dx = (minX + maxX) / 2, dy = minY, dz = (minZ + maxZ) / 2;
+        return parts.stream().map(p -> new Part(p.x() - dx, p.y() - dy, p.z() - dz, p.state())).toList();
+    }
+
+    /**
+     * {@code parts} built facing south (bow +z) turned to face {@code facing}, as {@link #read} turns a hull: each quarter
+     * clockwise takes (x, z) to (-z, x), facing blocks turned with them.
+     */
+    public static List<Part> turned(List<Part> parts, Direction facing) {
+        net.minecraft.world.level.block.Rotation turn = switch (facing) {
+            case WEST -> net.minecraft.world.level.block.Rotation.CLOCKWISE_90;
+            case NORTH -> net.minecraft.world.level.block.Rotation.CLOCKWISE_180;
+            case EAST -> net.minecraft.world.level.block.Rotation.COUNTERCLOCKWISE_90;
+            default -> net.minecraft.world.level.block.Rotation.NONE;
+        };
+        List<Part> out = new ArrayList<>();
+        for (Part p : parts) {
+            int x = p.x(), z = p.z();
+            for (int i = 0; i < turn.ordinal(); i++) {
+                int was = x;
+                x = -z;
+                z = was;
+            }
+            out.add(new Part(x, p.y(), z, p.state().rotate(turn)));
+        }
+        return out;
+    }
+
+    /** A Big Cannons mount (a Big Cannon's or an autocannon's). */
+    public static boolean mount(BlockState state) {
+        var key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        return "createbigcannons".equals(key.getNamespace()) && key.getPath().equals("cannon_mount");
     }
 
     /**
@@ -386,7 +703,7 @@ public final class ShipHulls {
         ListTag size = tag.getList("size", Tag.TAG_INT);
         int sx = size.getInt(0);
         int sz = size.getInt(2);
-        boolean turn = sx > sz;
+        net.minecraft.world.level.block.Rotation turn = turn(tag, palette, sx, sz);
         List<Part> parts = new ArrayList<>();
         for (Tag t : tag.getList("blocks", Tag.TAG_COMPOUND)) {
             CompoundTag b = (CompoundTag) t;
@@ -397,18 +714,41 @@ public final class ShipHulls {
             ListTag pos = b.getList("pos", Tag.TAG_INT);
             int x = pos.getInt(0) - sx / 2;
             int z = pos.getInt(2) - sz / 2;
+            // Quarter turns clockwise (not a mirror), (x, z) to (-z, x) each, so facing blocks turn with the hull.
+            for (int i = 0; i < turn.ordinal(); i++) {
+                int was = x;
+                x = -z;
+                z = was;
+            }
             if (state.getBlock() instanceof MarkerBlock) {
                 int count = b.contains("nbt") ? MarkerSpec.load(b.getCompound("nbt").getCompound("marker")).count() : 1;
                 for (int i = 0; i < Math.max(1, count); i++) {
-                    posts.add(turn ? new SeaLanes.Size.Post(-z, pos.getInt(1), x, "") : new SeaLanes.Size.Post(x, pos.getInt(1), z, ""));
+                    posts.add(new SeaLanes.Size.Post(x, pos.getInt(1), z, ""));
                 }
                 continue;
             }
-            // A quarter turn (not a mirror), so stairs, artillery and other facing blocks turn with the hull.
-            parts.add(turn ? new Part(-z, pos.getInt(1), x, state.rotate(net.minecraft.world.level.block.Rotation.CLOCKWISE_90))
-                    : new Part(x, pos.getInt(1), z, state));
+            parts.add(new Part(x, pos.getInt(1), z, state.rotate(turn)));
         }
         return parts.isEmpty() ? made(SeaLanes.Size.MEDIUM, true) : List.copyOf(parts);
+    }
+
+    /**
+     * How a hull file is turned to sail bow +z: so its Helm (red or the Levitite Age's green) faces the bow, the way its
+     * builder set it (the user's, 2026-11-27); with no helm, a quarter turn if it is longer east to west than north to south.
+     */
+    static net.minecraft.world.level.block.Rotation turn(CompoundTag tag, List<BlockState> palette, int sx, int sz) {
+        for (Tag t : tag.getList("blocks", Tag.TAG_COMPOUND)) {
+            BlockState state = palette.get(((CompoundTag) t).getInt("state"));
+            if (state.getBlock() instanceof HelmBlock) {
+                return switch (HelmBlock.front(state)) {
+                    case EAST -> net.minecraft.world.level.block.Rotation.CLOCKWISE_90;
+                    case NORTH -> net.minecraft.world.level.block.Rotation.CLOCKWISE_180;
+                    case WEST -> net.minecraft.world.level.block.Rotation.COUNTERCLOCKWISE_90;
+                    default -> net.minecraft.world.level.block.Rotation.NONE;
+                };
+            }
+        }
+        return sx > sz ? net.minecraft.world.level.block.Rotation.CLOCKWISE_90 : net.minecraft.world.level.block.Rotation.NONE;
     }
 
     /** Parts as a structure file's tag, the keel at y 0, centred as {@link #read} centres them back. */

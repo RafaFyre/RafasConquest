@@ -177,7 +177,8 @@ final class SkyShips {
         }
         List<rafasconquest.battle.AirGuns.Turret> turrets = armed ? rafasconquest.battle.AirGuns.turrets(card) : List.of();
         boolean carrier = card.kind == rafasconquest.battle.AirCard.Kind.CARRIER; // gunless: its fighters fight for it
-        if (armed && guns.isEmpty() && turrets.isEmpty() && !carrier) {
+        boolean handBuilt = ShipHulls.handBuilt(card.hull); // its guns and turrets are its hull file's own
+        if (armed && guns.isEmpty() && turrets.isEmpty() && !carrier && !handBuilt) {
             return card.id + " has no Big Cannon in its layout";
         }
         if (armed && !carrier && CannonLink.bigCannon(0, ShipHulls.DECK + 1, 0, net.minecraft.core.Direction.SOUTH).isEmpty()) {
@@ -186,28 +187,51 @@ final class SkyShips {
         // Its hull, guns and balloon (hung over it on chains clear of the guns' swing, or under its keel).
         rafasconquest.style.AirBalloons.Style balloon = rafasconquest.style.AirBalloons.style(card.balloon);
         List<ShipHulls.Part> parts = new java.util.ArrayList<>(SableLink.outfit(size, guns, turrets, card.balloon, armed ? DyeColor.WHITE : DyeColor.GRAY, DyeColor.RED));
-        if (carrier) {
+        if (carrier && !handBuilt) { // a hand-built carrier's flight deck is its builder's
             parts = rafasconquest.style.CarrierDeck.lay(parts);
         }
         if (balloon == rafasconquest.style.AirBalloons.Style.LEVITITE) {
             SableLink.encase(parts, armed ? DyeColor.WHITE : DyeColor.GRAY); // as a battle's levitite craft are (SableLink.skyCraft)
         }
         SeaLanes.Ship ship = new SeaLanes.Ship("test-" + ++tests, x, z, Math.sin(yaw), Math.cos(yaw), 0, 0, true, size, "", "");
+        parts = new java.util.ArrayList<>(parts); // cut takes its turrets, missiles and jets out of it
         // Its turrets are built on it, then each made a body of its own (AirTurrets).
-        // Its Light Missiles upright in their deck cells, and a carrier's fighters parked on its deck, each a body of its own too (MissileRacks).
-        List<List<ShipHulls.Part>> missiles = armed && card.levitite() ? MissileRacks.parts(card, parts) : List.of();
-        List<List<ShipHulls.Part>> fighters = armed && carrier ? rafasconquest.style.CarrierDeck.fighters(CarrierWings.FIGHTERS, DyeColor.WHITE, DyeColor.RED) : List.of();
-        List<List<ShipHulls.Part>> loose = new java.util.ArrayList<>(turrets.stream().map(SableLink::turret).toList());
+        // Its Light Missiles upright in their deck cells, and a carrier's fighters parked on its deck, each a body of its own
+        // too (MissileRacks): a hand-built hull's where its builder placed them, their placeholders cut away.
+        // A hand-built ship's jets are its builder's own builds, every one it carries; a made carrier's its card's, on its deck.
+        List<ShipHulls.Rack> racks = armed ? ShipHulls.racks(size) : List.of();
+        List<List<ShipHulls.Part>> rackParts = ShipHulls.cut(parts, racks.stream().map(ShipHulls.Rack::cells).toList());
+        List<ShipHulls.Rack> jetRacks = ShipHulls.pick(racks, true, Integer.MAX_VALUE);
+        List<List<ShipHulls.Part>> missiles = !armed ? List.of() : handBuilt
+                ? ShipHulls.pick(racks, false, Integer.MAX_VALUE).stream().map(r -> ShipHulls.body(r, racks, rackParts)).toList()
+                : card.levitite() ? MissileRacks.parts(card, parts) : List.of();
+        List<List<ShipHulls.Part>> fighters = !armed ? List.of() : handBuilt ? jetRacks.stream().map(r -> ShipHulls.body(r, racks, rackParts)).toList()
+                : card.jets > 0 ? rafasconquest.style.CarrierDeck.fighters(card.jets, DyeColor.WHITE, DyeColor.RED) : List.of();
+        // A hand-built hull's turrets cut out of it as they now are (cased in its colours); a laid-out one's built apart.
+        List<ShipHulls.Turret> builtTurrets = armed ? ShipHulls.turrets(size) : List.of();
+        List<List<ShipHulls.Part>> turretParts = builtTurrets.isEmpty() ? turrets.stream().map(SableLink::turret).toList()
+                : ShipHulls.cut(parts, builtTurrets.stream().map(ShipHulls.Turret::cells).toList());
+        List<Double> restYaws = builtTurrets.isEmpty()
+                ? turrets.stream().map(t -> t.facing() == rafasconquest.battle.AirGuns.Facing.AFT ? Math.PI : 0.0).toList()
+                : builtTurrets.stream().map(ShipHulls.Turret::restYaw).toList();
+        int gunCount = (int) java.util.stream.Stream.concat(parts.stream(), turretParts.stream().flatMap(List::stream))
+                .filter(p -> ShipHulls.mount(p.state())).count();
+        List<List<ShipHulls.Part>> loose = new java.util.ArrayList<>(turretParts);
         loose.addAll(missiles);
         loose.addAll(fighters);
         List<ServerSubLevel> looseBodies = new java.util.ArrayList<>();
         ServerSubLevel sub = SableShips.assemble(level, ship, TEST_TAG, parts, null, y, loose, looseBodies);
-        List<ServerSubLevel> turretBodies = looseBodies.subList(0, Math.min(turrets.size(), looseBodies.size()));
+        List<ServerSubLevel> turretBodies = looseBodies.subList(0, Math.min(turretParts.size(), looseBodies.size()));
         int racked = 0, parked = 0;
-        for (int i = turrets.size(); sub != null && i < looseBodies.size(); i++) {
+        for (int i = turretParts.size(); sub != null && i < looseBodies.size(); i++) {
             if (looseBodies.get(i) != null) {
-                boolean fighter = i >= turrets.size() + missiles.size();
-                MissileRacks.add(level, sub, looseBodies.get(i), sub.getUniqueId(), ship.id() + "@" + i, fighter);
+                boolean fighter = i >= turretParts.size() + missiles.size();
+                int jet = i - turretParts.size() - missiles.size(); // a hand-built jet keeps its nose and its build
+                if (fighter && jet < jetRacks.size() && handBuilt) {
+                    MissileRacks.add(level, sub, looseBodies.get(i), sub.getUniqueId(), ship.id() + "@" + i, true, jetRacks.get(jet).nose(), fighters.get(jet));
+                } else {
+                    MissileRacks.add(level, sub, looseBodies.get(i), sub.getUniqueId(), ship.id() + "@" + i, fighter);
+                }
                 if (fighter) {
                     parked++;
                 } else {
@@ -233,14 +257,13 @@ final class SkyShips {
                         : net.minecraft.core.Direction.SOUTH;
                 BigGuns.add(level, sub.getUniqueId(), mount, along, card);
             }
-            for (int i = 0; i < turrets.size(); i++) {
+            for (int i = 0; i < turretBodies.size(); i++) {
                 ServerSubLevel turret = turretBodies.get(i);
                 if (turret == null) {
                     fitted.add("Turret " + (i + 1) + " NOT built");
                     continue;
                 }
-                AirTurrets.Turret t = AirTurrets.add(level, sub, turret, ship.id() + "#" + i,
-                        turrets.get(i).facing() == rafasconquest.battle.AirGuns.Facing.AFT ? Math.PI : 0, card.turretTurn);
+                AirTurrets.Turret t = AirTurrets.add(level, sub, turret, ship.id() + "#" + i, restYaws.get(i), card.turretTurn);
                 BoundingBox3ic tb = turret.getPlot().getBoundingBox();
                 List<net.minecraft.core.BlockPos> mounts = new java.util.ArrayList<>();
                 fitted.addAll(CannonLink.fit(level, new net.minecraft.core.BlockPos(tb.minX(), tb.minY(), tb.minZ()),
@@ -255,7 +278,6 @@ final class SkyShips {
                 assembled.addAll(mounts);
             }
         }
-        int gunCount = guns.size() + turrets.stream().mapToInt(t -> t.gunXs().length).sum();
         place(sub, x, y, z, yaw);
         AirshipLink.Craft craft = new AirshipLink.Craft(sub.getUniqueId(), card, 0); // built bow to +z
         craft.board = board;
@@ -272,8 +294,8 @@ final class SkyShips {
         }
         List<String> failed = fitted.stream().filter(s -> s.contains("NOT")).toList();
         return "Spawned " + name + ": " + assembled.size() + " of " + gunCount + " guns assembled and crewed"
-                + (turrets.isEmpty() ? "" : ", " + turretBodies.stream().filter(java.util.Objects::nonNull).count() + " of " + turrets.size() + " turrets")
-                + (missiles.isEmpty() ? "" : ", " + racked + " of " + card.missiles + " missiles racked")
+                + (turretParts.isEmpty() ? "" : ", " + turretBodies.stream().filter(java.util.Objects::nonNull).count() + " of " + turretParts.size() + " turrets")
+                + (missiles.isEmpty() ? "" : ", " + racked + " of " + (handBuilt ? missiles.size() : card.missiles) + " missiles racked")
                 + (fighters.isEmpty() ? "" : ", " + parked + " of " + fighters.size() + " fighters on deck")
                 + (failed.isEmpty() ? "" : ". " + String.join("; ", failed))
                 + (board == null ? ". No Strategy Board near: it answers only to commands" : ". It answers to the Strategy Board at " + board.toShortString());

@@ -278,6 +278,7 @@ public final class UnitCards {
         c.missiles = Math.max(0, (int) num(o, "missiles", c.missiles));
         c.aaMissiles = Math.max(0, (int) num(o, "aa_missiles", c.aaMissiles));
         c.flares = Math.max(0, (int) num(o, "flares", c.flares));
+        c.jets = Math.max(0, (int) num(o, "jets", c.kind == AirCard.Kind.CARRIER ? rafasconquest.style.CarrierDeck.SLOTS.length : c.jets));
         c.groundDamage = Math.max(0, num(o, "ground_damage", c.groundDamage));
         c.groundReload = Math.max(0.5, num(o, "ground_reload", c.groundReload));
         c.groundShells = Math.max(0, (int) num(o, "ground_shells", c.groundShells));

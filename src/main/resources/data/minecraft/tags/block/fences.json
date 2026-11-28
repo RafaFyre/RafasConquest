@@ -1,0 +1,21 @@
+{
+  "replace": false,
+  "values": [
+    "rafasconquest:white_ship_armor_fence",
+    "rafasconquest:orange_ship_armor_fence",
+    "rafasconquest:magenta_ship_armor_fence",
+    "rafasconquest:light_blue_ship_armor_fence",
+    "rafasconquest:yellow_ship_armor_fence",
+    "rafasconquest:lime_ship_armor_fence",
+    "rafasconquest:pink_ship_armor_fence",
+    "rafasconquest:gray_ship_armor_fence",
+    "rafasconquest:light_gray_ship_armor_fence",
+    "rafasconquest:cyan_ship_armor_fence",
+    "rafasconquest:purple_ship_armor_fence",
+    "rafasconquest:blue_ship_armor_fence",
+    "rafasconquest:brown_ship_armor_fence",
+    "rafasconquest:green_ship_armor_fence",
+    "rafasconquest:red_ship_armor_fence",
+    "rafasconquest:black_ship_armor_fence"
+  ]
+}

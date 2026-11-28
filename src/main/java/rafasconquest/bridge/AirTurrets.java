@@ -74,6 +74,20 @@ final class AirTurrets {
         return new Vector3d(box.minX(), box.minY(), box.minZ());
     }
 
+    /**
+     * Where a turret turns, in its plot: under the middle of its Turret Marker (a hand-built one's, of any shape: the user's,
+     * 2026-11-27), else the middle of its floor's underside.
+     */
+    private static Vector3d pivot(ServerLevel level, ServerSubLevel sub) {
+        BoundingBox3ic box = sub.getPlot().getBoundingBox();
+        for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            if (level.getBlockState(pos).getBlock() instanceof rafasconquest.content.TurretMarkerBlock) {
+                return new Vector3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            }
+        }
+        return floorMiddle(sub);
+    }
+
     /** The middle of its floor's underside, in its plot: a turret is built square about it. */
     private static Vector3d floorMiddle(ServerSubLevel sub) {
         BoundingBox3ic box = sub.getPlot().getBoundingBox();
@@ -85,7 +99,7 @@ final class AirTurrets {
      * the airship {@code hull} is, pointing {@code restYaw} from its bow at rest. What it is.
      */
     static Turret add(ServerLevel level, ServerSubLevel hull, ServerSubLevel body, String key, double restYaw, double turnDegrees) {
-        Vector3d own = floorMiddle(body);
+        Vector3d own = pivot(level, body);
         Vector3d world = body.logicalPose().transformPosition(own, new Vector3d());
         Vector3d onHull = hull.logicalPose().transformPositionInverse(world, new Vector3d()).sub(min(hull));
         Turret t = new Turret(hull.getUniqueId(), key, restYaw, Math.toRadians(turnDegrees), onHull, own.sub(min(body), new Vector3d()), body.getUniqueId());

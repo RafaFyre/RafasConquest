@@ -55,6 +55,9 @@ public final class AirGuns {
      * Card {@code card}'s guns: a broadside card's from its hull ({@link #broadside}), any other's by its id ({@link #of(String)}).
      */
     public static List<Gun> of(AirCard card) {
+        if (rafasconquest.style.ShipHulls.handBuilt(card.hull)) {
+            return List.of(); // its builder's own guns are in its hull file
+        }
         rafasconquest.core.SeaLanes.Size size = rafasconquest.core.SeaLanes.Size.byId(card.hull);
         if (size != null && "turreted".equals(card.style)) {
             return turreted(size.length, size.width, turretCount(card)).guns();
@@ -146,7 +149,7 @@ public final class AirGuns {
     /** Card {@code card}'s turrets (none unless turreted). */
     public static List<Turret> turrets(AirCard card) {
         rafasconquest.core.SeaLanes.Size size = rafasconquest.core.SeaLanes.Size.byId(card.hull);
-        return size != null && "turreted".equals(card.style) ? turreted(size.length, size.width, turretCount(card)).turrets() : List.of();
+        return size != null && "turreted".equals(card.style) && !rafasconquest.style.ShipHulls.handBuilt(card.hull) ? turreted(size.length, size.width, turretCount(card)).turrets() : List.of();
     }
 
     /** How many turrets a turreted card carries (the user's, 2026-11-25): large 5, medium 3, light (a gunboat) 2. */

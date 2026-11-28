@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/slab_top",
+  "textures": {
+    "bottom": "rafasconquest:block/white_ship_armor_block",
+    "side": "rafasconquest:block/white_ship_armor_block",
+    "top": "rafasconquest:block/white_ship_armor_block"
+  }
+}

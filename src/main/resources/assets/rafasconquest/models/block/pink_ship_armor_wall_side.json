@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/template_wall_side",
+  "textures": {
+    "wall": "rafasconquest:block/pink_ship_armor_block"
+  }
+}

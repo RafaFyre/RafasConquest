@@ -370,26 +370,47 @@ final class BattleShips {
         // A Levitite ship as a test one is (SkyShips.spawn): a carrier's flight deck, iron cased, its missiles in their
         // cells and a carrier's fighters parked on its deck, each a body of its own (the user's, 2026-11-26).
         boolean carrier = card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER;
-        if (carrier) {
+        boolean handBuilt = card != null && ShipHulls.handBuilt(size(h).id); // its guns, turrets, missiles, jets and deck its own
+        if (carrier && !handBuilt) {
             parts = rafasconquest.style.CarrierDeck.lay(parts);
         }
         if (levitite) {
             SableLink.encase(parts, net.minecraft.world.item.DyeColor.byId(h.sail()));
         }
-        List<List<ShipHulls.Part>> missiles = levitite ? MissileRacks.parts(card, parts) : List.of();
-        // A carrier's craft is the battle's for it (CarrierWings.deck), real or not: its ship parks only the fighters it has left.
+        parts = new ArrayList<>(parts); // cut takes its turrets, missiles and jets out of it
+        var sail = net.minecraft.world.item.DyeColor.byId(h.sail());
+        var stripe = net.minecraft.world.item.DyeColor.byId(h.stripe());
+        // A hand-built hull's missiles where its builder placed them, and its jets its builder's own builds, every one it
+        // carries; a made carrier's jets its card's, on its deck.
+        List<ShipHulls.Rack> racks = handBuilt ? ShipHulls.racks(size(h)) : List.of();
+        List<List<ShipHulls.Part>> rackParts = ShipHulls.cut(parts, racks.stream().map(ShipHulls.Rack::cells).toList());
+        List<List<ShipHulls.Part>> missiles = handBuilt
+                ? ShipHulls.pick(racks, false, Integer.MAX_VALUE).stream().map(r -> ShipHulls.body(r, racks, rackParts)).toList()
+                : levitite ? MissileRacks.parts(card, parts) : List.of();
+        // A carrier's craft is the battle's for it (CarrierWings.deck), real or not: its ship parks only the jets it has left.
         AirshipLink.Craft deck = carrier ? AirshipLink.crafts.get(CarrierWings.deckId(battle, h.id())) : null;
-        List<List<ShipHulls.Part>> fighters = carrier ? rafasconquest.style.CarrierDeck.fighters(deck == null ? CarrierWings.FIGHTERS : CarrierWings.parked(deck.id),
-                net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe())) : List.of();
-        List<List<ShipHulls.Part>> loose = new ArrayList<>(turrets.stream().map(t -> SableLink.refit(SableLink.turret(t), calibre)).toList());
+        int aboard = handBuilt ? ShipHulls.pick(racks, true, Integer.MAX_VALUE).size() : card == null ? 0 : card.jets;
+        int parkedLeft = deck == null ? aboard : CarrierWings.parked(deck.id, aboard);
+        List<ShipHulls.Rack> jetRacks = ShipHulls.pick(racks, true, parkedLeft);
+        List<List<ShipHulls.Part>> fighters = handBuilt ? jetRacks.stream().map(r -> ShipHulls.body(r, racks, rackParts)).toList()
+                : parkedLeft > 0 ? rafasconquest.style.CarrierDeck.fighters(parkedLeft, sail, stripe) : List.of();
+        // A hand-built hull's turrets cut out of it as they now are (cased in its colours), its guns the calibre built.
+        List<ShipHulls.Turret> builtTurrets = card == null ? List.of() : ShipHulls.turrets(size(h));
+        List<List<ShipHulls.Part>> turretParts = builtTurrets.isEmpty()
+                ? turrets.stream().map(t -> SableLink.refit(SableLink.turret(t), calibre)).toList()
+                : ShipHulls.cut(parts, builtTurrets.stream().map(ShipHulls.Turret::cells).toList());
+        List<Double> restYaws = builtTurrets.isEmpty()
+                ? turrets.stream().map(t -> t.facing() == rafasconquest.battle.AirGuns.Facing.AFT ? Math.PI : 0.0).toList()
+                : builtTurrets.stream().map(ShipHulls.Turret::restYaw).toList();
+        List<List<ShipHulls.Part>> loose = new ArrayList<>(turretParts);
         loose.addAll(missiles);
         loose.addAll(fighters);
         List<ServerSubLevel> looseBodies = new ArrayList<>();
-        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, SableLink.refit(parts, calibre), h.nation(), h.air(), loose, looseBodies);
+        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, handBuilt ? parts : SableLink.refit(parts, calibre), h.nation(), h.air(), loose, looseBodies);
         if (sub == null) {
             return false;
         }
-        turretBodies.addAll(looseBodies.subList(0, Math.min(turrets.size(), looseBodies.size())));
+        turretBodies.addAll(looseBodies.subList(0, Math.min(turretParts.size(), looseBodies.size())));
         if (levitite) {
             // Known to the missiles' and fighters' systems as a craft they fly nothing of (the battle steers it), its side
             // told by a board of its own, so missiles, flak and fighters know friend from foe.
@@ -402,10 +423,15 @@ final class BattleShips {
             craft.last = new net.minecraft.world.phys.Vec3(hull.x(), h.air(), hull.z());
             AirshipLink.crafts.put(craft.id, craft);
             int racked = 0;
-            for (int i = turrets.size(); i < looseBodies.size(); i++) {
+            for (int i = turretParts.size(); i < looseBodies.size(); i++) {
                 if (looseBodies.get(i) != null) {
-                    boolean fighter = i >= turrets.size() + missiles.size();
-                    MissileRacks.add(level, sub, looseBodies.get(i), craft.id, battle + "/" + key(h) + "@" + i, fighter);
+                    boolean fighter = i >= turretParts.size() + missiles.size();
+                    int jet = i - turretParts.size() - missiles.size(); // a hand-built jet keeps its nose and its build
+                    if (fighter && jet < jetRacks.size() && handBuilt) {
+                        MissileRacks.add(level, sub, looseBodies.get(i), craft.id, battle + "/" + key(h) + "@" + i, true, jetRacks.get(jet).nose(), fighters.get(jet));
+                    } else {
+                        MissileRacks.add(level, sub, looseBodies.get(i), craft.id, battle + "/" + key(h) + "@" + i, fighter);
+                    }
                     racked += fighter ? 0 : 1;
                 }
             }
@@ -416,13 +442,12 @@ final class BattleShips {
         sub.setUserDataTag(tag);
         SubLevelContainer.getContainer(level).addForceLoadTicket(sub, SubLevelLoadingTicketType.COMMAND_FORCED, net.minecraft.util.Unit.INSTANCE);
         ships.put(key(h), sub);
-        for (int i = 0; i < turrets.size(); i++) {
+        for (int i = 0; i < turretParts.size(); i++) {
             ServerSubLevel turret = turretBodies.get(i);
             if (turret == null) {
                 continue;
             }
-            AirTurrets.Turret t = AirTurrets.add(level, sub, turret, battle + "/" + key(h) + "#" + i,
-                    turrets.get(i).facing() == rafasconquest.battle.AirGuns.Facing.AFT ? Math.PI : 0, card.turretTurn);
+            AirTurrets.Turret t = AirTurrets.add(level, sub, turret, battle + "/" + key(h) + "#" + i, restYaws.get(i), card.turretTurn);
             if (CannonLink.available()) {
                 BoundingBox3ic tb = turret.getPlot().getBoundingBox();
                 List<net.minecraft.core.BlockPos> mounts = new ArrayList<>();

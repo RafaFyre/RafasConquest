@@ -91,6 +91,12 @@ public final class AirCard {
     public Calibre bigCalibre = Calibre.MEDIUM;
     /** Heat-seeking (anti-ship) missiles, anti-air missiles and flares it carries into a fight. */
     public int missiles = 0, aaMissiles = 0, flares = 0;
+    /**
+     * Jets it carries (the user's, 2026-11-27: a carrier is a ship armed mostly with jets, not jets with a ship): parked on
+     * its deck when its made hull is built, and launched from its numbers when it has no ship. A hand-built ship carries the
+     * jets its builder placed instead. A carrier's default is its deck's six slots; any other's none.
+     */
+    public int jets = 0;
 
     /** Whether it is a light ship (a light airship or corvette, not a missile boat): the skirmish shelf's, its guns on missiles first. */
     public boolean light() {
