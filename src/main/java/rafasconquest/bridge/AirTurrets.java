@@ -145,7 +145,20 @@ final class AirTurrets {
             sweep(container);
         }
         turrets.removeIf(t -> !turn(level, container, t));
+        if (level.getGameTime() % REPORT == 0 && seen > 0) {
+            // Diagnostic (2026-11-27: the user saw turrets fire but never turn): what each turret's turn came from.
+            RafasConquest.LOGGER.info("[turrets] {} ticked: {} no lead gun or gunner, {} manned with no shot, {} on a shot ({} off by >5°, worst {}°); "
+                            + "turn asked up to {}°/s, really turning up to {}°/s", seen, unmanned, noShot, onShot, off, Math.round(worst),
+                    Math.round(Math.toDegrees(asked)), Math.round(Math.toDegrees(really)));
+            seen = unmanned = noShot = onShot = off = 0;
+            worst = asked = really = 0;
+        }
     }
+
+    /** Ticks between turret reports, and the tallies since the last one. shortcut: take out once turrets turn in game. */
+    private static final int REPORT = 100;
+    private static int seen, unmanned, noShot, onShot, off;
+    private static double worst, asked, really;
 
     /** Ticks between looks for turret bodies none of ours: Sable loads them back with their ships after a restart. */
     private static final int SWEEP = 200;
@@ -201,7 +214,10 @@ final class AirTurrets {
         double shipYaw = yaw(hull.logicalPose().orientation());
         double rel = wrap(yaw(self.logicalPose().orientation()) - shipYaw);
         double want = rel; // unmanned, it stands as it is
-        if (t.lead != null && BigGuns.manned(t.lead)) {
+        double left = t.lead == null ? Double.NaN : BigGuns.turnLeft(t.lead, self.logicalPose().orientation());
+        if (!Double.isNaN(left)) {
+            want = clamp(wrap(rel + left), ARC); // onto its lead gun's own solved shot, which only lays its elevation
+        } else if (t.lead != null && BigGuns.manned(t.lead)) {
             Vec3 mark = BigGuns.airMark(t.lead); // its gun on a fighter or missile: the turret swings to it
             if (mark == null) {
                 mark = BigGuns.mark(level, t.hull);
@@ -217,6 +233,19 @@ final class AirTurrets {
             }
         }
         double rate = clamp(wrap(want - rel) * GAIN, t.turn);
+        seen++;
+        if (!Double.isNaN(left)) {
+            onShot++;
+            double deg = Math.abs(Math.toDegrees(left));
+            off += deg > 5 ? 1 : 0;
+            worst = Math.max(worst, deg);
+        } else if (t.lead != null && BigGuns.manned(t.lead)) {
+            noShot++;
+        } else {
+            unmanned++;
+        }
+        asked = Math.max(asked, Math.abs(rate));
+        really = Math.max(really, Math.abs(body.getAngularVelocity(new Vector3d()).y - ship.getAngularVelocity(new Vector3d()).y));
         // Spun as its ship spins, and about the upright by its own turn; the joint holds it on its ship.
         Vector3d spin = ship.getAngularVelocity(new Vector3d()).add(0, rate, 0);
         body.addLinearAndAngularVelocity(new Vector3d(), spin.sub(body.getAngularVelocity(new Vector3d())));

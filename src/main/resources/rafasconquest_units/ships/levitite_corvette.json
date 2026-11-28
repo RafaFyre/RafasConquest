@@ -1,1 +1,1 @@
-{"name": "Levitite Corvette", "type": "gunship", "propulsion": "steam", "length": 51, "width": 15, "deck": 4, "speed": 4, "lanes": 0, "battle": "", "hull": "", "merchant": ""}
+{"name": "Lightning", "type": "gunship", "propulsion": "steam", "length": 23, "width": 16, "deck": 4, "speed": 8, "lanes": 0, "battle": "", "hull": "levitite_lightship_t1.nbt", "merchant": ""}

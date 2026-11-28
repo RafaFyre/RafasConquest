@@ -67,6 +67,11 @@ final class DistantShips {
                     : ShipHulls.battle(size,DyeColor.byId(battle.sail()), DyeColor.byId(battle.stripe()));
         }
 
+        /** Its hull as its far sprite shows it: an airship's with its deck guns and turrets in place. */
+        List<ShipHulls.Part> sprite() {
+            return want != null && want.airship() ? airship(size, battle).whole() : parts();
+        }
+
         /** An airship's deck guns, drawn apart from its hull to turn to their aim ({@link OarFigures#farGuns}); none for any other ship. */
         List<Gun> guns() {
             return want != null && want.airship() ? airship(size, battle).guns() : List.of();
@@ -209,6 +214,14 @@ final class DistantShips {
             }
         }
         double[][] owns = match(wants, real);
+        double ticks = mc.level.getGameTime() + partialTick;
+        for (int i = 0; i < wants.size(); i++) {
+            Want w = wants.get(i);
+            double[] d = owns[i] == null && w.airship() ? dodge(w, ticks) : null; // a real one dodges for itself
+            if (d != null) {
+                wants.set(i, new Want(w.key, w.x + d[0], w.z + d[2], w.yaw, w.size, w.lane, w.battle, w.air + d[1]));
+            }
+        }
         List<Far> ships = new ArrayList<>();
         RIDES.values().forEach(r -> r.seen = false);
         net.minecraft.world.phys.Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
@@ -233,6 +246,52 @@ final class DistantShips {
     }
 
     /**
+     * A far volley dancer's dodge, {x, y, z} off its place (the user's, 2026-11-27: far Lightnings weave too, and the far
+     * shells, aimed where it was, go past): as a real one jinks (BattleShips.steerAir), across the line to its nearest
+     * foe at up to 0.7 of its battle pace, the side changed every 1.5 s, and up and down out of step. Null for a pacer,
+     * one not fighting, or one with no foe in sight. shortcut: it weaves the whole fight, as the client doesn't know when
+     * its guns reload; the battle's numbers still count the far shells' hits.
+     */
+    @Nullable
+    private static double[] dodge(Want w, double ticks) {
+        rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(w.size.id);
+        if (w.battle == null || !(w.key instanceof Integer id) || card == null || !card.levitite()
+                || rafasconquest.battle.Temperament.of(card, w.battle.sub()) != rafasconquest.battle.Temperament.VOLLEY_DANCER) {
+            return null;
+        }
+        FormationSnapshot me = DistantArmies.at(id), foe = nearestFoe(id);
+        if (me == null || foe == null || !me.fighting()) {
+            return null;
+        }
+        double dx = foe.x() - me.x(), dz = foe.z() - me.z(), d = Math.max(1e-6, Math.hypot(dx, dz));
+        // As the server's numbers dodge it (FieldBattle): by formation id, so far shells miss where they are seen to.
+        double[] off = rafasconquest.battle.Temperament.dodge(ticks, id, rafasconquest.battle.FieldBattle.SHIP_SPEED * w.size.speed, card);
+        return new double[]{-dz / d * off[0], off[1], dx / d * off[0]};
+    }
+
+    /**
+     * The nearest ship of another side to formation {@code id}, or null. shortcut: sides told by their colour ({@code rgb}),
+     * as the server sends no side; two sides in one colour would see none of each other.
+     */
+    @Nullable
+    static FormationSnapshot nearestFoe(int id) {
+        FormationSnapshot me = DistantArmies.at(id);
+        if (me == null) {
+            return null;
+        }
+        FormationSnapshot best = null;
+        double nearest = Double.MAX_VALUE;
+        for (FormationSnapshot f : DistantArmies.now()) {
+            double d = Math.hypot(f.x() - me.x(), f.z() - me.z());
+            if (f.ship() != null && f.rgb() != me.rgb() && d < nearest) {
+                nearest = d;
+                best = f;
+            }
+        }
+        return best;
+    }
+
+    /**
      * A ship that should be at (x, z): where the client's real one is and lying as it lies, if it has one there; else
      * where it should be, riding the swell as the server rides the real ones ({@link Swell.Ride}). {@code key} names it
      * from frame to frame (a lane ship's id, a battle formation's). {@code air}: an air battle's airship's keel height,
@@ -249,14 +308,14 @@ final class DistantShips {
     private static final Map<String, Outfit> AIRSHIPS = new HashMap<>();
 
     /** A far airship: its hull without its deck guns' cannons, and those guns. */
-    record Outfit(List<ShipHulls.Part> hull, List<Gun> guns) {
+    record Outfit(List<ShipHulls.Part> hull, List<Gun> guns, List<ShipHulls.Part> whole) {
     }
 
     /**
      * A deck gun: its mount's block at (x, y, z) in the hull's frame, its turn at rest ({@code rest}, radians, as a ship's
      * heading: 0 to the bow), and its cannon's blocks laid to the bow about its pivot block, the one over the mount's axle.
      */
-    record Gun(int x, int y, int z, double rest, List<ShipHulls.Part> cannon) {
+    record Gun(int x, int y, int z, double rest, List<ShipHulls.Part> cannon, boolean turret) {
     }
 
     private static Outfit airship(SeaLanes.Size size, FormationSnapshot.Ship ship) {
@@ -304,10 +363,18 @@ final class DistantShips {
                 }
                 laid.stream().filter(p -> p.y() == y + 2).forEach(p -> cannonCells.add(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())));
                 out.add(new Gun(g.x(), y, g.z(), along == net.minecraft.core.Direction.SOUTH ? 0 : along == net.minecraft.core.Direction.EAST ? Math.PI / 2 : -Math.PI / 2,
-                        toBow.stream().filter(p -> p.y() == 0).toList()));
+                        toBow.stream().filter(p -> p.y() == 0).toList(), false));
+            }
+            List<ShipHulls.Part> whole = List.copyOf(parts); // its side-on sprite (HullSprite) keeps guns and turrets
+            if (handBuilt) { // a builder's turrets come out of the hull too, each turned whole about its marker to its aim
+                for (ShipHulls.Turret t : ShipHulls.turrets(size)) {
+                    out.add(new Gun(t.x(), t.y(), t.z(), t.restYaw(), parts.stream().filter(p -> t.cells().contains(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())))
+                            .map(p -> new ShipHulls.Part(p.x() - t.x(), p.y() - t.y(), p.z() - t.z(), p.state())).toList(), true));
+                    cannonCells.addAll(t.cells());
+                }
             }
             parts.removeIf(p -> cannonCells.contains(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())));
-            return new Outfit(parts, out);
+            return new Outfit(parts, out, whole);
         });
     }
 

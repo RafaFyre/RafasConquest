@@ -270,6 +270,8 @@ public final class UnitCards {
         c.size = str(o, "size", c.size);
         c.style = str(o, "style", c.style);
         c.balloon = str(o, "balloon", c.balloon);
+        String temperament = str(o, "temperament", c.temperament == null ? "" : c.temperament.name().toLowerCase(Locale.ROOT));
+        c.temperament = temperament.isBlank() ? null : Temperament.valueOf(temperament.toUpperCase(Locale.ROOT)); // a bad name: the file isn't read (logged)
         c.accel = Math.max(0, num(o, "accel", c.accel));
         c.armourTop = Math.max(0, num(o, "armour_top", c.armourTop));
         c.armourBelly = Math.max(0, num(o, "armour_belly", c.armourBelly));

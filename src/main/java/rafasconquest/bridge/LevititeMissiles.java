@@ -10,7 +10,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
@@ -84,7 +83,7 @@ final class LevititeMissiles {
             switch (e.what()) {
                 case "hit" -> {
                     if (level.hasChunkAt(BlockPos.containing(at.x, at.y, at.z))) { // a blast over unloaded land would load its chunks
-                        level.explode(null, at.x, at.y, at.z, real != null ? MISSILE_BLAST : BLAST, Level.ExplosionInteraction.BLOCK);
+                        ShipBlasts.explode(level, new Vec3(at.x, at.y, at.z), real != null ? MISSILE_BLAST : BLAST, true);
                     }
                     CarrierWings.burst(level, new Vec3(at.x, at.y, at.z), BLAST_REACH, BLAST_DAMAGE);
                 }
@@ -347,7 +346,7 @@ final class LevititeMissiles {
             Vector3d dir = new Vector3d(m.vx / s, m.vy / s, m.vz / s);
             Vector3d tip = new Vector3d(middle).fma(1.5, dir);
             if (m.climb <= 0 && struck(level, m, tip, dir, s / 20)) {
-                level.explode(null, tip.x, tip.y, tip.z, MISSILE_BLAST, Level.ExplosionInteraction.BLOCK);
+                ShipBlasts.explode(level, new Vec3(tip.x, tip.y, tip.z), MISSILE_BLAST, true);
                 CarrierWings.burst(level, new Vec3(tip.x, tip.y, tip.z), BLAST_REACH, BLAST_DAMAGE); // fighters caught in it
                 drop(level, m);
                 continue;

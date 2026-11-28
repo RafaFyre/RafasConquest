@@ -109,7 +109,7 @@ final class CannonMounts {
             return false;
         }
         breech.setOutputBuffer(net.minecraft.world.item.ItemStack.EMPTY);
-        breech.setFireRate(AUTO_FIRE_RATE);
+        breech.setFireRate(0); // 0 till our gunner fires it (fire): at a rate, Big Cannons fires loaded rounds by itself
         for (int i = 0; i < rounds && !breech.isInputFull(); i++) {
             breech.getInputBuffer().add(autoRound());
         }
@@ -382,10 +382,16 @@ final class CannonMounts {
             return false;
         }
         // The breech's fire rate was found back at 0 between shots (2026-11-25 log), and at 0 it won't fire: set again each shot.
-        if (cannon instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption auto && breech(auto) != null) {
-            breech(auto).setFireRate(AUTO_FIRE_RATE);
+        var auto = cannon instanceof rbasamoyai.createbigcannons.cannon_control.contraption.MountedAutocannonContraption a ? breech(a) : null;
+        if (auto != null) {
+            auto.setFireRate(AUTO_FIRE_RATE);
         }
         cannon.fireShot(level, entity);
+        if (auto != null) {
+            // Back to 0 at once: left at its rate, Big Cannons fires the breech by itself whenever it holds rounds (the
+            // user's bug, 2026-11-27: ships fired as soon as they were loaded in, their saved breeches still at 15).
+            auto.setFireRate(0);
+        }
         return true;
     }
 

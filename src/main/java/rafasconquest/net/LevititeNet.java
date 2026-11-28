@@ -58,6 +58,14 @@ public final class LevititeNet {
     public record GunFired(float x, float y, float z, int calibre) {
     }
 
+    /** Server → client: the nearest jet's roar, heard from (x, y, z), of tier {@code tier} (client.JetHum), at {@code volume}. */
+    public record JetHumHeard(float x, float y, float z, int tier, float volume) {
+    }
+
+    public static void jetHum(ServerPlayer player, JetHumHeard hum) {
+        channel.send(player, hum);
+    }
+
     /**
      * Server â client: every missile near the player, five floats each (x, y, z, kind: 0 heat-seeker / 1 anti-air, state:
      * 0 flying / 1 lured by flares / 2 on its rail); the nearest heat-seeker locked on the player's own ship (-1: none);
@@ -94,6 +102,11 @@ public final class LevititeNet {
                 })
                 .decoder(b -> new MissileView(floats(b, 5 * 2000), b.readFloat(), b.readVarInt(), b.readVarInt(), b.readVarInt()))
                 .consumerMainThread((m, c) -> rafasconquest.client.LevititeCues.missiles(m))
+                .add();
+        ch.messageBuilder(JetHumHeard.class, 137, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> b.writeFloat(m.x()).writeFloat(m.y()).writeFloat(m.z()).writeByte(m.tier()).writeFloat(m.volume()))
+                .decoder(b -> new JetHumHeard(b.readFloat(), b.readFloat(), b.readFloat(), b.readByte(), b.readFloat()))
+                .consumerMainThread((m, c) -> rafasconquest.client.JetHum.heard(m.x(), m.y(), m.z(), m.tier(), m.volume()))
                 .add();
         ch.messageBuilder(GunFired.class, 134, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> b.writeFloat(m.x()).writeFloat(m.y()).writeFloat(m.z()).writeByte(m.calibre()))

@@ -542,12 +542,17 @@ public final class SableLink {
         var iron = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation
                         .fromNamespaceAndPath(rafasconquest.RafasConquest.MOD_ID, colour.getName() + "_ship_armor_block"))
                 .orElse(net.minecraft.world.level.block.Blocks.IRON_BLOCK).defaultBlockState();
+        // A hull armoured by its builder keeps its own: only its yellow Ship Armor is the nation's (the user's, 2026-11-27).
+        boolean builder = parts.stream().anyMatch(p -> net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(p.state().getBlock()).getPath().contains("_ship_armor_"));
         parts.replaceAll(p -> {
             var key = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(p.state().getBlock());
             String id = key.getPath();
             int armour = id.indexOf("_ship_armor_");
-            if (armour > 0 && key.getNamespace().equals(rafasconquest.RafasConquest.MOD_ID)) {
-                // A builder's Ship Armor, any shape, made its nation's colour.
+            if (builder) {
+                if (!id.startsWith("yellow_ship_armor_") || !key.getNamespace().equals(rafasconquest.RafasConquest.MOD_ID)) {
+                    return p;
+                }
+                // A builder's yellow Ship Armor, any shape, made its nation's colour.
                 var own = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation
                         .fromNamespaceAndPath(rafasconquest.RafasConquest.MOD_ID, colour.getName() + id.substring(armour)));
                 return own.isEmpty() ? p : new ShipHulls.Part(p.x(), p.y(), p.z(), own.get().withPropertiesOf(p.state()));
@@ -651,6 +656,9 @@ public final class SableLink {
         List<ShipHulls.Part> parts = new java.util.ArrayList<>(unmasted(ShipHulls.battle(size, sail, stripe)).stream()
                 .filter(p -> !taken.contains(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z()))).toList());
         parts.addAll(cannons);
+        if (ShipHulls.handBuilt(size.id)) {
+            return parts; // its builder's hull as built: no balloon or levitite keel strip added (flight doesn't need it: Airships flies it)
+        }
         parts.addAll(rafasconquest.style.AirBalloons.of(rafasconquest.style.AirBalloons.style(balloon), size.length, size.width,
                 wool(sail), wool(stripe), gunsAt));
         return parts;

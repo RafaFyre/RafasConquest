@@ -28,6 +28,31 @@ public enum Temperament {
         return lean > 0 ? VOLLEY_DANCER : lean < 0 ? PACER : of(fallback);
     }
 
+    /**
+     * Ship {@code ship} of card {@code card}: its card's own temperament if it names one (every Lightning a volley dancer,
+     * the user's, 2026-11-27), else by its id; with neither, a pacer.
+     */
+    public static Temperament of(@org.jetbrains.annotations.Nullable AirCard card, @org.jetbrains.annotations.Nullable UUID ship) {
+        if (card != null && card.temperament != null) {
+            return card.temperament;
+        }
+        return ship == null ? PACER : of(ship);
+    }
+
+    /**
+     * A volley dancer's dodge while it is only numbers, {across, up} blocks off its place at game tick {@code ticks}
+     * (the user's, 2026-11-27): a swing whose fastest is a real one's jink (0.7 of its battle pace {@code pace}, blocks a
+     * second, across the line to its foe, a 3 s cycle; up and down at its climb as its {@code accel} allows, 6 s),
+     * staggered by {@code seed}. Its far copy weaves by it (client.DistantShips) and far shells strike by it
+     * ({@link FieldBattle}), so the two agree.
+     */
+    public static double[] dodge(double ticks, int seed, double pace, AirCard card) {
+        double t = (ticks + (seed & 0xFF)) / 20.0;
+        double across = 0.7 * pace * 3 / (2 * Math.PI) * Math.sin(2 * Math.PI * t / 3);
+        double up = Math.min(0.8 * card.climb, card.accel * 1.5) * 6 / (2 * Math.PI) * Math.sin(2 * Math.PI * t / 6);
+        return new double[]{across, up};
+    }
+
     /** A ship without a known captain: half of them each, fixed by its id. */
     public static Temperament of(UUID ship) {
         return ship != null && (rafasconquest.core.SeedHash.mix(ship.getMostSignificantBits() ^ ship.getLeastSignificantBits() * 31) & 1) == 1

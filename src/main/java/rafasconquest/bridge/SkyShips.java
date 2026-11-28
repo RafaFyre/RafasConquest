@@ -273,7 +273,11 @@ final class SkyShips {
                 }
                 t.lead = lead(level, mounts);
                 for (net.minecraft.core.BlockPos mount : mounts) {
-                    BigGuns.share(t.lead, mount); // two men to a turret
+                    if (handBuilt) {
+                        BigGuns.turret(mount); // a builder's: two men to each gun
+                    } else {
+                        BigGuns.share(t.lead, mount); // two men to a turret
+                    }
                 }
                 assembled.addAll(mounts);
             }

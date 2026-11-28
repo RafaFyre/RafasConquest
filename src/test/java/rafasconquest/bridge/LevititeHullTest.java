@@ -35,6 +35,20 @@ class LevititeHullTest {
         assertTrue(parts.stream().anyMatch(p -> p.state().is(Blocks.GLASS)));
     }
 
+    /** A builder's armoured hull: only its yellow Ship Armor takes the nation's colour; black armour and planks stay. */
+    @Test
+    void onlyYellowArmourIsTheNations() {
+        var armour = rafasconquest.content.ConquestContent.SHIP_ARMOR;
+        List<ShipHulls.Part> parts = new ArrayList<>(List.of(
+                new ShipHulls.Part(0, 0, 0, armour.get(DyeColor.YELLOW).get().defaultBlockState()),
+                new ShipHulls.Part(1, 0, 0, armour.get(DyeColor.BLACK).get().defaultBlockState()),
+                new ShipHulls.Part(2, 0, 0, Blocks.DARK_OAK_PLANKS.defaultBlockState())));
+        SableLink.encase(parts, DyeColor.RED);
+        assertTrue(parts.get(0).state().is(armour.get(DyeColor.RED).get()));
+        assertTrue(parts.get(1).state().is(armour.get(DyeColor.BLACK).get()));
+        assertTrue(parts.get(2).state().is(Blocks.DARK_OAK_PLANKS));
+    }
+
     /** The fighter fits its card's size, no two blocks share a cell, and it has its levitite (or stand-in) cores. */
     @Test
     void theFighterFitsItsCard() {

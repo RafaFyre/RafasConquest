@@ -190,6 +190,7 @@ final class BattleShips {
         }
         CHASES.keySet().retainAll(sailing.keySet());
         FLOWN.keySet().retainAll(sailing.keySet());
+        LEAN.keySet().retainAll(sailing.keySet());
         RETURNING.retainAll(sailing.keySet());
         for (Map.Entry<String, ServerSubLevel> e : new HashMap<>(ships).entrySet()) {
             if (!wanted.contains(e.getKey())) {
@@ -458,7 +459,11 @@ final class BattleShips {
                 }
                 t.lead = SkyShips.lead(level, mounts);
                 for (net.minecraft.core.BlockPos mount : mounts) {
-                    BigGuns.share(t.lead, mount); // two men to a turret, the battle's, at its lead gun's posts
+                    if (handBuilt) {
+                        BigGuns.turret(mount); // a builder's: two men to each gun, at its own posts inside the turret
+                    } else {
+                        BigGuns.share(t.lead, mount); // two men to a turret, the battle's, at its lead gun's posts
+                    }
                 }
             }
         }
@@ -667,8 +672,12 @@ final class BattleShips {
     private static final rafasconquest.battle.AirPassing PASSING = new rafasconquest.battle.AirPassing();
     /** The velocity each airship was last flown at (its momentum, so gravity never builds up), by formation id. */
     private static final Map<Integer, double[]> FLOWN = new HashMap<>();
+    /** Each levitite battle ship's lean (AirHelm.lean), kept with its momentum. */
+    private static final Map<Integer, double[]> LEAN = new HashMap<>();
     /** Below this (blocks a second across) an airship isn't under way, and lies as its helm wants rather than along its course. */
     private static final double UNDER_WAY = 2;
+    /** Blocks over its clearance an airship keeps when it jinks down. */
+    private static final double JINK_ROOM = 6;
 
     /**
      * Flies airship {@code h} in 3D (the user's, 2026-11-26), as a levitite hull flies: any way at once, no turning circle,
@@ -705,15 +714,31 @@ final class BattleShips {
         double bottom = Math.max(floor, Math.min(way.high(), Math.max(way.low(), goal)));
         double rise = bottom - mine.bottom();
         double vy = Math.signum(rise) * arrive(climb, accel, Math.abs(rise));
-        double[] took = rafasconquest.battle.AirHelm.steer(accel, FLOWN.getOrDefault(h.id(), new double[]{velocity.x, velocity.y, velocity.z}),
-                new double[]{way.vx(), vy, way.vz()}, 1 / 20.0);
+        double[] wanted = {way.vx(), vy, way.vz()};
+        // HighFleet's dodge here too, as a flown ship's (Airships; the user's, 2026-11-27): a volley dancer, its guns
+        // reloading, jinks across its foe's line and bobs, at its battle pace; never down into its clearance.
+        // shortcut: it may jink into a ship beside it (AirPassing agreed its way before the dodge); keep it inside the way if seen.
+        net.minecraft.world.phys.Vec3 foe = chase == null ? foeOf(sub.getUniqueId()) : null;
+        if (foe != null && card != null && card.levitite()
+                && rafasconquest.battle.Temperament.of(card, sub.getUniqueId()) == rafasconquest.battle.Temperament.VOLLEY_DANCER && BigGuns.reloading(sub.getUniqueId())) {
+            double[] dodge = Airships.jink(sub.getUniqueId(), h.speed(), climb, me.x(), me.z(), foe.x, foe.z, time);
+            wanted[0] += dodge[0];
+            wanted[1] += dodge[1] < 0 && mine.bottom() + dodge[1] < floor + JINK_ROOM ? 0 : dodge[1];
+            wanted[2] += dodge[2];
+        }
+        double[] had = FLOWN.getOrDefault(h.id(), new double[]{velocity.x, velocity.y, velocity.z});
+        double[] took = rafasconquest.battle.AirHelm.steer(accel, had, wanted, 1 / 20.0);
         FLOWN.put(h.id(), took);
+        // A levitite hull lists and pitches to its thrust (AirHelm.lean); others kept level.
+        double[] lean = card != null && card.levitite()
+                ? LEAN.compute(h.id(), (k, was) -> rafasconquest.battle.AirHelm.lean(was == null ? new double[]{0, 0} : was, had, took, 1 / 20.0))
+                : new double[]{0, 0};
         double heading = Math.atan2(me.dirX(), me.dirZ());
         double yaw = Math.hypot(took[0], took[2]) > UNDER_WAY ? Math.atan2(took[0], took[2])
                 : there ? Math.atan2(h.faceX(), h.faceZ()) : heading;
         double turn = Math.max(-FieldBattle.TURN_RATE, Math.min(FieldBattle.TURN_RATE, wrap(yaw - heading))) / SableShips.TURN;
         body.addLinearAndAngularVelocity(new Vector3d(took[0], took[1], took[2]).sub(velocity),
-                SableShips.spinToward(pose, heading + turn, spin, new double[]{0, 0}));
+                SableShips.spinToward(pose, heading + turn, spin, lean));
     }
 
     /** The speed (at most {@code top}) to close {@code far} blocks and stop there with {@code accel} to brake (0: at once). */

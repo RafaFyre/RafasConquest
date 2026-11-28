@@ -20,6 +20,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.world.InteractionResult;
 import rafasconquest.bridge.RecruitsBattle;
+import rafasconquest.bridge.SystemTimes;
 import rafasconquest.dev.BattleMap;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -144,7 +145,9 @@ public final class ConquestEvents {
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (event.getLevel() instanceof ServerLevel shooting) {
+            long t = System.nanoTime();
             rafasconquest.content.CannonShots.tick(shooting);
+            SystemTimes.add(SystemTimes.SHOTS, t);
         }
         if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
             ConquestServer server = ConquestServer.get();
@@ -152,11 +155,17 @@ public final class ConquestEvents {
                 server.tick();
             }
             rafasconquest.core.Swell.weather(level.getRainLevel(1), level.getThunderLevel(1));
+            long t = System.nanoTime();
             rafasconquest.bridge.SableLink.tick(level);
+            SystemTimes.add(SystemTimes.SHIPS, t);
             rafasconquest.bridge.WalkerLink.tick(level);
             rafasconquest.bridge.TurretLink.tick(level);
+            t = System.nanoTime();
             rafasconquest.bridge.AirshipLink.tick(level);
+            SystemTimes.add(SystemTimes.AIRSHIPS, t);
+            t = System.nanoTime();
             rafasconquest.bridge.BigGuns.tick(level);
+            SystemTimes.add(SystemTimes.GUNS, t);
             rafasconquest.bridge.RecruitsBattle.sweep(level);
             rafasconquest.worldgen.CityGates.tick(level);
         }
@@ -336,6 +345,7 @@ public final class ConquestEvents {
     @SubscribeEvent
     public static void onExplosion(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate event) {
         if (event.getLevel() instanceof ServerLevel level) {
+            SystemTimes.otherBlasts++;
             event.getAffectedBlocks().removeIf(pos -> rafasconquest.bridge.SableLink.hitDoor(level, pos, BLAST_PER_BLOCK));
         }
     }

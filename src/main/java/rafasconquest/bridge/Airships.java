@@ -192,8 +192,8 @@ final class Airships {
         }
         // A volley dancer, its guns reloading after a full volley, jinks across its foe's line and bobs, HighFleet-style.
         if (foe != null && c.goal == null && c.card.levitite()
-                && rafasconquest.battle.Temperament.of(c.id) == rafasconquest.battle.Temperament.VOLLEY_DANCER && BigGuns.reloading(c.id)) {
-            double[] dodge = jink(c, at.x, at.z, foe.x, foe.z, level.getGameTime());
+                && rafasconquest.battle.Temperament.of(c.card, c.id) == rafasconquest.battle.Temperament.VOLLEY_DANCER && BigGuns.reloading(c.id)) {
+            double[] dodge = jink(c.id, c.card.speed, c.card.climb, at.x, at.z, foe.x, foe.z, level.getGameTime());
             want[0] += dodge[0];
             want[1] += dodge[1];
             want[2] += dodge[2];
@@ -201,13 +201,14 @@ final class Airships {
         // Its momentum: a levitite hull changes its velocity only so fast.
         // From the velocity it was last flown at, not the one measured: gravity (which the low accel of a heavy levitite
         // hull, a carrier's 5, can't make good in a tick) never builds up, so it holds its height (the user's, 2026-11-26).
-        double[] took = AirHelm.steer(c.card, flown(c, velocity), want, 1 / 20.0);
+        double[] had = flown(c, velocity);
+        double[] took = AirHelm.steer(c.card, had, want, 1 / 20.0);
         c.flown = took;
         want[0] = took[0];
         want[1] = took[1];
         want[2] = took[2];
         // Its heading: along its course when under way; else bow on to the ship it fires on (a bow gun's); else as it
-        // lies; kept level.
+        // lies; a levitite hull leans to its thrust, others kept level.
         double yaw;
         if (Math.hypot(want[0], want[2]) > UNDER_WAY) {
             yaw = Math.atan2(want[0], want[2]);
@@ -217,7 +218,7 @@ final class Airships {
             Vector3d bow = new Quaterniond(pose.orientation()).transform(new Vector3d(Math.sin(c.bowYaw), 0, Math.cos(c.bowYaw)));
             yaw = Math.atan2(bow.x, bow.z);
         }
-        apply(body, pose, c, want, yaw, velocity);
+        apply(body, pose, c, had, want, yaw, velocity);
         return true;
     }
 
@@ -231,12 +232,12 @@ final class Airships {
      * A dodge, blocks a second: across the line to the foe at most of its speed, the side changed every {@link
      * #JINK_EVERY} ticks (staggered by ship), and up or down at its climb, out of step with the side-step.
      */
-    static double[] jink(AirshipLink.Craft c, double x, double z, double fx, double fz, long time) {
+    static double[] jink(java.util.UUID id, double speed, double climb, double x, double z, double fx, double fz, long time) {
         double dx = fx - x, dz = fz - z, d = Math.max(1e-6, Math.hypot(dx, dz));
-        long phase = (time + (c.id.hashCode() & 0xFF)) / JINK_EVERY;
+        long phase = (time + (id.hashCode() & 0xFF)) / JINK_EVERY;
         double side = (phase & 1) == 0 ? 1 : -1, up = (phase / 2 & 1) == 0 ? 1 : -1;
-        double across = c.card.speed * 0.7 * side;
-        return new double[]{-dz / d * across, up * c.card.climb * 0.8, dx / d * across};
+        double across = speed * 0.7 * side;
+        return new double[]{-dz / d * across, up * climb * 0.8, dx / d * across};
     }
 
     /** The velocity craft {@code c} was last flown at (its momentum), else the body's own as it is now. */
@@ -244,10 +245,16 @@ final class Airships {
         return c.flown != null ? c.flown.clone() : new double[]{velocity.x, velocity.y, velocity.z};
     }
 
-    /** Sets the body's velocity to {@code want} and turns its bow toward {@code yaw} at its card's pace, kept level. */
-    private static void apply(RigidBodyHandle body, Pose3dc pose, AirshipLink.Craft c, double[] want, double yaw, Vector3d velocity) {
+    /**
+     * Sets the body's velocity to {@code want} (from {@code had}) and turns its bow toward {@code yaw} at its card's
+     * pace: a levitite hull leaning to the change ({@link AirHelm#lean}), others kept level.
+     */
+    private static void apply(RigidBodyHandle body, Pose3dc pose, AirshipLink.Craft c, double[] had, double[] want, double yaw, Vector3d velocity) {
         Vector3d spin = body.getAngularVelocity(new Vector3d());
-        Vector3d turn = SableShips.spinToward(pose, yaw - c.bowYaw, spin, new double[]{0, 0}).add(spin);
+        if (c.card.levitite()) {
+            c.lean = AirHelm.lean(c.lean, had, want, 1 / 20.0);
+        }
+        Vector3d turn = SableShips.spinToward(pose, yaw - c.bowYaw, spin, c.lean).add(spin);
         double most = Math.toRadians(c.card.turn);
         if (turn.length() > most) {
             turn.normalize(most);
@@ -282,7 +289,7 @@ final class Airships {
             want = new double[]{have[0] * keep, have[1] * keep, have[2] * keep};
         }
         c.flown = want;
-        apply(body, pose, c, want, yawNow + h[3] * 0.25, velocity);
+        apply(body, pose, c, have, want, yawNow + h[3] * 0.25, velocity);
     }
 
     /**

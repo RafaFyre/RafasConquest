@@ -49,6 +49,8 @@ public final class FieldBattle {
     private final Random random;
     private final FieldRules.Rates rates;
     private int seconds;
+    /** The game's tick now, set by the battle each second: far volley dancers dodge by it ({@link #dodged}). */
+    public long ticks;
     /** The wind's way at the start (toward, as an angle) and which way it turns, +1 or -1 ({@link Wind}). */
     private final double windStart;
     private final int windTurn;
@@ -715,6 +717,25 @@ public final class FieldBattle {
         }
     }
 
+    /** Seconds from a far shell's sending to its landing, at {@code d} blocks: as clients fly it (ArrowVolleys: up to a second's wait, 0.6 s, 120 blocks a second). */
+    private static final double SHELL_WAIT = 0.5, SHELL_MIN = 0.6, SHELL_SPEED = 120;
+
+    /**
+     * Whether a shell fired now from {@code d} blocks off misses ship {@code foe}, a volley dancer only numbers, for its
+     * dodge (the user's, 2026-11-27): it flies at where the ship is now, and misses if, as it lands, the ship's dodge
+     * ({@link Temperament#dodge}) has carried it off that spot by more than its half size across (its length and beam
+     * averaged) or half its beam up or down. Its far copy weaves by the same dodge, so it is seen to miss.
+     */
+    private boolean dodged(FieldBlock foe, double d) {
+        AirCard card = foe.hull == null ? null : AirCard.byId(foe.hull.id);
+        if (card == null || !card.levitite() || !foe.fighting() || Temperament.of(card, null) != Temperament.VOLLEY_DANCER) {
+            return false;
+        }
+        double lands = ticks + 20 * (SHELL_WAIT + SHELL_MIN + d / SHELL_SPEED);
+        double[] off = Temperament.dodge(lands, foe.id(), shipSpeed(foe), card);
+        return Math.abs(off[0]) > (foe.hull.length + foe.hull.width) / 4.0 || Math.abs(off[1]) > foe.hull.width / 2.0;
+    }
+
     /**
      * Ship {@code b}'s {@code guns} fire at {@code foe} (none: no shot): each in reach once a reload, at random, falling on
      * its crew as arrows do. A ship with real soldiers aboard fires only at a ship with none ({@link #broadside}).
@@ -729,14 +750,16 @@ public final class FieldBattle {
         for (String id : guns) {
             Machine m = Machine.byId(id);
             if (m != null && d <= reach(b, m) && random.nextDouble() < 1 / Math.max(1, m.reload)) {
-                damage += m.damage;
+                damage += dodged(foe, d) ? 0 : m.damage; // drawn all the same: seen to go past where it was
                 fired.add(m);
             }
         }
-        if (damage > 0) {
+        if (!fired.isEmpty()) {
             FieldBlock hit = spread(b, crew(foe));
-            targets.add(hit);
-            damages.add(damage * hit.arm.takes());
+            if (damage > 0) { // every shell dodged: none tells
+                targets.add(hit);
+                damages.add(damage * hit.arm.takes());
+            }
             if (!real) { // drawn by clients, ball, smoke and flash; a real ship's gunners fire real guns
                 fired.forEach(m -> volleys.add(new Volley(b, hit, 1, m)));
             }

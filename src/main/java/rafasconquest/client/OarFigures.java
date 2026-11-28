@@ -395,7 +395,8 @@ final class OarFigures {
     }
 
     /** How far a far airship's deck gun turns from its rest either way, and how far it lays up and down (radians). */
-    private static final double GUN_ARC = Math.toRadians(70), GUN_UP = Math.toRadians(35), GUN_DOWN = Math.toRadians(-15);
+    /** A deck gun's arc either side of its rest; a hand-built turret's, as the real one turns (AirTurrets). */
+    private static final double GUN_ARC = Math.toRadians(70), TURRET_ARC = Math.toRadians(150), GUN_UP = Math.toRadians(35), GUN_DOWN = Math.toRadians(-15);
 
     /**
      * A far airship's deck guns ({@link DistantShips.Far#guns}), drawn as its hull is ({@link #hull}: its middle at
@@ -419,10 +420,15 @@ final class OarFigures {
             if (toward != null && toward.lengthSquared() > 1) {
                 double want = Math.atan2(toward.x - g.x(), toward.z - g.z());
                 double off = Math.IEEEremainder(want - g.rest(), 2 * Math.PI);
-                if (Math.abs(off) <= GUN_ARC) {
+                if (Math.abs(off) <= (g.turret() ? TURRET_ARC : GUN_ARC)) {
                     turn = want;
                     lay = Math.max(GUN_DOWN, Math.min(GUN_UP, Math.atan2(toward.y - (g.y() + 2.5), Math.hypot(toward.x - g.x(), toward.z - g.z()))));
                 }
+            }
+            if (g.turret()) { // a builder's whole turret, its blocks about its marker as built at rest: turned only
+                hullTurn.transform(at.set(g.x(), g.y(), g.z()));
+                figure(g.cannon(), x + at.x, lift + at.y, z + at.z, new Matrix3f(hullTurn).rotateY((float) (turn - g.rest())), light);
+                continue;
             }
             Matrix3f top = new Matrix3f(hullTurn).rotateY((float) turn);
             Matrix3f laid = new Matrix3f(top).rotateX((float) -lay);

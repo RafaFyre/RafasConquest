@@ -535,10 +535,12 @@ public final class DistantArmyRenderer {
                 OarFigures.hull(DistantShips.hullKey(parts), parts, ship, x, y, z, scale, lit);
                 OarFigures.far(ship, parts, x, y, z, scale, lit, partialTick);
                 if (ship.want() != null && ship.want().key() instanceof Integer id) {
-                    OarFigures.farGuns(ship, x, y, z, scale, lit, ArrowVolleys.aim(id)); // its deck guns laid at what it shoots
+                    FormationSnapshot shot = ArrowVolleys.aim(id);
+                    // its deck guns laid at what it shoots; an airship's turrets, between shots, at its nearest foe (as the real ones are)
+                    OarFigures.farGuns(ship, x, y, z, scale, lit, shot != null || !ship.want().airship() ? shot : DistantShips.nearestFoe(id));
                 }
             } else if (levitite(ship)) { // a Levitite airship: its own hull side on, not a sailing ship (HullSprite)
-                HullSprite sprite = HullSprite.of(ship.parts(), 0);
+                HullSprite sprite = HullSprite.of(ship.sprite(), 0);
                 FigureBatches.add(sprite, sprite::model, NO_PALETTE, x, y, z, scale, rightZ, -rightX, lit, 0);
             } else { // too far for its tilt or bob to show
                 ShipSprite sprite = new ShipSprite(ship.size().length, ship.warship());

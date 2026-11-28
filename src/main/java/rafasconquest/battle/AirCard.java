@@ -77,6 +77,9 @@ public final class AirCard {
      * but levitite cores down its keel (a Levitite Age gunship) ({@code style.AirBalloons}).
      */
     public String balloon = "hanging";
+    /** How its captains fight ("volley_dancer" or "pacer", {@link Temperament}); null: each ship by its id. */
+    @org.jetbrains.annotations.Nullable
+    public Temperament temperament;
     /**
      * How fast it can change its velocity, blocks a second each second; 0: at once (a balloon ship's old helm). A
      * levitite hull carries its momentum: it drifts and swings wide, HighFleet-style.

@@ -17,6 +17,20 @@ class AirHelmTest {
     }
 
     @Test
+    void leansDownTheWayItsThrustPushesAndNoFurther() {
+        double[] lean = {0, 0};
+        for (int i = 0; i < 200; i++) { // speeding up along +x at 18 b/s², a corvette's thrust
+            lean = AirHelm.lean(lean, new double[]{0, 0, 0}, new double[]{18 / 20.0, 0, 0}, 1 / 20.0);
+        }
+        assertEquals(-AirHelm.MOST_LEAN, lean[0], 1e-6, "deck falls toward +x (nose down), capped");
+        assertEquals(0, lean[1], 1e-9);
+        double[] eased = AirHelm.lean(lean, new double[]{1, 0, 1}, new double[]{1, 0, 1}, 1 / 20.0);
+        assertTrue(eased[0] > lean[0] && eased[0] < 0, "eases back toward level once the thrust stops");
+        double[] turning = AirHelm.lean(new double[]{0, 0}, new double[]{0, 0, 10}, new double[]{-0.2, 0, 10}, 1 / 20.0);
+        assertTrue(turning[0] > 0, "turning toward -x, it lists toward -x");
+    }
+
+    @Test
     void easesInAndHoversAtTheGoal() {
         double[] near = AirHelm.want(SHIP, 0, 120, 0, new double[]{4, 120, 0}, 60, 60);
         assertEquals(2, near[0], 1e-9, "slows as it comes in");

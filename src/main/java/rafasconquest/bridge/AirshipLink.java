@@ -57,6 +57,8 @@ public final class AirshipLink {
         byte sail, stripe;
         /** The velocity it was last flown at {x, y, z} (its momentum, kept apart from gravity: Airships.flown); null until flown. */
         double[] flown;
+        /** A levitite hull's lean, the slope its deck lies along (AirHelm.lean); level until flown. */
+        double[] lean = {0, 0};
 
         Craft(UUID body, AirCard card, double bowYaw) {
             this.id = body;

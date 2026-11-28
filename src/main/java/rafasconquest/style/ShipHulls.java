@@ -297,13 +297,12 @@ public final class ShipHulls {
     /**
      * A hand-built hull's guns in the battle's numbers, from its own Big Cannons mounts: a deck gun on the side it faces
      * (over the bow, or aft or abeam on both sides), a turret's on both sides as it turns; an autocannon (its gun two over
-     * its mount is one) as an Autocannon. Two posts behind each deck gun, and a turret's two at its gun nearest its marker.
+     * its mount is one) as an Autocannon. Two posts behind each deck gun, and two inside a turret behind each of its guns.
      */
     static void fitHandBuilt(List<Part> hull, List<Turret> turrets, String gun, List<String> right, List<String> left,
                              List<String> bow, List<SeaLanes.Size.Post> posts) {
         Map<Long, Part> at = new java.util.HashMap<>();
         hull.forEach(p -> at.put(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z()), p));
-        Map<Turret, Part> nearest = new java.util.HashMap<>();
         for (Part p : hull) {
             if (!mount(p.state())) {
                 continue;
@@ -317,10 +316,11 @@ public final class ShipHulls {
             if (on != null) {
                 right.add(engine);
                 left.add(engine);
-                Part was = nearest.get(on);
-                if (was == null || Math.abs(p.x() - on.x()) + Math.abs(p.z() - on.z()) < Math.abs(was.x() - on.x()) + Math.abs(was.z() - on.z())) {
-                    nearest.put(on, p);
-                }
+                // Two men to each of its guns, inside it (the user's, 2026-11-27): the gunner two behind the mount, the loader
+                // between (as BigGuns.turret holds them); a block lower than a deck gun's posts, as a turret's room is two high.
+                String crew = auto ? "" : gun;
+                posts.add(new SeaLanes.Size.Post(p.x() - along.getStepX() * 2, p.y() - 3, p.z() - along.getStepZ() * 2, crew));
+                posts.add(new SeaLanes.Size.Post(p.x() - along.getStepX(), p.y() - 3, p.z() - along.getStepZ(), crew));
                 continue;
             }
             switch (along) {
@@ -334,7 +334,6 @@ public final class ShipHulls {
             }
             airPosts(posts, p.x(), p.y(), p.z(), along, auto ? "" : gun);
         }
-        nearest.forEach((t, p) -> airPosts(posts, p.x(), p.y(), p.z(), t.facing(), t.auto() ? "" : gun));
     }
 
     /** A gun's two posts, its mount at (x, mountY, z) pointing {@code along}: its gunner two behind it, his loader beside him. */
@@ -372,10 +371,17 @@ public final class ShipHulls {
                 }
                 Path file = dir.resolve(name);
                 try {
-                    if (size.builtIn()) { // written, or brought up to this jar's hull unless edited
-                        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
-                        NbtIo.writeCompressed(structure(made(size, merchant)), bytes);
-                        kept.keep(name, bytes.toByteArray());
+                    if (size.builtIn()) { // written, or brought up to this jar's hull unless edited: a hand-built one in the jar, else made
+                        byte[] fresh;
+                        try (java.io.InputStream in = ShipHulls.class.getResourceAsStream("/rafasconquest_units/ships/" + name)) {
+                            fresh = in == null ? null : in.readAllBytes();
+                        }
+                        if (fresh == null) {
+                            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+                            NbtIo.writeCompressed(structure(made(size, merchant)), bytes);
+                            fresh = bytes.toByteArray();
+                        }
+                        kept.keep(name, fresh);
                     }
                     if (Files.exists(file)) {
                         put(name, Files.readAllBytes(file));

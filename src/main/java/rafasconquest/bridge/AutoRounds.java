@@ -7,7 +7,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -92,11 +91,14 @@ public final class AutoRounds {
         if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
+        long start = System.nanoTime();
         List<Round> flying = rounds.get(level);
         if (flying != null && !flying.isEmpty()) {
+            SystemTimes.roundTicks += flying.size();
             flying.removeIf(r -> fly(level, r));
         }
         send(level);
+        SystemTimes.add(SystemTimes.ROUNDS, start);
     }
 
     /** One tick of round {@code r}: true once it has struck, burst or is spent. */
@@ -197,7 +199,7 @@ public final class AutoRounds {
     /** A flak round bursts at {@code at}: Big Cannons' flak power on blocks, and its damage on every living thing in reach. */
     private static void burst(ServerLevel level, Round r, Vec3 at) {
         if (level.hasChunkAt(BlockPos.containing(at))) { // a blast over unloaded land would load its chunks
-            level.explode(null, at.x, at.y, at.z, RoundFlight.BURST_POWER, Level.ExplosionInteraction.BLOCK);
+            ShipBlasts.explode(level, at, RoundFlight.BURST_POWER, false); // its harm to the living is just below
         }
         for (Entity e : level.getEntities((Entity) null, new AABB(at, at).inflate(RoundFlight.BURST_REACH),
                 e -> e instanceof LivingEntity l && l.isAlive() && !e.isSpectator())) {

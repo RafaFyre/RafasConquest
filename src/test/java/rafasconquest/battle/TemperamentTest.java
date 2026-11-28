@@ -36,4 +36,25 @@ class TemperamentTest {
         }
         assertTrue(pacers > 25 && pacers < 75);
     }
+
+    /** Its card names it a volley dancer, whoever its captain; a card naming none, with no ship's id, is a pacer. */
+    @Test
+    void theLightningIsAVolleyDancer() {
+        assertEquals(Temperament.VOLLEY_DANCER, Temperament.of(AirCard.LEVITITE_CORVETTE, null));
+        assertEquals(Temperament.PACER, Temperament.of(AirCard.LEVITITE_CRUISER, null));
+    }
+
+    /** Across, its dodge swings as far as a jink at 0.7 of its pace carries it in a 3 s cycle; up and down too. */
+    @Test
+    void itsDodgeSwingsAsFarAsItsJink() {
+        AirCard card = AirCard.LEVITITE_CORVETTE;
+        double across = 0, up = 0;
+        for (int t = 0; t < 240; t++) {
+            double[] off = Temperament.dodge(t, 7, 20, card);
+            across = Math.max(across, Math.abs(off[0]));
+            up = Math.max(up, Math.abs(off[1]));
+        }
+        assertEquals(0.7 * 20 * 3 / (2 * Math.PI), across, 0.1);
+        assertTrue(up > 1, "it bobs");
+    }
 }

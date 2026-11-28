@@ -2837,8 +2837,8 @@ public final class RecruitsBattle {
         boolean boarding = l.block.lashed().stream().anyMatch(live::containsKey);
         for (int i = 0; i < l.soldiers.length; i++) {
             AbstractRecruitEntity s = l.soldiers[i];
-            if (s == null || !s.isAlive() || commanded.contains(s.getId())) {
-                continue;
+            if (s == null || !s.isAlive() || commanded.contains(s.getId()) || BigGuns.crewman(s.getUUID())) {
+                continue; // a gun's crew are held at its posts by BigGuns (a turret's turn with it)
             }
             Point spot = deckSpot(l.block, i);
             if (field.type() == BattleType.AIR && s.getY() < deckY(l.block, i) - FELL_OFF) {
@@ -2993,6 +2993,7 @@ public final class RecruitsBattle {
             }
         }
         long t = System.nanoTime();
+        field.ticks = level.getGameTime(); // the clock far dodges are worked by, the clients' own (Temperament.dodge)
         field.second();
         fieldNanos += System.nanoTime() - t;
         sendVolleys();
@@ -3118,6 +3119,7 @@ public final class RecruitsBattle {
             battle.removeMessenger(e);
         }
         battle.started = true;
+        battle.clearTimes();
         battle.dismissCouncil();
         battle.setPhase(Phase.BATTLE);
         battle.broadcast(say("begins_day", "day", battle.day));
@@ -5373,10 +5375,21 @@ public final class RecruitsBattle {
             broadcast("[battle wind] from the " + rafasconquest.battle.Wind.from(field.wind()) + ", turning "
                     + (field.windTurn() > 0 ? "clockwise" : "anticlockwise"));
         }
+        // what the battle and Sable's steps leave of the tick, for the systems line to share out
+        double rest = perTick(window.total) - perTick(ownNanos) - perTick(SablePhysics.buoyancyNanos + SablePhysics.stepNanos);
+        broadcast("[battle systems] " + SystemTimes.report(window.count, rest));
         String sable = SablePhysics.report(level, window.count);
         if (!sable.isEmpty()) {
             broadcast("[battle sable] " + sable);
         }
+        clearTimes();
+    }
+
+    /** Starts the report's times afresh: at each report, and when the fighting begins (deployment's ticks blurred the first). */
+    private void clearTimes() {
+        SystemTimes.clear();
+        SablePhysics.buoyancyNanos = 0;
+        SablePhysics.stepNanos = 0;
         window.clear();
         ownNanos = 0;
         fieldNanos = 0;

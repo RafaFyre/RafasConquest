@@ -54,6 +54,26 @@ public final class AirHelm {
         return foe.armourBelly < foe.armourTop ? foeY - card.duelGap : foeY + card.duelGap;
     }
 
+    /** A levitite hull's lean: tan of its tilt per block a second² of thrust, at most tan 15°. shortcut: guesses, until tuned in game. */
+    public static final double LEAN = 1 / 48.0, MOST_LEAN = 0.27;
+    /** The share of the way its lean comes round to its thrust each tick (about half a second). */
+    public static final double LEAN_EASE = 0.1;
+
+    /**
+     * A levitite hull's listing and pitching (HighFleet's; the plan's "pitch and roll later"): its slope (rise per block
+     * along x, then z, as {@code SableShips.spinToward} takes it) eased on from {@code lean} toward a deck tilted down
+     * the way its velocity changed from {@code had} to {@code took} ({x, y, z}) in {@code dt} s. Its nose dips as it
+     * speeds up and lifts as it brakes, and it lists into a turn and toward a side-step.
+     */
+    public static double[] lean(double[] lean, double[] had, double[] took, double dt) {
+        double ax = (took[0] - had[0]) / dt * LEAN, az = (took[2] - had[2]) / dt * LEAN, a = Math.hypot(ax, az);
+        if (a > MOST_LEAN) {
+            ax *= MOST_LEAN / a;
+            az *= MOST_LEAN / a;
+        }
+        return new double[]{lean[0] + (-ax - lean[0]) * LEAN_EASE, lean[1] + (-az - lean[1]) * LEAN_EASE};
+    }
+
     /**
      * The velocity a ship actually takes this tick, from {@code have} toward {@code want} ({x, y, z}), changed by at
      * most its card's {@link AirCard#accel} × {@code dt}: a levitite hull's momentum. A card with no accel takes want.

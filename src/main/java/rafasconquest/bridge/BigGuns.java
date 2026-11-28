@@ -27,6 +27,8 @@ import java.util.UUID;
 public final class BigGuns {
     /** How fast a gunner lays the gun, degrees a tick, and how near the mark it must be laid to fire (as a Medium Cannon's). */
     private static final float SLEW = 3, ON = 0.5f;
+    /** How near its turret must bring a turret gun round to fire (degrees): a jointed body settles less finely than a mount. */
+    private static final float TURRET_ON = 1;
     /**
      * Ticks to reload, and the gun's swing either side of where it points at rest (degrees), so it never fires through
      * its own ship. shortcut: guesses, until tuned in game.
@@ -46,7 +48,8 @@ public final class BigGuns {
      */
     static final class Gun {
         final UUID ship;
-        final BlockPos mount, gunnerPost, loaderPost;
+        final BlockPos mount, gunnerPost;
+        BlockPos loaderPost;
         final AirCard card;
         final float restYaw;
         /** An autocannon: a round a shot, fired and fed fast ({@link #AUTO_RELOAD}). */
@@ -75,6 +78,10 @@ public final class BigGuns {
         boolean musters = true;
         /** A turret's other guns are worked by its lead gun's crew, two to a turret (the user's rule, 2026-11-25); null: its own. */
         Gun lead;
+        /** A turret's gun: it keeps its yaw in the housing and lays only its elevation; the turret turns it ({@link AirTurrets}). */
+        boolean turret;
+        /** A turret gun's last solved bore (world, unit), laid again each tick as the turret turns under it; null: none. */
+        org.joml.Vector3d bore;
 
         Gun(UUID ship, BlockPos mount, Direction along, AirCard card, float restYaw, float pitch, boolean auto) {
             this.auto = auto;
@@ -127,9 +134,43 @@ public final class BigGuns {
     /** The gun on {@code follower} is worked by the crew of the gun on {@code lead} (a turret's). */
     static void share(BlockPos lead, BlockPos follower) {
         Gun l = guns.get(lead), f = guns.get(follower);
-        if (l != null && f != null && l != f) {
-            f.lead = l;
+        if (l != null && f != null) {
+            l.turret = f.turret = true;
+            if (l != f) {
+                f.lead = l;
+            }
         }
+    }
+
+    /**
+     * The gun on {@code mount} is a hand-built turret's, worked by two men of its own (the user's, 2026-11-27): it lays only
+     * its elevation as the turret turns it, its loader between its gunner and its mount, inside the turret (ShipHulls' posts).
+     */
+    static void turret(BlockPos mount) {
+        Gun g = guns.get(mount);
+        if (g != null) {
+            g.turret = true;
+            g.loaderPost = new BlockPos((mount.getX() + g.gunnerPost.getX()) / 2, mount.getY(), (mount.getZ() + g.gunnerPost.getZ()) / 2);
+        }
+    }
+
+    /**
+     * How far (radians, right-handed about its up) the turret {@code turret} must still turn to bring the gun on {@code
+     * mount} onto its solved shot; NaN with no shot solved.
+     */
+    static double turnLeft(BlockPos mount, org.joml.Quaterniondc turret) {
+        Gun g = mount == null ? null : guns.get(mount);
+        return g == null || g.bore == null || g.gunner == null ? Double.NaN : rafasconquest.battle.Ballistics.turretError(turret, g.restYaw, g.bore);
+    }
+
+    /** Whether soldier {@code id} works a gun now. */
+    static boolean crewman(UUID id) {
+        for (Gun g : guns.values()) {
+            if (id.equals(g.gunner) || id.equals(g.loader)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether the gun on {@code mount} has its gunner (a turret's lead gun: then the turret is turned). */
@@ -149,16 +190,26 @@ public final class BigGuns {
         return order != null ? order : AirshipLink.targetOf(level, ship);
     }
 
-    /** A soldier standing at {@code post} (in the plot) who works no gun yet, or null. */
+    /**
+     * The soldier nearest {@code post} (in the plot) who works no gun yet, engineers first (the battle made its gunners
+     * engineers), or null. Looked for wide: an airship's crew are put aboard two blocks high (a turret's land on its roof)
+     * and drift on deck, so a 1.5-block look found none and the guns stood unworked.
+     */
     private static UUID standingAt(ServerLevel level, BlockPos post) {
         Vec3 at = SableLink.outOfPlot(level, Vec3.atBottomCenterOf(post));
-        for (AbstractRecruitEntity man : level.getEntitiesOfClass(AbstractRecruitEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(1.5))) {
-            UUID id = man.getUUID();
-            if (man.isAlive() && guns.values().stream().noneMatch(o -> id.equals(o.gunner) || id.equals(o.loader))) {
-                return id;
+        AbstractRecruitEntity best = null;
+        double nearest = Double.MAX_VALUE;
+        for (AbstractRecruitEntity man : level.getEntitiesOfClass(AbstractRecruitEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(3, 4, 3))) {
+            if (!man.isAlive() || crewman(man.getUUID())) {
+                continue;
+            }
+            double d = man.distanceToSqr(at) + (man.getType() == ModEntityTypes.SIEGE_ENGINEER.get() ? 0 : 1000);
+            if (d < nearest) {
+                nearest = d;
+                best = man;
             }
         }
-        return null;
+        return best == null ? null : best.getUUID();
     }
 
     /** Ship {@code ship}'s crewmen alive (entity ids) and how many it should have. */
@@ -253,6 +304,7 @@ public final class BigGuns {
         g.armed = g.ready = false;
         if (gunner == null) {
             g.want = null;
+            g.bore = null;
             return true;
         }
         if (aimNow) {
@@ -276,19 +328,30 @@ public final class BigGuns {
             g.want = mark == null ? null : CannonLink.aimAt(level, g.mount, mark, Vec3.ZERO, false);
             g.mark = mark;
         }
+        if (g.turret) {
+            // Its shot kept as a world bore, read again in the turret's frame each tick as the turret turns toward it.
+            org.joml.Quaterniond turn = SableLink.turnAt(level, g.mount);
+            if (aimNow) {
+                g.bore = g.want == null || turn == null ? null : rafasconquest.battle.Ballistics.mountBore(turn, g.want[0], g.want[1]);
+            } else if (g.bore != null && turn != null) {
+                g.want = rafasconquest.battle.Ballistics.mountAngles(turn, g.bore);
+            }
+        }
         float[] want = g.want;
-        if (want == null || Math.abs(net.minecraft.util.Mth.wrapDegrees(want[0] - g.restYaw)) > ARC) {
+        if (want == null || !g.turret && Math.abs(net.minecraft.util.Mth.wrapDegrees(want[0] - g.restYaw)) > ARC) {
             return true; // nothing to fire on, out of range, or behind its own ship's side: the gunner waits
         }
         float wantPitch = (float) Math.max(g.card.minElevation, Math.min(g.card.maxElevation, want[1]));
         float wasYaw = g.yaw, wasPitch = g.pitch;
         float slew = g.calibre.slew; // the bigger the gun, the slower it is laid (HighFleet's rule)
-        g.yaw += Math.max(-slew, Math.min(slew, net.minecraft.util.Mth.wrapDegrees(want[0] - g.yaw)));
+        if (!g.turret) { // a turret's gun is a barrel: the turret turns it left and right, the gun only lays up and down
+            g.yaw += Math.max(-slew, Math.min(slew, net.minecraft.util.Mth.wrapDegrees(want[0] - g.yaw)));
+        }
         g.pitch += Math.max(-slew, Math.min(slew, wantPitch - g.pitch));
         if (g.yaw != wasYaw || g.pitch != wasPitch) { // each lay sends the mount to every player near: only when it moves
             CannonLink.lay(level, g.mount, g.yaw, g.pitch);
         }
-        boolean laid = Math.abs(net.minecraft.util.Mth.wrapDegrees(want[0] - g.yaw)) <= ON && Math.abs(want[1] - g.pitch) <= ON;
+        boolean laid = Math.abs(net.minecraft.util.Mth.wrapDegrees(want[0] - g.yaw)) <= (g.turret ? TURRET_ON : ON) && Math.abs(want[1] - g.pitch) <= ON;
         g.armed = true;
         g.ready = laid && g.loaded && g.reload == 0;
         if (!g.ready) {
@@ -301,7 +364,7 @@ public final class BigGuns {
             g.held++;
             if (g.aim == 0) {
                 int[] v = volleys.getOrDefault(g.ship, new int[]{1, 1});
-                if (rafasconquest.battle.Temperament.of(g.ship).opens(v[0], v[1], g.held)) {
+                if (rafasconquest.battle.Temperament.of(g.card, g.ship).opens(v[0], v[1], g.held)) {
                     g.aim = rafasconquest.battle.Temperament.WARNING;
                 }
                 return true;
