@@ -54,7 +54,9 @@ public final class Townsfolk {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             online.add(player.getUUID());
             Map<DistrictKey, CityLayout.Site> near = player.level().dimension() == Level.OVERWORLD
-                    ? near(seed, settings, player.getBlockX(), player.getBlockZ(), rafasconquest.peerage.CityManager.viewing(player)) : Map.of();
+                    ? near(seed, settings, player.getBlockX(), player.getBlockZ(), rafasconquest.peerage.CityManager.viewing(player)) : new HashMap<>();
+            // A city's walks follow its terrain plan: one not yet made is made off this thread, its folk sent once it is.
+            near.values().removeIf(city -> rafasconquest.worldgen.CityGridBuilder.terrainPlanSoon(server.overworld(), city) == null);
             if (near.keySet().equals(sent.get(player.getUUID()))) {
                 continue;
             }

@@ -283,6 +283,43 @@ public final class CityGridBuilder {
         return PLANS.computeIfAbsent(key, k -> planAndLog(ctx, site));
     }
 
+    /** Plans asked for by the server thread, made one at a time on a thread of their own. */
+    private static final java.util.concurrent.ExecutorService AHEAD = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "City terrain planner");
+        t.setDaemon(true);
+        return t;
+    });
+    private static final Map<Long, java.util.concurrent.CompletableFuture<CityTerrain.Plan>> AHEAD_PLANS = new ConcurrentHashMap<>();
+
+    /**
+     * A city's terrain plan if it is made, else null, starting it on {@link #AHEAD}: for the server thread, which a
+     * capital's plan (seconds of ground reading) would stall. The same plan {@link #terrainPlan} makes; a failed one
+     * is logged once and stays null.
+     */
+    @org.jetbrains.annotations.Nullable
+    public static CityTerrain.Plan terrainPlanSoon(net.minecraft.server.level.ServerLevel level, CityLayout.Site site) {
+        long key = SeedHash.hash(level.getSeed(), site.x(), site.z());
+        CityTerrain.Plan cached = PLANS.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        var chunks = level.getChunkSource();
+        var f = AHEAD_PLANS.computeIfAbsent(key, k -> java.util.concurrent.CompletableFuture.supplyAsync(() -> terrainPlan(
+                new Structure.GenerationContext(level.registryAccess(), chunks.getGenerator(), chunks.getGenerator().getBiomeSource(),
+                        chunks.randomState(), level.getStructureManager(), level.getSeed(),
+                        new net.minecraft.world.level.ChunkPos(site.x() >> 4, site.z() >> 4), level, b -> true), site), AHEAD)
+                .whenComplete((p, e) -> {
+                    if (e != null) {
+                        RafasConquest.LOGGER.warn("City terrain plan at {}, {} failed", site.x(), site.z(), e);
+                    }
+                }));
+        if (f.isDone() && !f.isCompletedExceptionally()) {
+            AHEAD_PLANS.remove(key);
+            return f.join();
+        }
+        return null;
+    }
+
     /** An outside noble district's platform plan and its square's world corner. */
     public record Platform(CityTerrain.Plan plan, int x, int z) {
     }
