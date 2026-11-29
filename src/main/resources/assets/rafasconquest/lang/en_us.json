@@ -30,7 +30,7 @@
   "gui.rafasconquest.map.drawing": "Drawing the map...",
   "gui.rafasconquest.map.legend": "Legend",
   "gui.rafasconquest.map.legend.terrain": "Land and sea",
-  "gui.rafasconquest.map.legend.storm_wall": "Storm wall",
+  "gui.rafasconquest.map.legend.night_sea": "NightSea",
   "gui.rafasconquest.map.legend.unexplored": "Beyond the known world",
   "gui.rafasconquest.map.legend.territory": "Realm and its provinces, in its banner's colour",
   "gui.rafasconquest.map.legend.unclaimed": "Unclaimed provinces",

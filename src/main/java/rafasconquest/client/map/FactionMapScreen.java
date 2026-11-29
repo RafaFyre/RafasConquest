@@ -131,7 +131,7 @@ public class FactionMapScreen extends Screen {
             return;
         }
         map = new MapContext(base, factions);
-        double whole = 2.3 * base.visibleRadius();
+        double whole = 1.15 * Math.max(base.width(), base.height()) * base.blocksPerPixel();
         view.minScale = Math.min(view.width(), view.height()) / whole;
         if (!centred && minecraft != null && minecraft.player != null) {
             centre(base);
@@ -163,7 +163,6 @@ public class FactionMapScreen extends Screen {
             g.enableScissor(view.left, view.top, view.right, view.bottom);
             for (MapLayer layer : layers) {
                 if (layer instanceof TerritoryLayer && !territory()) {
-                    BaseMapLayer.drawStormWall(g, view, map); // the realms' colours off, the storm wall kept
                     continue;
                 }
                 layer.render(g, view, map, mouseX, mouseY);

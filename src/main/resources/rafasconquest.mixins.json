@@ -21,7 +21,8 @@
     "SableRemovedBodyMixin",
     "ShellOwnShipMixin",
     "EntityAirborneChunkMixin",
-    "EntityTrackedAloftMixin"
+    "EntityTrackedAloftMixin",
+    "NightSeaNoiseMixin"
   ],
   "client": [
     "ClientChunkWindowMixin",

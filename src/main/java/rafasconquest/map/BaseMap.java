@@ -19,8 +19,9 @@ import java.util.zip.InflaterInputStream;
 
 /**
  * The world map as the server draws it: one terrain colour (ARGB) and one province per pixel, each pixel
- * {@code blocksPerPixel} blocks wide, starting at (minX, minZ). Pixels beyond {@code visibleRadius} (the edge of the
- * known world) are transparent and drawn as unexplored; {@code stormWallRadius} is where the storm wall stands.
+ * {@code blocksPerPixel} blocks wide, starting at (minX, minZ). Pixels beyond the known world (the landmasses the circle
+ * of {@code visibleRadius} touches, {@link rafasconquest.core.KnownWorld}) are transparent and drawn as unexplored;
+ * {@code stormWallRadius} is where the storm wall stands.
  * {@code provinces} holds an index into {@code centres}, or {@link ProvinceMap#WATER} / {@link ProvinceMap#NONE}.
  * {@code names} names each province; {@code titles} groups them into counties, duchies, kingdoms and empires, and
  * {@code cities} are their seat cities ({@link SeatCities}), {@code settlements} the hamlets, villages, watchtowers and
@@ -35,7 +36,29 @@ public record BaseMap(int minX, int minZ, int blocksPerPixel, int width, int hei
                       int[] holders, int[] ground, boolean[] wet, rafasconquest.people.Realm realm,
                       List<rafasconquest.core.Dojos.Dojo> dojos, rafasconquest.core.Roads.Plan roads) {
     /** Raise when the drawing changes, so saved maps are redrawn. */
-    private static final int FORMAT = 27;
+    private static final int FORMAT = 29;
+
+    /** A NightSea pixel: its own alpha marks it (nearly opaque), so the parchment wash and the known world leave it out. */
+    public static final int NIGHT_SEA = 0xFE1F3346;
+
+    /** Whether a pixel is in the NightSea, the deep cold ocean ringing the known world. */
+    public boolean isNightSea(int index) {
+        return pixels[index] == NIGHT_SEA;
+    }
+
+    /** Whether a pixel is in the known world (not the NightSea, not the unexplored beyond). */
+    public boolean isKnown(int index) {
+        return (pixels[index] >>> 24) == 0xFF;
+    }
+
+    /** The NightSea in the world, measured out from this map's known pixels. */
+    public rafasconquest.core.NightSea nightSea() {
+        boolean[] known = new boolean[pixels.length];
+        for (int i = 0; i < known.length; i++) {
+            known[i] = isKnown(i);
+        }
+        return rafasconquest.core.NightSea.of(minX, minZ, blocksPerPixel, width, known);
+    }
 
     /** The pixel (index) at world (x, z), or -1 off the map. */
     public int pixelAt(double x, double z) {

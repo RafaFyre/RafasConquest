@@ -107,6 +107,9 @@ dependencies {
     compileOnly "curse.maven:siegeworks-1713906:${siegeworks_file}"
     compileOnly "curse.maven:axiomata-1713796:${axiomata_file}"
     compileOnly "maven.modrinth:geckolib:${geckolib_version}"
+    // Create: Protection Pixel (CurseForge only): steam power armour, worn only by the BreechWardens (not wired yet).
+    // Optional at runtime; not run in dev, as it needs Create.
+    compileOnly "curse.maven:protection-pixel-1023409:${protection_pixel_file}"
     // Sable is also compiled against, to sail real ships on the sea lanes; only bridge/SableShips touches it, and only
     // when it is installed. Its pose and box types are in a companion jar nested inside it.
     implementation "maven.modrinth:sable:${sable_version}"

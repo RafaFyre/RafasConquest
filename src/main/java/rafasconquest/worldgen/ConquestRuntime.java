@@ -65,8 +65,18 @@ public final class ConquestRuntime {
         founders = holders;
     }
 
+    /** The NightSea round the known world, once the map is in; null before. */
+    @Nullable
+    public static rafasconquest.core.NightSea nightSea() {
+        return nightSea;
+    }
+
+    @Nullable
+    private static volatile rafasconquest.core.NightSea nightSea;
+
     public static void publishMap(@Nullable rafasconquest.map.BaseMap drawn) {
         map = drawn;
+        nightSea = drawn == null ? null : drawn.nightSea();
         if (drawn == null) {
             founders = null;
         }

@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * Layer 2: the realms, drawn over the parchment rather than mixed into it ({@link PoliticalStyle#territory}). The land
  * is split into provinces; each realm fills the provinces it holds in its own colour, with thin lines between them, a
- * dark line round the realm and a shadow inside it. The storm wall is drawn on top, so it shows through.
+ * dark line round the realm and a shadow inside it.
  */
 public class TerritoryLayer implements MapLayer {
     @Override
@@ -19,7 +19,6 @@ public class TerritoryLayer implements MapLayer {
         RenderSystem.defaultBlendFunc();
         BaseMapLayer.drawAligned(g, view, map, MapContext.TERRITORY_TEXTURE);
         RenderSystem.disableBlend();
-        BaseMapLayer.drawStormWall(g, view, map);
     }
 
     @Override
