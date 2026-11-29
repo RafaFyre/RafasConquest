@@ -35,6 +35,7 @@ public final class SpawnRoomView {
     @Nullable
     private static RoomLights lights;
     private static boolean hidGui;
+    private static net.minecraft.client.CameraType cameraType = net.minecraft.client.CameraType.FIRST_PERSON;
 
     private SpawnRoomView() {
     }
@@ -67,6 +68,7 @@ public final class SpawnRoomView {
         camera.setOldPosAndRot();
         mc.setCameraEntity(camera);
         hidGui = mc.options.hideGui;
+        cameraType = mc.options.getCameraType();
         mc.options.hideGui = true;
 
         figure = new RemotePlayer(mc.level, mc.player.getGameProfile());
@@ -92,6 +94,7 @@ public final class SpawnRoomView {
             mc.setCameraEntity(mc.player);
         }
         mc.options.hideGui = hidGui;
+        mc.options.setCameraType(cameraType);
         if (figure != null) {
             CharacterSkins.LOOKS.remove(figure.getUUID());
             if (mc.level != null) {
@@ -109,6 +112,13 @@ public final class SpawnRoomView {
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        if (CharacterCreatorScreen.paused != null && (mc.level == null || mc.screen == null)) {
+            // back to the game from the pause menu: the same creator, picks and tab (none after Save and Quit)
+            if (mc.level != null) {
+                mc.setScreen(CharacterCreatorScreen.paused);
+            }
+            CharacterCreatorScreen.paused = null;
+        }
         if (camera == null) {
             return;
         }
@@ -116,11 +126,29 @@ public final class SpawnRoomView {
             stop();
             return;
         }
+        if (mc.getCameraEntity() != camera) {
+            mc.setCameraEntity(camera); // the game hands the view back to the player at times: it'd be inside the figure
+        }
         if (lights != null) {
             lights.flicker(mc.level.getGameTime() / 20F);
         }
         if (figure != null) {
             figure.setYHeadRot(Mth.sin(mc.level.getGameTime() / 60F) * 8); // looking about a little
+        }
+    }
+
+    /** Claims the view before each frame, in first person: third person would swing the camera 4 blocks out, into the figure. */
+    @SubscribeEvent
+    public static void onFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (camera == null) {
+            return;
+        }
+        if (mc.getCameraEntity() != camera) {
+            mc.setCameraEntity(camera);
+        }
+        if (!mc.options.getCameraType().isFirstPerson()) {
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
         }
     }
 

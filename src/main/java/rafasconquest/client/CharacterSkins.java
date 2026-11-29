@@ -30,6 +30,13 @@ public final class CharacterSkins {
     // shortcut: every look painted is kept for the session (64×64 each); free unused ones if players change looks often
     private static final Map<String, ResourceLocation> PAINTED = new HashMap<>();
     private static final Map<Integer, NativeImage> BASES = new HashMap<>();
+    /** What {@link EyesLayer} needs of a skin it moves the eyes on: its tone (the lids), iris, and lifted brows' colour (0: none). */
+    record Face(int tone, int iris, int brow) {
+    }
+
+    /** The faces of our skins (painted, and Recruits' with the brows lifted); a skin not here gets no moving eyes. */
+    static final Map<ResourceLocation, Face> FACES = new ConcurrentHashMap<>();
+    private static final Map<Integer, ResourceLocation> BROWLESS = new HashMap<>();
     private static final int SKIN = 1, WHITE = 2, IRIS = 3, HAIR = 4, BEARD = 5;
     /** How far (RGB) a pixel may be from the arms' tone and still be skin. */
     private static final double SKIN_NEAR = 48;
@@ -40,7 +47,7 @@ public final class CharacterSkins {
     /** The skin to draw a player in: their painted look, else a Recruits skin picked by their id. */
     public static PlayerSkin skin(UUID player, PlayerSkin own) {
         int[] looks = LOOKS.get(player);
-        ResourceLocation texture = looks != null ? painted(looks) : recruits(Math.floorMod(player.hashCode(), Looks.SKINS));
+        ResourceLocation texture = looks != null ? painted(looks) : browless(Math.floorMod(player.hashCode(), Looks.SKINS));
         return texture == null ? own : new PlayerSkin(texture, null, own.capeTexture(), own.elytraTexture(), PlayerSkin.Model.WIDE, false);
     }
 
@@ -63,11 +70,48 @@ public final class CharacterSkins {
         NativeImage image = new NativeImage(64, 64, true);
         image.copyFrom(base);
         paint(image, looks[1] == 1, looks[3], looks[4], looks[5]);
+        int brow = liftBrows(image);
         mark(image, looks[6]);
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(RafasConquest.MOD_ID, "skins/" + Integer.toHexString(key.hashCode()) + "_" + PAINTED.size());
         Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
+        FACES.put(id, new Face(tone(image), Looks.EYES[Math.floorMod(looks[3], Looks.EYES.length)], brow));
         PAINTED.put(key, id);
         return id;
+    }
+
+    /** Recruits' human skin {@code skin} with its brows lifted, for character NPCs' moving eyes ({@link EyesLayer}). */
+    public static ResourceLocation browless(int skin) {
+        return BROWLESS.computeIfAbsent(skin, s -> {
+            NativeImage base = base(s);
+            if (base == null) {
+                return recruits(s);
+            }
+            NativeImage image = new NativeImage(64, 64, true);
+            image.copyFrom(base);
+            int iris = argb(image.getPixelRGBA(10, 12)) & 0xFFFFFF; // the eye's inner pixel
+            int brow = liftBrows(image);
+            ResourceLocation id = ResourceLocation.fromNamespaceAndPath(RafasConquest.MOD_ID, "skins/recruit_" + s);
+            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
+            FACES.put(id, new Face(tone(image), iris, brow));
+            return id;
+        });
+    }
+
+    /** Takes the brows (face row 11, two pixels over each eye) off the skin, for {@link EyesLayer} to move; their colour, 0 if none. */
+    private static int liftBrows(NativeImage image) {
+        int tone = tone(image);
+        long r = 0, g = 0, b = 0, n = 0;
+        for (int x : new int[]{9, 10, 13, 14}) {
+            int c = argb(image.getPixelRGBA(x, 11));
+            if (kind(c, x, 11, tone) == HAIR) {
+                r += c >> 16 & 255;
+                g += c >> 8 & 255;
+                b += c & 255;
+                n++;
+                image.setPixelRGBA(x, 11, abgr(0xFF000000 | tone));
+            }
+        }
+        return n == 0 ? 0 : (int) (0xFF000000L | r / n << 16 | g / n << 8 | b / n);
     }
 
     @Nullable

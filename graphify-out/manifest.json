@@ -252,9 +252,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientModEvents.java": {
-    "mtime": 1795400977.6441875,
-    "seen": 1795401738.6861296,
-    "ast_hash": "81088c3980257050e8c021f7f7b28973",
+    "mtime": 1795457699.628376,
+    "seen": 1795457747.9839652,
+    "ast_hash": "2fef2b0ced9fef9c0cfd36a609a67451",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientPeerage.java": {
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientScreens.java": {
-    "mtime": 1795401004.100578,
-    "seen": 1795401738.6861336,
-    "ast_hash": "1f3e0a3514f575627a97027d6277d5d5",
+    "mtime": 1795404437.0147324,
+    "seen": 1795404488.6905134,
+    "ast_hash": "749288c6b292c8c6c08a62350b048b64",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ConquestWorldScreen.java": {
@@ -354,9 +354,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/RecruiterRenderer.java": {
-    "mtime": 1795394559.5964458,
-    "seen": 1795401738.686198,
-    "ast_hash": "99aaa99b2db3dae7dcb2c505f90ca653",
+    "mtime": 1795457699.0622773,
+    "seen": 1795457747.9840431,
+    "ast_hash": "b9fd266d9d77f51f0bab7fc4ae0e5a0c",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/SettingsScreen.java": {
@@ -4980,15 +4980,15 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/CharacterCreatorScreen.java": {
-    "mtime": 1795401244.5293736,
-    "seen": 1795401738.6861193,
-    "ast_hash": "2381466e665e3ca340971d81f4ed808d",
+    "mtime": 1795404436.7041345,
+    "seen": 1795404488.690497,
+    "ast_hash": "54784c815397a08d6bf094f1c469ed58",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/CharacterSkins.java": {
-    "mtime": 1795400958.4536686,
-    "seen": 1795401738.6861222,
-    "ast_hash": "cbd2ed7a30ce2c50185a05e21c232ddd",
+    "mtime": 1795457680.6075494,
+    "seen": 1795457747.9839563,
+    "ast_hash": "bc942b5c72b3669f927b6ee1e113bad2",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/LoadingSpawnScreen.java": {
@@ -5004,9 +5004,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/SpawnRoomView.java": {
-    "mtime": 1795401184.0671873,
-    "seen": 1795401738.6862068,
-    "ast_hash": "5ad3004c52d41a0f176566031cfae6a8",
+    "mtime": 1795456704.4339583,
+    "seen": 1795456760.62147,
+    "ast_hash": "54e3e02410a773705aa3d332fb644afd",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/data/CreatorUnlocks.java": {
@@ -5040,9 +5040,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/peerage/SpawnRoom.java": {
-    "mtime": 1795401022.8015172,
-    "seen": 1795401738.6864421,
-    "ast_hash": "ffd46fdb51f4a59cb310d11c1d848db3",
+    "mtime": 1795455892.372486,
+    "seen": 1795455967.2687294,
+    "ast_hash": "9db123f26ed36bbdb36b2094e9e19c1b",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/peerage/Stain.java": {
@@ -5079,6 +5079,12 @@
     "mtime": 1795401708.1828027,
     "seen": 1795401738.687007,
     "ast_hash": "dbe92476d6caf876f70b74d5c78ae382",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/client/EyesLayer.java": {
+    "mtime": 1795457699.449289,
+    "seen": 1795457747.9839969,
+    "ast_hash": "a743626a0017eb5219d94379b4b4773f",
     "semantic_hash": ""
   }
 }

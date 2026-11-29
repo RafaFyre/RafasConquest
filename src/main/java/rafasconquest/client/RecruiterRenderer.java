@@ -9,14 +9,6 @@ import rafasconquest.npc.Recruiter;
 
 /** A recruiter: a player-shaped figure in one of Recruits' human skins, like the townsfolk. */
 public class RecruiterRenderer extends HumanoidMobRenderer<Recruiter, PlayerModel<Recruiter>> {
-    private static final ResourceLocation[] SKINS = new ResourceLocation[Recruiter.SKINS];
-
-    static {
-        for (int i = 0; i < SKINS.length; i++) {
-            SKINS[i] = ResourceLocation.fromNamespaceAndPath("recruits", "textures/entity/human/human_" + i + ".png");
-        }
-    }
-
     public RecruiterRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.5F);
         // What they wear: a noble's crown and dress, an officer's harness.
@@ -24,10 +16,11 @@ public class RecruiterRenderer extends HumanoidMobRenderer<Recruiter, PlayerMode
                 new net.minecraft.client.model.HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
                 new net.minecraft.client.model.HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)), context.getModelManager()));
         addLayer(new MouthLayer<>(this));
+        addLayer(new EyesLayer<>(this));
     }
 
     @Override
     public ResourceLocation getTextureLocation(Recruiter recruiter) {
-        return SKINS[recruiter.skin()];
+        return CharacterSkins.browless(recruiter.skin()); // the brows drawn moving, by the eyes layer
     }
 }
