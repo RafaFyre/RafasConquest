@@ -531,6 +531,46 @@ public final class ConquestNetwork {
                     }
                 })
                 .add();
+        CHANNEL.messageBuilder(TreasuryView.class, 77, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> {
+                    b.writeInt(m.province());
+                    b.writeUtf(m.name());
+                    b.writeBoolean(m.atBlock()).writeBoolean(m.owner());
+                    b.writeVarLong(m.bank()).writeLong(m.city());
+                })
+                .decoder(b -> new TreasuryView(b.readInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readVarLong(), b.readLong()))
+                .consumerMainThread((m, c) -> rafasconquest.client.TreasuryScreen.show(m))
+                .add();
+        CHANNEL.messageBuilder(TreasuryAct.class, 78, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> b.writeInt(m.province()).writeChar(m.action()).writeVarLong(m.copper()))
+                .decoder(b -> new TreasuryAct(b.readInt(), b.readChar(), b.readVarLong()))
+                .consumerMainThread((m, c) -> {
+                    ServerPlayer player = SimpleChannel.sender(c);
+                    if (player != null) {
+                        rafasconquest.peerage.Treasury.act(player, m.province(), m.action(), m.copper());
+                    }
+                })
+                .add();
+        CHANNEL.messageBuilder(CityGoods.class, 79, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> b.writeVarInt(m.province()).writeVarInt(m.good()).writeChar(m.action()))
+                .decoder(b -> new CityGoods(b.readVarInt(), b.readVarInt(), b.readChar()))
+                .consumerMainThread((m, c) -> {
+                    ServerPlayer player = SimpleChannel.sender(c);
+                    if (player != null) {
+                        rafasconquest.peerage.CityStock.goods(player, m.province(), m.good(), m.action());
+                    }
+                })
+                .add();
+        CHANNEL.messageBuilder(CityMethod.class, 80, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> b.writeVarInt(m.province()).writeLong(m.plate()).writeVarInt(m.method()))
+                .decoder(b -> new CityMethod(b.readVarInt(), b.readLong(), b.readVarInt()))
+                .consumerMainThread((m, c) -> {
+                    ServerPlayer player = SimpleChannel.sender(c);
+                    if (player != null) {
+                        rafasconquest.peerage.CityStock.method(player, m.province(), m.plate(), m.method());
+                    }
+                })
+                .add();
         CHANNEL.messageBuilder(CreatorFinalize.class, 73, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> m.picks().write(b))
                 .decoder(b -> new CreatorFinalize(rafasconquest.peerage.CharacterPicks.read(b)))
@@ -657,7 +697,8 @@ public final class ConquestNetwork {
                             List<String> specialNames, Map<Long, Integer> building, Map<Long, Integer> staff,
                             List<Integer> specialBuilding, List<Integer> specialStaff,
                             List<String> developed, List<String> researched, List<String> decreed, String task, int taskLeft, int taskTotal, int ideaSpeed,
-                            int[] approval, int[] fervour, int trust, int tension, int ultimatum, boolean riots) {
+                            int[] approval, int[] fervour, int trust, int tension, int ultimatum, boolean riots,
+                            int[] goods, int auto, int copper, int upkeep, Map<Long, Integer> methods, int[] land, int[] daily, int[] people, int[] sol) {
         void write(FriendlyByteBuf b) {
             b.writeVarInt(province);
             b.writeVarIntArray(res);
@@ -691,6 +732,19 @@ public final class ConquestNetwork {
             b.writeVarIntArray(approval);
             b.writeVarIntArray(fervour);
             b.writeVarInt(trust).writeVarInt(tension).writeInt(ultimatum).writeBoolean(riots);
+            b.writeVarIntArray(goods);
+            b.writeVarInt(auto).writeVarInt(copper).writeVarInt(upkeep);
+            b.writeMap(methods, FriendlyByteBuf::writeLong, FriendlyByteBuf::writeVarInt);
+            b.writeVarIntArray(land);
+            b.writeInt(daily.length);
+            for (int d : daily) {
+                b.writeInt(d); // may be negative
+            }
+            b.writeVarIntArray(people);
+            b.writeInt(sol.length);
+            for (int v : sol) {
+                b.writeInt(v); // -1: no one
+            }
         }
 
         static CityState read(FriendlyByteBuf b) {
@@ -714,7 +768,17 @@ public final class ConquestNetwork {
                     b.readList(FriendlyByteBuf::readVarInt), b.readList(FriendlyByteBuf::readVarInt),
                     b.readList(FriendlyByteBuf::readUtf), b.readList(FriendlyByteBuf::readUtf), b.readList(FriendlyByteBuf::readUtf),
                     b.readUtf(), b.readVarInt(), b.readVarInt(), b.readVarInt(),
-                    b.readVarIntArray(), b.readVarIntArray(), b.readVarInt(), b.readVarInt(), b.readInt(), b.readBoolean());
+                    b.readVarIntArray(), b.readVarIntArray(), b.readVarInt(), b.readVarInt(), b.readInt(), b.readBoolean(),
+                    b.readVarIntArray(), b.readVarInt(), b.readVarInt(), b.readVarInt(),
+                    b.readMap(FriendlyByteBuf::readLong, FriendlyByteBuf::readVarInt), b.readVarIntArray(), readInts(b), b.readVarIntArray(), readInts(b));
+        }
+
+        private static int[] readInts(FriendlyByteBuf b) {
+            int[] a = new int[Math.min(b.readInt(), 64)];
+            for (int i = 0; i < a.length; i++) {
+                a[i] = b.readInt();
+            }
+            return a;
         }
     }
 
@@ -1297,6 +1361,41 @@ public final class ConquestNetwork {
     }
 
     public record CityStaff(int province, long plate, int special, int delta) {
+    }
+
+    /**
+     * Server → client: a treasury's window. The city seating {@code province} (-1: none) and its name; whether the
+     * player stands at a Treasury block (bank and pay) and holds the city (its treasury, {@code city}, in copper).
+     */
+    public record TreasuryView(int province, String name, boolean atBlock, boolean owner, long bank, long city) {
+    }
+
+    public static void treasuryView(ServerPlayer player, TreasuryView view) {
+        CHANNEL.send(player, view);
+    }
+
+    /** Client → server: a {@link rafasconquest.peerage.Treasury} action, {@code copper} for paying or taking out. */
+    public record TreasuryAct(int province, char action, long copper) {
+    }
+
+    public static void treasuryAct(int province, char action, long copper) {
+        CHANNEL.sendToServer(new TreasuryAct(province, action, copper));
+    }
+
+    /** Client → server: convert a good ({@link rafasconquest.peerage.CityStock.Good} ordinal) now, or switch it converting each morning. */
+    public record CityGoods(int province, int good, char action) {
+    }
+
+    public static void cityGoods(int province, int good, char action) {
+        CHANNEL.sendToServer(new CityGoods(province, good, action));
+    }
+
+    /** Client → server: the district holding {@code plate} works by this {@link rafasconquest.peerage.Production.Method} (ordinal). */
+    public record CityMethod(int province, long plate, int method) {
+    }
+
+    public static void cityMethod(int province, long plate, int method) {
+        CHANNEL.sendToServer(new CityMethod(province, plate, method));
     }
 
     public static void cityStaff(int province, long plate, int special, int delta) {

@@ -73,6 +73,44 @@ public final class CityStock extends SavedData {
         }
     }
 
+    /**
+     * The goods a city keeps, each feeding one stored {@link Resource} group: converted into it by order, or each
+     * morning when set to convert by itself. Building and the like spend the groups, never the goods.
+     */
+    public enum Good {
+        GRAIN("Grain", Resource.FOOD, 5), FISH("Fish", Resource.FOOD, 6), MEAT("Meat", Resource.FOOD, 8),
+        WOOD("Wood", Resource.RAW, 5), STONE("Stone", Resource.RAW, 4), IRON("Iron", Resource.RAW, 10), COAL("Coal", Resource.RAW, 8),
+        CLOTH("Cloth", Resource.HIGH_GRADE, 12), TOOLS("Tools", Resource.HIGH_GRADE, 25), WEAPONS("Weapons", Resource.HIGH_GRADE, 30),
+        AMMUNITION("Ammunition", Resource.HIGH_GRADE, 20),
+        FURNITURE("Furniture", Resource.LUXURY, 25), CLOTHES("Clothes", Resource.LUXURY, 20), LIQUOR("Wine and liquor", Resource.LUXURY, 15),
+        JEWELLERY("Jewellery", Resource.LUXURY, 60);
+
+        public final String label;
+        public final Resource group;
+        /** Its price in copper. shortcut: fixed placeholder prices until markets move them (stage 4). */
+        public final int price;
+
+        Good(String label, Resource group, int price) {
+            this.label = label;
+            this.group = group;
+            this.price = price;
+        }
+
+        public boolean food() {
+            return group == Resource.FOOD;
+        }
+    }
+
+    /** shortcut: every good starts at this until districts produce them (stage 2). */
+    private static final int START_GOOD = 100;
+    /** Gold each built district plate and special building costs every morning. shortcut: one placeholder rate for all. */
+    public static final int UPKEEP = 1;
+    /** Actions on goods from the city manager: convert now, or switch converting each morning. */
+    public static final char CONVERT = 'c';
+    public static final char AUTO = 'a';
+    /** Great House owners counted in the city's people for each built district plate. shortcut: placeholder until ownership (stage 5). */
+    static final int OWNERS = 10;
+
     public static final int DISTRICT_GOLD = 40;
     public static final int DISTRICT_RAW = 200;
 
@@ -129,6 +167,41 @@ public final class CityStock extends SavedData {
     /** One city's: its stockpile (by {@link Resource} ordinal), its flat plates, those still being levelled (first one now). */
     static final class Stock {
         final int[] res = START.clone();
+        /** Each {@link Good} kept, by ordinal; the goods converting each morning, as bits by ordinal. */
+        final int[] goods = new int[Good.values().length];
+        int auto;
+        /** The treasury's copper beyond its whole gold ({@code res[GOLD]}): 0–99. */
+        int copper;
+
+        {
+            java.util.Arrays.fill(goods, START_GOOD);
+        }
+
+        /** The treasury in copper (negative in debt). */
+        long treasury() {
+            return (long) res[Resource.GOLD.ordinal()] * Coins.GOLD + copper;
+        }
+
+        void treasury(long c) {
+            res[Resource.GOLD.ordinal()] = (int) Math.floorDiv(c, Coins.GOLD);
+            copper = (int) Math.floorMod(c, Coins.GOLD);
+        }
+
+        /** Gold owed each morning: {@link #UPKEEP} for each built district plate and special building. */
+        int upkeep() {
+            long built = districts.keySet().stream().filter(k -> !building.containsKey(k)).count()
+                    + java.util.stream.IntStream.range(0, specials.size()).filter(i -> !specialBuilding.containsKey(i)).count();
+            return (int) built * UPKEEP;
+        }
+
+        /** Moves all of {@code g} it can into its group, up to the city's store; how much moved. */
+        int convert(Good g) {
+            int i = g.group.ordinal();
+            int moved = Math.max(0, Math.min(goods[g.ordinal()], capacity(this) - res[i]));
+            goods[g.ordinal()] -= moved;
+            res[i] += moved;
+            return moved;
+        }
         final Set<Long> flat = new LinkedHashSet<>();
         final List<Long> pending = new ArrayList<>();
         /** Districts by plate, as {@link District} ordinals. */
@@ -171,6 +244,193 @@ public final class CityStock extends SavedData {
         final int[] fervour = filled(0);
         int ultimatum = -1;
         boolean riots;
+        /** Each district plate's {@link Production.Method} (ordinal); a district works by its first plate's. */
+        final Map<Long, Integer> methods = new HashMap<>();
+
+        /** The method of the district holding {@code plate}: its first plate's, else the first its kind may pick; null for housing and logistics. */
+        @Nullable
+        Production.Method method(long plate) {
+            List<Production.Method> may = Production.Method.of(District.values()[districts.get(plate)]);
+            if (may.isEmpty()) {
+                return null;
+            }
+            Integer m = methods.get(group(plate).get(0));
+            return m != null && m >= 0 && m < Production.Method.values().length && may.contains(Production.Method.values()[m])
+                    ? Production.Method.values()[m] : may.get(0);
+        }
+
+        /**
+         * One day's work of every district, raw ones first so their goods feed industry the same day: the goods it
+         * leaves (from {@code goods}, changed in place).
+         */
+        void produce(int[] land, int[] goods) {
+            produce(land, goods, null);
+        }
+
+        /**
+         * The same, adding to {@code income} (copper by community, if given) what each district's work adds: the
+         * value of what it made less that of what it used, {@link Pops#WAGE_SHARE} to its workers and the rest to the
+         * Great Houses who own it.
+         */
+        void produce(int[] land, int[] goods, @Nullable long[] income) {
+            List<List<Long>> groups = new ArrayList<>();
+            Set<Long> seen = new java.util.HashSet<>();
+            for (long k : districts.keySet()) {
+                if (seen.add(k)) {
+                    List<Long> g = group(k);
+                    seen.addAll(g);
+                    if (method(k) != null) {
+                        groups.add(g);
+                    }
+                }
+            }
+            groups.sort(java.util.Comparator.comparingInt(g -> method(g.get(0)).inputs.length));
+            int cap = capacity(this);
+            for (List<Long> g : groups) {
+                Production.Method m = method(g.get(0));
+                int built = (int) g.stream().filter(k -> !building.containsKey(k)).count();
+                int staffed = g.stream().mapToInt(k -> staff.getOrDefault(k, 0)).sum();
+                long used = 0;
+                for (Good in : m.inputs) {
+                    used -= (long) goods[in.ordinal()] * in.price;
+                }
+                int made = Production.day(m, built, staffed, land[m.land.ordinal()], goods);
+                for (Good in : m.inputs) {
+                    used += (long) goods[in.ordinal()] * in.price; // now minus what it used
+                }
+                goods[m.good.ordinal()] = Math.max(goods[m.good.ordinal()], Math.min(cap, goods[m.good.ordinal()] + made));
+                long added = Math.max(0, (long) made * m.good.price + used);
+                if (income != null && added > 0) {
+                    long wages = Math.round(added * Pops.WAGE_SHARE);
+                    income[community(District.values()[districts.get(g.get(0))])] += wages;
+                    income[Pops.GREAT_HOUSES] += added - wages;
+                }
+            }
+        }
+
+        /** The community a district's workers belong to. */
+        static int community(District d) {
+            return switch (d) {
+                case EXTRACTION -> Pops.HEDGEFOLK;
+                case INDUSTRIAL -> Pops.ARTIFICERS;
+                case LOGISTICS -> 1;
+                default -> Pops.PEASANTRY;
+            };
+        }
+
+        /** People living in the city: its own count, from the realm's figure the first time. */
+        int pop;
+        /** The homes the city had before any housing district: its first population. */
+        int popBase;
+        /** Each community's savings in copper, and its standard of living in tenths (-1: no one), by {@link Pops} index. */
+        final long[] wealth = new long[Pops.COMMUNITIES];
+        final int[] sol = {-1, -1, -1, -1, -1, -1};
+
+        int population(SeatCities.City c) {
+            if (pop <= 0 && popBase <= 0) {
+                pop = popBase = rafasconquest.people.RealmPlanner.population(c);
+            }
+            return pop;
+        }
+
+        /** Homes: the first population, and {@link #HOMES} for each built housing plate. */
+        int housing(SeatCities.City c) {
+            population(c);
+            return popBase + HOMES * (int) districts.entrySet().stream()
+                    .filter(e -> e.getValue() == District.HOUSING.ordinal() && !building.containsKey(e.getKey())).count();
+        }
+
+        /** A city's workforce: half its people. */
+        int workforce(SeatCities.City c) {
+            return population(c) / 2;
+        }
+
+        /**
+         * A morning's living: the treasury pays each community what its work earned (a flat wage where the work makes
+         * nothing to sell), each buys its basket from the goods, paying the treasury; its standard of living moves its
+         * approval and the city grows or shrinks to it; staff the city can no longer find are let go.
+         */
+        void live(SeatCities.City c, int[] land) {
+            long[] income = new long[Pops.COMMUNITIES];
+            produce(land, goods, income);
+            staff.forEach((k, n) -> {
+                Integer d = districts.get(k);
+                if (d != null && Production.Method.of(District.values()[d]).isEmpty()) {
+                    income[community(District.values()[d])] += (long) n * Pops.CITY_WAGE;
+                }
+            });
+            income[Pops.LEARNED] += (long) specialStaff.values().stream().mapToInt(Integer::intValue).sum() * Pops.CITY_WAGE;
+            long paid = 0;
+            for (int k = 0; k < Pops.COMMUNITIES; k++) {
+                wealth[k] += income[k];
+                paid -= income[k];
+            }
+            int[] people = people(c);
+            int idle = Math.max(0, freeWorkers(c));
+            long hungry = 0;
+            long eaters = 0;
+            for (int k = 0; k < Pops.COMMUNITIES; k++) {
+                int n = people[k] - (k == Pops.PEASANTRY ? idle : 0);
+                Pops.Shop shop = Pops.shop(k, n, wealth[k], goods);
+                wealth[k] -= shop.paid();
+                paid += shop.paid();
+                int all = people[k];
+                sol[k] = all == 0 ? -1 : (int) Math.round(((long) shop.sol() * n + (long) Pops.SUBSISTENCE * (all - n)) / (double) all);
+                hungry += Math.round(n * (1 - shop.fed()));
+                eaters += n;
+            }
+            treasury(treasury() + paid);
+            int[] nudges = Pops.nudges(sol, approval.length);
+            for (int g = 0; g < approval.length; g++) {
+                approval[g] = Mth.clamp(approval[g] + nudges[g], 0, 100);
+            }
+            int total = java.util.Arrays.stream(people).sum();
+            long weighted = 0;
+            for (int k = 0; k < Pops.COMMUNITIES; k++) {
+                weighted += (long) Math.max(0, sol[k]) * people[k];
+            }
+            int average = total == 0 ? Pops.SUBSISTENCE : (int) (weighted / total);
+            int now = population(c);
+            if (eaters > 0 && hungry * 2 > eaters) { // over half go hungry
+                pop = now - Math.max(1, now * 3 / 100);
+            } else if (average < 30) {
+                pop = now - Math.max(1, now / 100);
+            } else if (average >= 60 && now < housing(c)) {
+                pop = Math.min(housing(c), now + Math.max(1, now / 100));
+            }
+            pop = Math.max(1, pop);
+            int excess = busyWorkers() - workforce(c);
+            for (Map<?, Integer> m : excess > 0 ? List.of(staff, specialStaff) : List.<Map<?, Integer>>of()) { // too few people left: staff go first
+                for (Map.Entry<?, Integer> e : m.entrySet()) {
+                    int cut = Math.min(excess, e.getValue());
+                    e.setValue(e.getValue() - cut);
+                    excess -= cut;
+                }
+                m.values().removeIf(v -> v == 0);
+            }
+        }
+
+        /**
+         * The city's workers by community (the first six groups of {@link rafasconquest.people.CityFactions#ALL}):
+         * food and housing staff and the idle are Peasantry, extraction Hedgefolk, industry Artificers, logistics the
+         * Merchant Guilds, special buildings' staff the Learned; the Great Houses own the districts, {@link #OWNERS} a plate.
+         */
+        int[] people(SeatCities.City c) {
+            int[] p = new int[6];
+            staff.forEach((k, n) -> {
+                Integer d = districts.get(k);
+                p[d == null ? 0 : switch (District.values()[d]) {
+                    case EXTRACTION -> 5;
+                    case INDUSTRIAL -> 3;
+                    case LOGISTICS -> 1;
+                    default -> 0;
+                }] += n;
+            });
+            p[4] += specialStaff.values().stream().mapToInt(Integer::intValue).sum();
+            p[2] += (int) districts.keySet().stream().filter(k -> !building.containsKey(k)).count() * OWNERS;
+            p[0] += Math.max(0, freeWorkers(c));
+            return p;
+        }
 
         private static int[] filled(int v) {
             int[] a = new int[rafasconquest.people.CityFactions.ALL.size()];
@@ -200,10 +460,8 @@ public final class CityStock extends SavedData {
     /** How long a district plate or special building takes to go up: 30 seconds. shortcut: one time for all; per kind when there are build costs per kind. */
     public static final int BUILD_TICKS = 20 * 30;
 
-    /** A city's workforce: half its people. */
-    static int workforce(SeatCities.City c) {
-        return rafasconquest.people.RealmPlanner.population(c) / 2;
-    }
+    /** Homes a built housing plate adds. shortcut: placeholder. */
+    public static final int HOMES = 500;
 
     final Map<Integer, Stock> cities = new HashMap<>();
     private static final Map<Integer, CityPlates> PLATES = new HashMap<>();
@@ -470,6 +728,8 @@ public final class CityStock extends SavedData {
      * side in blocks. shortcut: one plain hall each until they have their own looks or style files.
      */
     public static final Map<String, Integer> HALLS = new java.util.LinkedHashMap<>();
+    /** The hall with a {@link rafasconquest.content.TreasuryBlock} in its middle, where anyone banks and pays the city. */
+    public static final String TREASURY = "Treasury";
 
     static {
         HALLS.put("Schoolhouse", 21);
@@ -485,6 +745,7 @@ public final class CityStock extends SavedData {
         HALLS.put("Chariot Colosseum", 49);
         HALLS.put("Barracks", 33);
         HALLS.put("District Mayor Office", 21);
+        HALLS.put(TREASURY, 21);
     }
 
     /** A building built in code (the Store House, a hall, or a decreed idea's building): its side, else 0 for a style file. */
@@ -521,6 +782,10 @@ public final class CityStock extends SavedData {
         int y = s.heightAt(p, (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0);
         if (codedSize(sp.file()) > 0) {
             storeHouse(level, box, y, sp.turns(), sp.file().equals(STORE_HOUSE));
+            if (sp.file().equals(TREASURY)) {
+                level.setBlock(new BlockPos((box[0] + box[2]) / 2, y + 1, (box[1] + box[3]) / 2),
+                        rafasconquest.content.ConquestContent.TREASURY.get().defaultBlockState(), 2);
+            }
         } else {
             put(level, sp.file(), box[0], y, box[1], sp.turns());
         }
@@ -561,6 +826,81 @@ public final class CityStock extends SavedData {
         s.specialStaff.values().removeIf(v -> v == 0);
         data.setDirty();
         send(player, province);
+    }
+
+    /** The holder of the city seating {@code province} converts a good into its group now, or switches it converting each morning. */
+    public static void goods(ServerPlayer player, int province, int good, char action) {
+        if (city(province) == null || good < 0 || good >= Good.values().length || Peerage.get(player.server).of(player.getUUID()).hold != province) {
+            return;
+        }
+        CityStock data = get(player.server);
+        Stock s = data.stock(province);
+        Good g = Good.values()[good];
+        if (action == CONVERT && s.convert(g) == 0) {
+            player.sendSystemMessage(Component.literal(s.goods[good] == 0 ? "There is no " + g.label.toLowerCase(java.util.Locale.ROOT) + " to convert."
+                    : "The city's store of " + g.group.label.toLowerCase(java.util.Locale.ROOT) + " is full."));
+        } else if (action == AUTO) {
+            s.auto ^= 1 << good;
+        }
+        data.setDirty();
+        send(player, province);
+    }
+
+    /** The holder of the city seating {@code province} sets the production method of the district holding {@code plate}. */
+    public static void method(ServerPlayer player, int province, long plate, int method) {
+        if (city(province) == null || method < 0 || method >= Production.Method.values().length
+                || Peerage.get(player.server).of(player.getUUID()).hold != province) {
+            return;
+        }
+        CityStock data = get(player.server);
+        Stock s = data.stock(province);
+        Integer kind = s.districts.get(plate);
+        if (kind == null || Production.Method.values()[method].district != District.values()[kind]) {
+            return;
+        }
+        s.group(plate).forEach(k -> s.methods.put(k, method));
+        data.setDirty();
+        send(player, province);
+    }
+
+    /** The day last seen; -1 after a start, so a restart is not taken for a new morning. */
+    private static long lastDay = -1;
+
+    /** Each morning: every city pays its upkeep (into debt if it must) and converts the goods set to convert. */
+    private static void morning(MinecraftServer server, CityStock data) {
+        long day = rafasconquest.core.DayClock.dayIndex(server.overworld().getDayTime());
+        boolean morning = lastDay >= 0 && day != lastDay;
+        lastDay = day;
+        if (!morning) {
+            return;
+        }
+        data.cities.forEach((province, s) -> {
+            SeatCities.City c = city(province);
+            if (c != null && !s.riots) { // rioters work no districts
+                s.live(c, Production.land(server.overworld(), c));
+            }
+            s.treasury(s.treasury() - (long) s.upkeep() * Coins.GOLD);
+            for (Good g : Good.values()) {
+                if ((s.auto >> g.ordinal() & 1) != 0) {
+                    s.convert(g);
+                }
+            }
+            CityManager.viewers(server, province).forEach(pl -> send(pl, province));
+        });
+        data.setDirty();
+    }
+
+    /** Treasury: the city's money in copper, and paying in or out of it ({@link Treasury}). */
+    static long treasury(MinecraftServer server, int province) {
+        return get(server).stock(province).treasury();
+    }
+
+    static void addTreasury(MinecraftServer server, int province, long copper) {
+        CityStock data = get(server);
+        Stock s = data.stock(province);
+        s.treasury(s.treasury() + copper);
+        data.setDirty();
+        CityManager.viewers(server, province).forEach(pl -> send(pl, province));
     }
 
     /** What the city may put down: the Store House, the halls, the buildings of its decreed ideas, then its style's monuments. */
@@ -749,6 +1089,7 @@ public final class CityStock extends SavedData {
     public static void tick(MinecraftServer server) {
         CityStock data = get(server);
         buildTick(server, data);
+        morning(server, data);
         CityIdeas.tick(server, data);
         CityApproval.tick(server, data);
         if (data.cities.values().stream().allMatch(s -> s.pending.isEmpty())) {
@@ -849,8 +1190,15 @@ public final class CityStock extends SavedData {
         CityStock data = get(player.server);
         Stock s = data.stock(province);
         int[] res = s.res.clone();
-        res[Resource.POPULATION.ordinal()] = rafasconquest.people.RealmPlanner.population(c);
-        res[Resource.WORKERS.ordinal()] = workforce(c);
+        int[] land = Production.land(player.server.overworld(), c);
+        int[] daily = s.goods.clone(); // what tomorrow morning's work will change, before converting
+        s.produce(land, daily);
+        for (int i = 0; i < daily.length; i++) {
+            daily[i] -= s.goods[i];
+        }
+        res[Resource.POPULATION.ordinal()] = s.population(c);
+        res[Resource.HOUSING.ordinal()] = s.housing(c);
+        res[Resource.WORKERS.ordinal()] = s.workforce(c);
         List<Integer> specialStaff = new ArrayList<>();
         List<Integer> specialBuilding = new ArrayList<>();
         for (int i = 0; i < s.specials.size(); i++) {
@@ -864,7 +1212,8 @@ public final class CityStock extends SavedData {
                 s.specials.stream().map(Special::file).toList(), new HashMap<>(s.building), new HashMap<>(s.staff), specialBuilding, specialStaff,
                 new ArrayList<>(s.developed), new ArrayList<>(s.researched), new ArrayList<>(s.decreed),
                 s.task == null ? "" : s.task, s.taskLeft, s.taskTotal, CityIdeas.speed(s),
-                s.approval.clone(), s.fervour.clone(), CityApproval.trust(c, s), CityApproval.tension(c, s), s.ultimatum, s.riots));
+                s.approval.clone(), s.fervour.clone(), CityApproval.trust(c, s), CityApproval.tension(c, s), s.ultimatum, s.riots,
+                s.goods.clone(), s.auto, s.copper, s.upkeep(), new HashMap<>(s.methods), land, daily, s.people(c), s.sol.clone()));
     }
 
     private static void putLongMap(CompoundTag tag, String name, Map<Long, Integer> map) {
@@ -891,6 +1240,12 @@ public final class CityStock extends SavedData {
         cities.forEach((province, s) -> {
             CompoundTag one = new CompoundTag();
             one.putIntArray("res", s.res);
+            one.putIntArray("goods", s.goods);
+            one.putInt("auto", s.auto);
+            one.putInt("copper", s.copper);
+            one.putIntArray("pop", new int[]{s.pop, s.popBase});
+            one.putLongArray("wealth", s.wealth);
+            one.putIntArray("sol", s.sol);
             one.put("flat", new LongArrayTag(new ArrayList<>(s.flat)));
             one.put("pending", new LongArrayTag(s.pending));
             one.put("districts", new LongArrayTag(new ArrayList<>(s.districts.keySet())));
@@ -898,6 +1253,7 @@ public final class CityStock extends SavedData {
             one.putIntArray("tileHeights", s.heights.values().stream().mapToInt(Integer::intValue).toArray());
             putLongMap(one, "building", s.building);
             putLongMap(one, "staff", s.staff);
+            putLongMap(one, "methods", s.methods);
             one.putIntArray("specialBuilding", pairs(s.specialBuilding));
             one.putIntArray("specialStaff", pairs(s.specialStaff));
             one.putIntArray("districtKinds", s.districts.values().stream().mapToInt(Integer::intValue).toArray());
@@ -936,6 +1292,21 @@ public final class CityStock extends SavedData {
             Stock s = new Stock();
             int[] res = one.getIntArray("res");
             System.arraycopy(res, 0, s.res, 0, Math.min(res.length, s.res.length));
+            if (one.contains("goods")) { // older saves keep the starting goods
+                int[] goods = one.getIntArray("goods");
+                System.arraycopy(goods, 0, s.goods, 0, Math.min(goods.length, s.goods.length));
+            }
+            s.auto = one.getInt("auto");
+            s.copper = one.getInt("copper");
+            int[] pop = one.getIntArray("pop");
+            if (pop.length == 2) {
+                s.pop = pop[0];
+                s.popBase = pop[1];
+            }
+            long[] wealth = one.getLongArray("wealth");
+            System.arraycopy(wealth, 0, s.wealth, 0, Math.min(wealth.length, s.wealth.length));
+            int[] sol = one.getIntArray("sol");
+            System.arraycopy(sol, 0, s.sol, 0, Math.min(sol.length, s.sol.length));
             for (long k : one.getLongArray("flat")) {
                 s.flat.add(k);
             }
@@ -962,6 +1333,7 @@ public final class CityStock extends SavedData {
             }
             getLongMap(one, "building", s.building);
             getLongMap(one, "staff", s.staff);
+            getLongMap(one, "methods", s.methods);
             int[] sb = one.getIntArray("specialBuilding");
             for (int i = 0; i + 1 < sb.length; i += 2) {
                 s.specialBuilding.put(sb[i], sb[i + 1]);
@@ -1013,6 +1385,9 @@ public final class CityStock extends SavedData {
 
     /** Cached grids are for this world only. */
     public static void clear() {
+        lastDay = -1;
+        Treasury.clear();
+        Production.clear();
         PLATES.clear();
         GROUND.clear();
     }

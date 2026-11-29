@@ -2,8 +2,6 @@ package rafasconquest.peerage;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import rafasconquest.character.Rank;
 import rafasconquest.data.Ranks;
 
@@ -27,12 +25,7 @@ public final class Advancement {
         Peerage.Peer peer = peerage.of(player.getUUID());
         peer.taken.remove(taken);
         Quest q = taken.quest;
-        if (q.emeralds() > 0) {
-            ItemStack pay = new ItemStack(Items.EMERALD, q.emeralds());
-            if (!player.getInventory().add(pay)) {
-                player.drop(pay, false);
-            }
-        }
+        Coins.give(player, (long) q.emeralds() * Coins.PER_EMERALD); // quest files still say emeralds; each pays a silver
         switch (q.ladder()) {
             case NOBLE -> peer.nobleRenown += q.renown();
             case MILITARY -> peer.militaryRenown += q.renown();
@@ -53,7 +46,7 @@ public final class Advancement {
     private static String reward(Quest q) {
         java.util.List<String> parts = new java.util.ArrayList<>();
         if (q.emeralds() > 0) {
-            parts.add(rafasconquest.data.Dialogue.say("quests.reward_emeralds", "count", q.emeralds()));
+            parts.add(Coins.describe((long) q.emeralds() * Coins.PER_EMERALD));
         }
         if (q.renown() > 0) {
             parts.add(rafasconquest.data.Dialogue.say("quests.reward_renown", "count", q.renown(), "ladder",

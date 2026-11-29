@@ -54,6 +54,11 @@ public record Barracks(int plotX, int plotZ) {
         return new int[]{c[0] + CityLayout.PLOT_SIZE / 2, c[1] + CityLayout.PLOT_SIZE / 2};
     }
 
+    /** The Treasury block, just inside the door across from the quest board: where anyone banks and pays the city. */
+    public int[] treasury() {
+        return new int[]{plotX + 2, plotZ + 8};
+    }
+
     /** The quest board, just inside the door. */
     public int[] board() {
         return new int[]{plotX + 2, plotZ + 4};

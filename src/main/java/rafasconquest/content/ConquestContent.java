@@ -44,6 +44,14 @@ public final class ConquestContent {
             () -> new FirstStoneBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CHISELED_STONE_BRICKS)));
     public static final DeferredHolder<Item, Item> FIRST_STONE_ITEM = ITEMS.register("first_stone",
             () -> new BlockItem(FIRST_STONE.get(), new Item.Properties()));
+    /** A treasury: right-click for your own bank account and to pay the city it stands in ({@link rafasconquest.peerage.Treasury}). */
+    public static final DeferredHolder<Block, Block> TREASURY = BLOCKS.register("treasury",
+            () -> new TreasuryBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK)));
+    public static final DeferredHolder<Item, Item> TREASURY_ITEM = ITEMS.register("treasury",
+            () -> new BlockItem(TREASURY.get(), new Item.Properties()));
+    /** The coins, cheapest first: copper, silver, gold, platinum ({@link rafasconquest.peerage.Coins}). */
+    public static final java.util.List<DeferredHolder<Item, Item>> COINS = java.util.stream.Stream.of("copper_coin", "silver_coin", "gold_coin", "platinum_coin")
+            .map(name -> ITEMS.register(name, () -> new Item(new Item.Properties()))).toList();
     /** The Grand Strategy table: the player's fief over the world map. */
     public static final DeferredHolder<Block, Block> GRAND_STRATEGY = BLOCKS.register("grand_strategy",
             () -> new GrandStrategyBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CARTOGRAPHY_TABLE)));
@@ -221,6 +229,8 @@ public final class ConquestContent {
                 output.accept(WORLD_MAP.get());
                 output.accept(QUEST_BOARD_ITEM.get());
                 output.accept(FIRST_STONE_ITEM.get());
+                output.accept(TREASURY_ITEM.get());
+                COINS.forEach(c -> output.accept(c.get()));
                 output.accept(GRAND_STRATEGY_ITEM.get());
                 output.accept(STRATEGY_BOARD_ITEM.get());
                 output.accept(GRAVEL_SLAB_ITEM.get());

@@ -546,14 +546,39 @@ public class CityManagerScreen extends Screen {
     }
 
     private int panelY() {
-        return height / 2 - PANEL_H / 2;
+        return height / 2 - panelH() / 2;
+    }
+
+    /** The methods the open panel's district may pick (none for a special building, housing or logistics). */
+    private List<rafasconquest.peerage.Production.Method> panelMethods() {
+        return panelSpecial >= 0 || panelPlate == null ? List.of()
+                : rafasconquest.peerage.Production.Method.of(CityStock.District.values()[state.districts().get(panelPlate)]);
+    }
+
+    /** The panel's height: taller by an output line and a row of method buttons for each four methods. */
+    private int panelH() {
+        int n = panelMethods().size();
+        return n == 0 ? PANEL_H : PANEL_H + 14 + (n + 3) / 4 * 20;
+    }
+
+    /** The method the panel's district works by: its first plate's, else the first it may pick (as the server reckons it). */
+    private rafasconquest.peerage.Production.Method panelMethod() {
+        List<rafasconquest.peerage.Production.Method> may = panelMethods();
+        Integer m = state.methods().get(CityPlates.group(state.districts(), panelPlate).get(0));
+        return m != null && m >= 0 && m < rafasconquest.peerage.Production.Method.values().length
+                && may.contains(rafasconquest.peerage.Production.Method.values()[m]) ? rafasconquest.peerage.Production.Method.values()[m] : may.get(0);
+    }
+
+    /** The {@code i}th method button's top-left corner. */
+    private int[] methodButton(int i) {
+        return new int[]{panelX() + 6 + i % 4 * 57, panelY() + 62 + i / 4 * 20};
     }
 
     /** A click on the open panel: a staffing button, or its close box. True if it was on the panel. */
     private boolean panelClick(double mx, double my, int button) {
         int x = panelX();
         int y = panelY();
-        if (mx < x || my < y || mx >= x + PANEL_W || my >= y + PANEL_H) {
+        if (mx < x || my < y || mx >= x + PANEL_W || my >= y + panelH()) {
             return false;
         }
         if (button == 0 && mx >= x + PANEL_W - 14 && my < y + 14) {
@@ -561,9 +586,16 @@ public class CityManagerScreen extends Screen {
             panelSpecial = -1;
             return true;
         }
+        List<rafasconquest.peerage.Production.Method> methods = panelMethods();
+        for (int i = 0; i < methods.size(); i++) {
+            int[] at = methodButton(i);
+            if (button == 0 && mx >= at[0] && mx < at[0] + 55 && my >= at[1] && my < at[1] + 18) {
+                ConquestNetwork.cityMethod(city.province(), panelPlate, methods.get(i).ordinal());
+            }
+        }
         for (int b = 0; b < STAFF_LABELS.length; b++) {
             int bx = x + 6 + b * 38;
-            int by = y + PANEL_H - 24;
+            int by = y + panelH() - 24;
             if (button == 0 && mx >= bx && mx < bx + 36 && my >= by && my < by + 18 && !panelBuilding()) {
                 ConquestNetwork.cityStaff(city.province(), panelPlate == null ? 0 : panelPlate, panelSpecial, STAFF_DELTAS[b]);
             }
@@ -582,8 +614,9 @@ public class CityManagerScreen extends Screen {
     private void drawPanel(GuiGraphics g, int mouseX, int mouseY) {
         int x = panelX();
         int y = panelY();
-        g.fill(x, y, x + PANEL_W, y + PANEL_H, 0xE0201D18);
-        g.renderOutline(x, y, PANEL_W, PANEL_H, 0xFF8A7A50);
+        int panelH = panelH();
+        g.fill(x, y, x + PANEL_W, y + panelH, 0xE0201D18);
+        g.renderOutline(x, y, PANEL_W, panelH, 0xFF8A7A50);
         g.drawString(font, "x", x + PANEL_W - 10, y + 3, 0xFFA89F90, false);
         String title;
         int staffed;
@@ -615,10 +648,27 @@ public class CityManagerScreen extends Screen {
             g.drawString(font, (partsBuilding == parts ? "Being built" : partsBuilding + " of " + parts + " tiles being built") + ": "
                     + (buildingLeft + 19) / 20 + " s left (" + partsBuilding * CityStock.BUILD_WORKERS + " builders)", x + 6, y + 34, 0xFF60A0E0, false);
         }
+        List<rafasconquest.peerage.Production.Method> methods = panelMethods();
+        if (!methods.isEmpty()) {
+            rafasconquest.peerage.Production.Method m = panelMethod();
+            int land = state.land()[m.land.ordinal()];
+            int made = (int) Math.round(m.out * Math.min(staffed, need) / (double) CityStock.STAFF_PER_TILE * land / 100.0);
+            String from = java.util.Arrays.stream(m.inputs).map(gd -> gd.label).collect(java.util.stream.Collectors.joining(", "));
+            g.drawString(font, "Makes " + made + " " + m.good.label.toLowerCase() + " a day" + (m.inputs.length > 0 ? " from " + from.toLowerCase()
+                    : " (" + m.land.label.toLowerCase() + " " + land + "%)"), x + 6, y + 48, 0xFFB0D890, false);
+            for (int i = 0; i < methods.size(); i++) {
+                int[] at = methodButton(i);
+                boolean picked = methods.get(i) == m;
+                boolean over = mouseX >= at[0] && mouseX < at[0] + 55 && mouseY >= at[1] && mouseY < at[1] + 18;
+                g.fill(at[0], at[1], at[0] + 55, at[1] + 18, picked ? 0xFF6A5A30 : over ? 0xFF5A5040 : 0xFF3A342A);
+                g.renderOutline(at[0], at[1], 55, 18, picked ? 0xFFE0C060 : 0xFF8A7A50);
+                g.drawCenteredString(font, font.plainSubstrByWidth(methods.get(i).label.replace(" works", ""), 53), at[0] + 28, at[1] + 5, 0xFFE8E0D0);
+            }
+        }
         boolean active = !panelBuilding();
         for (int b = 0; b < STAFF_LABELS.length; b++) {
             int bx = x + 6 + b * 38;
-            int by = y + PANEL_H - 24;
+            int by = y + panelH - 24;
             boolean over = active && mouseX >= bx && mouseX < bx + 36 && mouseY >= by && mouseY < by + 18;
             g.fill(bx, by, bx + 36, by + 18, !active ? 0xFF2A2620 : over ? 0xFF5A5040 : 0xFF3A342A);
             g.renderOutline(bx, by, 36, 18, 0xFF8A7A50);
@@ -870,19 +920,19 @@ public class CityManagerScreen extends Screen {
     /** Paints the HUD texture again if the window or the day has changed. */
     private void repaint(int w, int h) {
         long day = day();
-        String key = w + "x" + h + ":" + day + ":" + rafasconquest.client.map.GrandStrategyScreen.speed() + ":" + (mine() ? java.util.Arrays.toString(state.res()) + state.busy() + "/" + state.capacity() + java.util.Arrays.toString(state.approval()) + java.util.Arrays.toString(state.fervour()) + state.tension() + "/" + state.ultimatum() / 1200 + state.riots() : "");
+        String key = w + "x" + h + ":" + day + ":" + rafasconquest.client.map.GrandStrategyScreen.speed() + ":" + (mine() ? java.util.Arrays.toString(state.res()) + state.busy() + "/" + state.capacity() + java.util.Arrays.toString(state.approval()) + java.util.Arrays.toString(state.fervour()) + state.tension() + "/" + state.ultimatum() / 1200 + state.riots()
+                + java.util.Arrays.toString(state.goods()) + state.copper() + "/" + state.upkeep() + java.util.Arrays.toString(state.daily()) + java.util.Arrays.toString(state.people()) + java.util.Arrays.toString(state.sol()) : "");
         if (key.equals(hudKey) || w <= 0 || h <= 0) {
             return;
         }
         hudKey = key;
         BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         int[] res = mine() ? state.res().clone() : null;
-        if (res != null) {
-            res[CityStock.Resource.POPULATION.ordinal()] = rafasconquest.people.RealmPlanner.population(city); // the stock's own is a placeholder
-        }
         spots = CityHud.paint(img, title.getString(), date(), day, this::back, res, mine() ? state.capacity() : 0, mine() ? state.busy() : 0,() -> toggle(FLATTEN), () -> toggle(DISTRICT), () -> toggle(ROAD),
                 () -> toggle(SPECIAL), this::back, this::callCourt, () -> over(new IdeaTreeScreen(this)),
-                lineup, f -> poster.show(f, false), mine() ? state : null);
+                () -> { if (mine()) rafasconquest.net.ConquestNetwork.treasuryAct(state.province(), rafasconquest.peerage.Treasury.OPEN, 0); },
+                () -> { if (mine()) over(new GoodsScreen(this)); },
+                mine() ? rafasconquest.peerage.CityApproval.shares(lineup, state.people()) : lineup, f -> poster.show(f, false), mine() ? state : null);
         minecraft.getTextureManager().register(HUD, upload(img));
     }
 
@@ -1067,7 +1117,7 @@ public class CityManagerScreen extends Screen {
     static CityManagerScreen behind;
 
     /** Opens a screen over this one, keeping the city view (camera, chunks, HUD) for when it comes back. */
-    private void over(Screen screen) {
+    void over(Screen screen) {
         behind = this;
         minecraft.setScreen(screen);
     }
