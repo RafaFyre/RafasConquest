@@ -5679,7 +5679,8 @@ public final class RecruitsBattle {
             if (drawn > 0 && FieldBattle.airship(archers)) {
                 realShells(archers, v.target(), drawn);
             }
-            if (drawn > 0) {
+            // A real airship's own crews fire (0 drawn), but its far copy still lays its guns and turrets at the target.
+            if (drawn > 0 || FieldBattle.airship(archers)) {
                 from[n] = archers.id();
                 to[n] = v.target().id();
                 shots[n] = drawn;

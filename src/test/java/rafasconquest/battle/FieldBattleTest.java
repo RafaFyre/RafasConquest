@@ -840,7 +840,18 @@ class FieldBattleTest {
                 FieldBlock b = line.get(i);
                 double gap = (a.hull().length + b.hull().length) / 2.0 + 10;
                 double[] at = was.get(a);
-                assertEquals(0, b.line.distanceTo(new Point(at[0] - at[2] * gap, at[1] - at[3] * gap)), 1e-6, "not in its leader's wake");
+                double[] me = was.get(b);
+                // On the track its leader flew (as it lay when the captains decided), else straight behind it; closed up
+                // past that, easing on along its own heading.
+                Point now = a.pos;
+                a.pos = new Point(at[0], at[1]);
+                double[] spot = FieldBattle.astern(a, gap);
+                a.pos = now;
+                Point want = spot != null ? new Point(spot[0], spot[1]) : new Point(at[0] - at[2] * gap, at[1] - at[3] * gap);
+                if ((want.x() - me[0]) * me[2] + (want.z() - me[1]) * me[3] < 0) {
+                    want = new Point(me[0] + me[2] * FieldBattle.EASE_ON, me[1] + me[3] * FieldBattle.EASE_ON);
+                }
+                assertEquals(0, b.line.distanceTo(want), 1e-6, "not in its leader's wake");
             }
         }
     }
