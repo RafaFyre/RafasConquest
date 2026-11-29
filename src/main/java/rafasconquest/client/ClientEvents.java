@@ -180,6 +180,18 @@ public final class ClientEvents {
      * DistantArmyRenderer}. The nearest figure along the player's line of sight within reach is struck; the server
      * decides what the blow does.
      */
+    /** The middle mouse button (pick block) switches a held halberd's or glaive's swing mode instead. */
+    @SubscribeEvent
+    public static void onPickBlock(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (event.isPickBlock() && mc.player != null && rafasconquest.bridge.SwingModes.installed()
+                && rafasconquest.bridge.SwingModes.polearm(mc.player.getMainHandItem()) != null) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            rafasconquest.net.ConquestNetwork.cycleSwing();
+        }
+    }
+
     @SubscribeEvent
     public static void onAttack(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
