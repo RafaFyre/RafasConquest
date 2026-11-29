@@ -71,3 +71,94 @@ id = "steam_12"
 name = "Steam 12"
 x = 6
 y = 83
+
+[[tech]]
+id = "steamship"
+name = "Steamship"
+x = 6
+y = 92
+needs = ["flagship"]
+
+[[tech]]
+id = "ironclad"
+name = "Iron Clad Steamship"
+x = 20
+y = 92
+needs = ["steamship"]
+
+[[tech]]
+id = "crocodile"
+name = "Crocodile"
+x = 34
+y = 92
+needs = ["ironclad"]
+
+[[tech]]
+id = "riverine"
+name = "Riverine"
+x = 48
+y = 92
+needs = ["crocodile"]
+
+[[tech]]
+id = "ram_ship"
+name = "Ram"
+x = 62
+y = 92
+needs = ["riverine"]
+
+[[tech]]
+id = "light_dreadnought"
+name = "Light Dreadnought"
+x = 76
+y = 92
+needs = ["ram_ship"]
+
+[[tech]]
+id = "medium_dreadnought"
+name = "Medium Dreadnought"
+x = 90
+y = 92
+needs = ["light_dreadnought"]
+
+[[tech]]
+id = "heavy_dreadnought"
+name = "Heavy Dreadnought"
+x = 90
+y = 100
+needs = ["medium_dreadnought"]
+
+[[tech]]
+id = "cruiser"
+name = "Cruiser"
+x = 76
+y = 100
+needs = ["heavy_dreadnought"]
+
+[[tech]]
+id = "destroyer"
+name = "Destroyer"
+x = 62
+y = 100
+needs = ["cruiser"]
+
+[[tech]]
+id = "battleship"
+name = "Battleship"
+x = 48
+y = 100
+needs = ["destroyer"]
+
+[[tech]]
+id = "battlecruiser"
+name = "Battlecruiser"
+x = 34
+y = 100
+needs = ["battleship"]
+
+[[tech]]
+id = "heavy_battleship"
+name = "Heavy Battleship"
+x = 20
+y = 100
+needs = ["battlecruiser"]

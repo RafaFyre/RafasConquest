@@ -62,3 +62,52 @@ id = "gunpowder_10"
 name = "Gunpowder 10"
 x = 47
 y = 79
+
+[[tech]]
+id = "galleon"
+name = "Galleon"
+x = 10
+y = 92
+needs = ["carrack"]
+
+[[tech]]
+id = "fourth_rate"
+name = "4th Rate Ship of the Line"
+x = 28
+y = 92
+needs = ["galleon"]
+
+[[tech]]
+id = "third_rate"
+name = "3rd Rate"
+x = 46
+y = 92
+needs = ["fourth_rate"]
+
+[[tech]]
+id = "second_rate"
+name = "2nd Rate"
+x = 64
+y = 92
+needs = ["third_rate"]
+
+[[tech]]
+id = "first_rate"
+name = "1st Rate"
+x = 82
+y = 92
+needs = ["second_rate"]
+
+[[tech]]
+id = "manowar"
+name = "Man O' War"
+x = 82
+y = 100
+needs = ["first_rate"]
+
+[[tech]]
+id = "flagship"
+name = "Flagship"
+x = 64
+y = 100
+needs = ["manowar"]

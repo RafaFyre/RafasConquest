@@ -55,6 +55,11 @@ public final class ClientScreens {
         Minecraft.getInstance().setScreen(new MarkerScreen(pos, spec));
     }
 
+    /** A Dock Block's docking box. */
+    public static void openDock(net.minecraft.core.BlockPos pos, boolean sky, int[] box) {
+        Minecraft.getInstance().setScreen(new DockScreen(pos, sky, box));
+    }
+
     /** A quest board's notices. */
     public static void openBoard(rafasconquest.peerage.Boards.View view) {
         Minecraft.getInstance().setScreen(new BoardScreen(view));

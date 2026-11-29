@@ -37,7 +37,7 @@ class IdeaTreeTest {
             }
         }
         assertTrue(ids.containsAll(needs), "unknown needs: " + needs.stream().filter(x -> !ids.contains(x)).toList());
-        assertEquals(114, n);
+        assertEquals(137, n);
     }
 
     @Test

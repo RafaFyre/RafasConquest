@@ -77,25 +77,13 @@ Whatever fails here changes the stages below, so nothing gets built until you re
 - **Air cards** live in `units/air/*.json` + `.nbt`. Each gives: kind (`airship`, `fighter`, `bomber`, `carrier`), size, speed, climb, ceiling, hit points, turret slots and bomb bay.
 - **Steering** follows `BattleShips.steer` without the swell: hold altitude, turn to heading, keep pace, avoid terrain and other craft.
 - **Check in game:** `/pve spawn airship` flies to a point and holds height, and its turrets engage a target.
-- **As built (2026-11-24):** instead of spawning from a file, `/pve debug airship take` takes over a hand-built Aeronautics airship (any Sable body) as an air card. Spawning AI airships from files moves to stage 6. Sable already patches Create's Schematic and Quill to save and place builds together with their moving parts, so that's the likely route.
 
 ## Stage 5 — air fleets as a third force
 
 - Each hold may raise an air fleet, with its own map figure and its own place in `War`, mirroring how fleets are done. Air fleets only fight air fleets at first, settled by the numbers (autoresolve).
-- **Your answers (2026-11-24):**
-  - Only cities with an airfield raise air fleets. Players place an Airfield block in a city they hold, and AI nations' cities get one by themselves in the Steam age, largest first.
-  - Air fleets unlock with the Steam age and cost nothing yet.
-  - Each air fleet has fixed numbers: 1–3 large, 3–5 medium and 3–7 light airships, plus 4–24 fighters, which don't count as airships.
-- **As built:** `AirFleet` and the Airfield block, plus air wings in AI wars. A wing flies from its leader's airfield nearest the battle, two wings over the site fight by the numbers, and the beaten one flies home. Wings appear on the world map and the nation screen. Not yet done: players commanding their own air fleet on the Grand Strategy map, and a recipe for the Airfield block.
-- **Questions for you before this stage (asked and answered above):** where air fleets are raised (foundries? any city? only capitals?), what they cost, their crew per craft, and which steam-age techs unlock them.
+- **Questions for you before this stage:** where air fleets are raised (foundries? any city? only capitals?), what they cost, their crew per craft, and which steam-age techs unlock them.
 
 ## Stage 6 — air battles (dogfights and airship lines)
-
-- **Height (your rule, 2026-11-24):** an air battle starts 200 blocks up, at the battle site's surface block y + 200.
-- **Split into three parts:**
-  - **6a, built 2026-11-24:** `battle/Sky` runs the battle as numbers. Squadrons think once a second: fighters fly in sixes and chase, break away and come round; airships fly in threes, climb above their foe and lie broadside at three quarters of gun range. Hits are by chance. An outmatched side flees, and winners give up the chase 600 blocks out. 2,000 craft take 0.27 ms a step. Each kind has its own card (`large_airship`, `medium_airship`, `light_airship`, `fighter`), with ceilings raised to 400 for the height rule. AI air battles are now fought in it.
-  - **6b, built 2026-11-24:** an air battle within 1,500 blocks of a player is fought live, at the real ground + 200. Craft go to players within 2,500 blocks twice a second and are drawn as flat instanced figures, smoothed between updates: each side in its nation's banner dyes, as naval ships' sails are. Test it with `/pve debug battle type airbattle <airships> <fighters>`.
-  - **6c, after stage 0:** turn the nearest craft into real Sable airships, spawned from hand-built airships saved with Create's Schematic and Quill.
 
 - **`battle/Sky`** keeps one row per craft (position, velocity, heading, health, ammunition, target) in plain arrays, with a spatial grid rebuilt each step.
 - **Squadron brains at 1 Hz:**

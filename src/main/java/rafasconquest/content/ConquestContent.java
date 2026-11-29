@@ -229,11 +229,19 @@ public final class ConquestContent {
     public static final DeferredHolder<Item, Item> WORLD_MAP = ITEMS.register("world_map",
             () -> new WorldMapItem(new Item.Properties().stacksTo(1)));
 
-    /** Green obsidian: marks where ships dock at a pier (for managing docked ships later). */
+    /** The Sea Dock Block, green obsidian (id kept as "dock_block" for worlds that have it): a docking box ships moor in. */
     public static final DeferredHolder<Block, Block> DOCK_BLOCK = BLOCKS.register("dock_block",
-            () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.OBSIDIAN).mapColor(net.minecraft.world.level.material.MapColor.EMERALD)));
+            () -> new DockBlock(false, BlockBehaviour.Properties.ofFullCopy(Blocks.OBSIDIAN).mapColor(net.minecraft.world.level.material.MapColor.EMERALD)));
     public static final DeferredHolder<Item, Item> DOCK_BLOCK_ITEM = ITEMS.register("dock_block",
             () -> new BlockItem(DOCK_BLOCK.get(), new Item.Properties()));
+    /** The Sky Dock Block, pale obsidian: a docking box for airships. */
+    public static final DeferredHolder<Block, Block> SKY_DOCK_BLOCK = BLOCKS.register("sky_dock_block",
+            () -> new DockBlock(true, BlockBehaviour.Properties.ofFullCopy(Blocks.OBSIDIAN).mapColor(net.minecraft.world.level.material.MapColor.SNOW)));
+    public static final DeferredHolder<Item, Item> SKY_DOCK_BLOCK_ITEM = ITEMS.register("sky_dock_block",
+            () -> new BlockItem(SKY_DOCK_BLOCK.get(), new Item.Properties()));
+    public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>, net.minecraft.world.level.block.entity.BlockEntityType<DockBlockEntity>> DOCK_ENTITY =
+            BLOCK_ENTITIES.register("dock", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder
+                    .of(DockBlockEntity::new, DOCK_BLOCK.get(), SKY_DOCK_BLOCK.get()).build(null));
 
     /** Golden cobblestone: placed in a special structure to mark its entrance, and so its front. */
     public static final DeferredHolder<Block, Block> PATHFINDING_BLOCK = BLOCKS.register("pathfinding_block",
@@ -330,6 +338,7 @@ public final class ConquestContent {
                 output.accept(DIRT_PATH_SLAB_ITEM.get());
                 output.accept(MARKER_ITEM.get());
                 output.accept(DOCK_BLOCK_ITEM.get());
+                output.accept(SKY_DOCK_BLOCK_ITEM.get());
                 output.accept(OAR_LEFT_ITEM.get());
                 output.accept(OAR_RIGHT_ITEM.get());
                 output.accept(HELM_ITEM.get());
