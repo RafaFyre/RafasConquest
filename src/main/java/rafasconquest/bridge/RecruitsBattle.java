@@ -308,13 +308,30 @@ public final class RecruitsBattle {
         return field.type() == BattleType.AIR ? seaLine(block) - 1 : Double.NaN;
     }
 
-    /** Formation {@code block}'s own line: the battle's, raised in an air battle by its ship's layer ({@link rafasconquest.battle.AirGuns#layer}). */
+    /**
+     * Formation {@code block}'s own line: the battle's, raised in an air battle by its ship's shelf or layer ({@link
+     * rafasconquest.battle.AirGuns#layer}), or in Line combat by its side and place in its line ({@link #lift}).
+     */
     private double seaLine(FieldBlock block) {
         if (field.type() != BattleType.AIR || block.hull() == null) {
             return seaLine();
         }
+        if (field.airStyle(block.side()) == rafasconquest.battle.AirStyle.LINE) {
+            return seaLine() + lift(block);
+        }
         return seaLine() + (Double.isNaN(block.shelfY()) ? rafasconquest.battle.AirGuns.layer(block.hull().id, block.shipId()) : block.shelfY());
     }
+    /** Line combat: one side's airships fly this much over the other's, so lines meeting pass over and under, not through. */
+    static final double SIDE_LIFT = 20;
+    /** Line combat: every other ship of a line flies this much higher, so one closing on the ship ahead rides over or under it. */
+    static final double SHIP_LIFT = 8;
+
+    /** How far over the battle's line block {@code block}'s airship flies in Line combat: its ship's, by side and place in its line. */
+    private double lift(FieldBlock block) {
+        FieldBlock ship = field.holder(block);
+        return ship.side() * SIDE_LIFT + (ship.lineIndex() % 2) * SHIP_LIFT;
+    }
+
     /** The battle's name: of the province it is fought in, and the land at its middle. */
     private String name = "The Battle";
     /** Where the battle is fought, for each morning's deployment. */
@@ -2567,7 +2584,8 @@ public final class RecruitsBattle {
                 afloat.add(new Afloat(new SableLink.Helm(block.shipId(), side, at.x(), at.z(), to.x(), to.z(), faceX, faceZ,
                         real ? FieldBattle.shipSpeed(block) : 2 * FieldBattle.shipSpeed(block), block.hull(), lashed, hooked, flag.base(),
                         flag.layers().isEmpty() ? flag.base() : flag.layers().get(0).color(), sides[side].faction.id(), field.wind(), airKeel(block),
-                        real && field.type() == BattleType.AIR && !Double.isNaN(block.shelfY()) ? seaLine() + block.aimY() - 1 : airKeel(block)), near - keep, boarded));
+                        real && field.type() == BattleType.AIR && !Double.isNaN(block.shelfY()) ? seaLine() + block.aimY() - 1 : airKeel(block),
+                        field.type() == BattleType.AIR && field.airStyle(side) == rafasconquest.battle.AirStyle.LINE), near - keep, boarded));
             }
         }
         if (field.type() == BattleType.AIR) {

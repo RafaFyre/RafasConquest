@@ -1928,8 +1928,20 @@ public final class FieldBattle {
      * Assault admiral puts the battleships in front instead, light columns between theirs to meet the missile barrages.
      * An empty band leaves no gap. Their parts in the fleet's formation are kept. After {@link #restyleAirships}.
      */
+    /** Each side's air style, set as its airships deploy ({@link #shelveAirships}); null till then. */
+    private final AirStyle[] airStyles = new AirStyle[2];
+
+    /** How side {@code side}'s admirals fight in the air: Thruster combat until its airships deploy. */
+    public AirStyle airStyle(int side) {
+        return airStyles[side] != null ? airStyles[side] : AirStyle.THRUSTER;
+    }
+
     public void shelveAirships(int side) {
         FieldArmy army = army(side);
+        airStyles[side] = AirStyle.of(fleet(army));
+        if (airStyles[side] == AirStyle.LINE) {
+            return; // Line combat: its fleet's flat lines as deployed, no shelves (RecruitsBattle lifts each ship)
+        }
         List<List<FieldBlock>> bands = new ArrayList<>();
         for (int i = 0; i <= CARRIERS; i++) {
             bands.add(new ArrayList<>());

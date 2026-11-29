@@ -656,7 +656,7 @@ final class BattleShips {
             FLOWN.remove(h.id());
             return;
         }
-        if (h.airship()) {
+        if (h.airship() && !h.line()) { // Thruster combat: free in 3D; Line combat's airships turn as sea ships do, below
             steerAir(sub, h, body, pose, me, velocity, spin, chase, sailing, time);
             return;
         }

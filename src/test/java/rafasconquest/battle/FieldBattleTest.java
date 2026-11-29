@@ -944,6 +944,28 @@ class FieldBattleTest {
     }
 
     @Test
+    void aFleetWithoutLevititeHullsFliesLineCombatOnOneLineAndALevititeFleetShelves() {
+        try {
+            rafasconquest.core.WorldFeatures.setStage(rafasconquest.core.Age.STEAM); // Steam airships; side 1 restyled to levitite hulls
+            int[] mix = BattlePlan.airMix(14);
+            FieldBattle battle = new FieldBattle(0, 0, new Point(0, 0), 1, 0, 5, FieldRules.RATES, WarPlan.NONE, WarPlan.NONE, mix, mix);
+            battle.setType(BattleType.AIR);
+            battle.restyleAirships(0, "broadside");
+            battle.shelveAirships(0);
+            battle.restyleAirships(1, "levitite");
+            battle.shelveAirships(1);
+            assertEquals(AirStyle.LINE, battle.airStyle(0));
+            assertEquals(AirStyle.THRUSTER, battle.airStyle(1));
+            List<FieldBlock> line = battle.army(0).blocks().stream().filter(FieldBattle::airship).toList();
+            assertFalse(line.isEmpty());
+            assertTrue(line.stream().allMatch(b -> Double.isNaN(b.shelfY())), "a Line combat ship was shelved");
+            assertTrue(battle.army(1).blocks().stream().filter(FieldBattle::airship).anyMatch(b -> !Double.isNaN(b.shelfY())), "no Thruster ship shelved");
+        } finally {
+            rafasconquest.core.WorldFeatures.setStage(null);
+        }
+    }
+
+    @Test
     void battleLinesMeetingHeadOnPassAstride() {
         // Two leaders bow to bow, a hair off one line: each steers to pass the other, and their marks part, not meet.
         Point a = new Point(0, 0);

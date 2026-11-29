@@ -24,6 +24,13 @@ name = "Steam 4"
 x = 53
 y = 18
 
+# An air style (battle.AirStyle): admirals fly flat battle lines, each ship in the wake of the one ahead.
+[[tech]]
+id = "line_combat"
+name = "Line Combat"
+x = 82
+y = 30
+
 [[tech]]
 id = "steam_5"
 name = "Steam 5"

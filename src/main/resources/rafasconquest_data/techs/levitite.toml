@@ -55,6 +55,14 @@ x = 30
 y = 72
 needs = ["heat_seekers"]
 
+# An air style (battle.AirStyle): admirals deploy in height shelves and fly free in 3D on their thrusters.
+[[tech]]
+id = "thruster_combat"
+name = "Thruster Combat"
+x = 85
+y = 72
+needs = ["levitite_hulls"]
+
 [[tech]]
 id = "carriers"
 name = "Levitite Carriers"
