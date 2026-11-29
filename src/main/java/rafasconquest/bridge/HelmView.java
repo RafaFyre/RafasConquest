@@ -35,8 +35,7 @@ final class HelmView {
             if (c.pilot == null || !(level.getPlayerByUUID(c.pilot) instanceof ServerPlayer p)) {
                 continue;
             }
-            UUID foeId = target(c);
-            AirshipLink.Craft foe = foeId == null ? null : AirshipLink.crafts.get(foeId);
+            AirshipLink.Craft foe = locked(c); // the TARGET monitor shows the captain's lock, nothing else (the user's, 2026-11-29)
             int[] own = new int[3];
             byte[] ownCells = side(level, c, own);
             int[] theirs = new int[3];
@@ -131,6 +130,19 @@ final class HelmView {
             }
         }
         return foe;
+    }
+
+    /** The ship captain {@code c} has locked on, by its body or id; null with no lock or none known. */
+    private static AirshipLink.Craft locked(AirshipLink.Craft c) {
+        if (c.lockOn == null) {
+            return null;
+        }
+        for (AirshipLink.Craft other : AirshipLink.crafts.values()) {
+            if (other != c && (c.lockOn.equals(other.body) || c.lockOn.equals(other.id))) {
+                return other;
+            }
+        }
+        return null;
     }
 
     /** Where a pilot's ship is now, for anyone who needs it. */

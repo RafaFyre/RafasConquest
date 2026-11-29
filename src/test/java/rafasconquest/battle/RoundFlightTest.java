@@ -75,4 +75,48 @@ class RoundFlightTest {
         assertEquals(5, RoundFlight.burstDamage(10, RoundFlight.BURST_REACH / 2), 1e-9);
         assertEquals(0, RoundFlight.burstDamage(10, RoundFlight.BURST_REACH + 1), 1e-9);
     }
+
+    /**
+     * A captain's shot (AutoRounds.captainLaunch): launched half a tick's fall higher, a drag-free round flies tick for
+     * tick where Ballistics, which lays the gun, has Big Cannons' shell fly.
+     */
+    @Test
+    void aRoundRaisedHalfATicksFallFliesWhereBallisticsAims() {
+        double g = -0.05;
+        double[] r = {0, 0, 0, 12, 3 - g / 2, 9};
+        double[] p = {0, 0, 0}, v = {12, 3, 9};
+        Ballistics.Shell shell = new Ballistics.Shell(15, g, 0, false);
+        for (int t = 0; t < 150; t++) {
+            RoundFlight.step(r, g, 0);
+            Ballistics.step(p, v, shell);
+            assertEquals(p[0], r[0], 1e-9);
+            assertEquals(p[1], r[1], 1e-9);
+            assertEquals(p[2], r[2], 1e-9);
+        }
+    }
+
+    /**
+     * A captain's shot as AutoRounds.captainLaunch launches it: on Ballistics' solution from a moving ship, the ship's
+     * motion added, half a tick's fall raised. Flown as a round, it meets a moving ship 1500 blocks off within a block.
+     */
+    @Test
+    void aCaptainsShotOnItsSolutionMeetsAMovingShip() {
+        double speed = 16, g = -0.05;
+        org.joml.Vector3d muzzle = new org.joml.Vector3d(0, 300, 0), gun = new org.joml.Vector3d(0.6, 0, 0.3);
+        org.joml.Vector3d target = new org.joml.Vector3d(1200, 340, 900), moving = new org.joml.Vector3d(-0.5, 0.05, 0.6);
+        Ballistics.Solution s = Ballistics.aim(new Ballistics.Shell(speed, g, 0, false), muzzle, gun, target, moving, false);
+        assertTrue(s != null);
+        double[] r = {muzzle.x, muzzle.y, muzzle.z, s.bore().x * speed + gun.x, s.bore().y * speed + gun.y - g / 2, s.bore().z * speed + gun.z};
+        double nearest = Double.MAX_VALUE;
+        for (int t = 0; t < 300; t++) {
+            double ax = r[0], ay = r[1], az = r[2];
+            RoundFlight.step(r, g, 0);
+            for (double k = 0; k <= 1; k += 0.01) { // along the tick: the shot moves 16 blocks in one
+                double x = ax + (r[0] - ax) * k - (target.x + moving.x * (t + k)), y = ay + (r[1] - ay) * k - (target.y + moving.y * (t + k)),
+                        z = az + (r[2] - az) * k - (target.z + moving.z * (t + k));
+                nearest = Math.min(nearest, Math.sqrt(x * x + y * y + z * z));
+            }
+        }
+        assertTrue(nearest < 1, "missed by " + nearest);
+    }
 }

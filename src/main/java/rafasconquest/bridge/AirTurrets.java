@@ -57,6 +57,9 @@ final class AirTurrets {
         @Nullable RotaryConstraintHandle joint;
         /** The hull body its joint holds it to (Sable may rebuild the hull under a new one). */
         @Nullable UUID jointHull;
+        /** Diagnostic (2026-11-29): the joint's points in each plot, and each plot's least corner when it was built. */
+        Vector3d seatSelf, seatHull, minSelf0, minHull0;
+        boolean cornersTold;
 
         Turret(UUID hull, String key, double restYaw, double turn, Vector3d onHull, Vector3d onSelf, UUID body) {
             this.hull = hull;
@@ -93,6 +96,17 @@ final class AirTurrets {
         return floorMiddle(sub);
     }
 
+    /** Diagnostic: whether its body holds its Turret Marker. */
+    private static boolean hasMarker(ServerLevel level, ServerSubLevel sub) {
+        BoundingBox3ic box = sub.getPlot().getBoundingBox();
+        for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
+            if (level.getBlockState(pos).getBlock() instanceof rafasconquest.content.TurretMarkerBlock) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The middle of its floor's underside, in its plot: a turret is built square about it. */
     private static Vector3d floorMiddle(ServerSubLevel sub) {
         BoundingBox3ic box = sub.getPlot().getBoundingBox();
@@ -108,6 +122,10 @@ final class AirTurrets {
         Vector3d world = body.logicalPose().transformPosition(own, new Vector3d());
         Vector3d onHull = hull.logicalPose().transformPositionInverse(world, new Vector3d()).sub(min(hull));
         Turret t = new Turret(hull.getUniqueId(), key, restYaw, Math.toRadians(turnDegrees), onHull, own.sub(min(body), new Vector3d()), body.getUniqueId());
+        t.minSelf0 = min(body);
+        t.minHull0 = min(hull);
+        RafasConquest.LOGGER.info("[turrets] {} built: pivot {} its marker; at {} in its plot (corner {}), {} in its ship's (corner {})", key,
+                hasMarker(level, body) ? "on" : "NOT on (none in its body: floor middle)", own, t.minSelf0, onHull, t.minHull0);
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
         tag.putString(TAG, key);
         body.setUserDataTag(tag);
@@ -155,15 +173,18 @@ final class AirTurrets {
             RafasConquest.LOGGER.info("[turrets] {} ticked: {} no lead gun or gunner, {} manned with no shot, {} on a shot ({} off by >5°, worst {}°); "
                             + "turn asked up to {}°/s, really turning up to {}°/s", seen, unmanned, noShot, onShot, off, Math.round(worst),
                     Math.round(Math.toDegrees(asked)), Math.round(Math.toDegrees(really)));
+            RafasConquest.LOGGER.info("[turrets] worst marker off its seat: {} blocks ({}; the joint's own points {} apart)",
+                    String.format("%.2f", worstGap), worstKey, String.format("%.2f", worstJointGap));
             seen = unmanned = noShot = onShot = off = 0;
-            worst = asked = really = 0;
+            worst = asked = really = worstGap = worstJointGap = 0;
         }
     }
 
     /** Ticks between turret reports, and the tallies since the last one. shortcut: take out once turrets turn in game. */
     private static final int REPORT = 100;
     private static int seen, unmanned, noShot, onShot, off;
-    private static double worst, asked, really;
+    private static double worst, asked, really, worstGap, worstJointGap;
+    private static String worstKey = "";
 
     /** Ticks between looks for turret bodies none of ours: Sable loads them back with their ships after a restart. */
     private static final int SWEEP = 200;
@@ -202,15 +223,51 @@ final class AirTurrets {
             t.joint = null;
         }
         if (t.joint == null || !t.joint.isValid()) {
-            Vector3d onHull = anchorOn(hull, self, onSelf);
-            if (onHull == null) {
-                return false; // came off its ship: wreckage, taken away by the sweep
+            Vector3d onHull;
+            if (t.jointHull == null) {
+                // Its first hold: set back where it was built on its ship. Jointless for a tick it touched its hull, which
+                // shoved it blocks aside, and a joint made there held it off its seat for good (the user, 2026-11-29).
+                onHull = min(hull).add(t.onHull);
+                Vector3d was = anchorOn(hull, self, onSelf);
+                RigidBodyHandle seat = RigidBodyHandle.of(self);
+                if (seat != null && seat.isValid()) {
+                    seat(hull, self, seat, t, hull.logicalPose().position(), hull.logicalPose().orientation());
+                }
+                RafasConquest.LOGGER.info("[turrets] {} seated: had drifted {} blocks", t.key,
+                        was == null ? "off its ship" : String.format("%.2f", was.distance(onHull)));
+            } else {
+                onHull = anchorOn(hull, self, onSelf);
+                if (onHull == null) {
+                    return false; // came off its ship: wreckage, taken away by the sweep
+                }
+                t.onHull.set(onHull).sub(min(hull));
+                // Diagnostic (2026-11-29, turrets off their seats): a joint made again, where, and why.
+                RafasConquest.LOGGER.info("[turrets] {} joint made again ({}): {} blocks from its first seat on its ship; plot corners moved by turret {}, hull {}",
+                        t.key, t.jointHull.equals(hull.getUniqueId()) ? "joint lost, or its turret body rebuilt" : "its ship rebuilt",
+                        t.seatHull == null ? "?" : String.format("%.2f", t.seatHull.distance(onHull)),
+                        min(self).sub(t.minSelf0), min(hull).sub(t.minHull0));
             }
-            t.onHull.set(onHull).sub(min(hull));
             t.joint = container.physicsSystem().getPipeline().addConstraint(self, hull,
                     new RotaryConstraintConfiguration(onSelf, onHull, UP, UP));
             t.joint.setContactsEnabled(false);
             t.jointHull = hull.getUniqueId();
+            t.seatSelf = new Vector3d(onSelf);
+            t.seatHull = new Vector3d(onHull);
+        }
+        // Diagnostic: how far its marker stands from its seat on its ship (the joint's two points, in the world), and
+        // whether either body's plot corner has moved since it was built (offsets are kept from those corners).
+        Vector3d markerAt = self.logicalPose().transformPosition(onSelf, new Vector3d());
+        double gap = markerAt.distance(hull.logicalPose().transformPosition(t.seatHull, new Vector3d()));
+        double jointGap = self.logicalPose().transformPosition(t.seatSelf, new Vector3d())
+                .distance(hull.logicalPose().transformPosition(t.seatHull, new Vector3d()));
+        if (gap > worstGap) {
+            worstGap = gap;
+            worstJointGap = jointGap;
+            worstKey = t.key;
+        }
+        if (!t.cornersTold && (!min(self).equals(t.minSelf0) || !min(hull).equals(t.minHull0))) {
+            t.cornersTold = true;
+            RafasConquest.LOGGER.info("[turrets] {} plot corner moved: turret by {}, hull by {}", t.key, min(self).sub(t.minSelf0), min(hull).sub(t.minHull0));
         }
         RigidBodyHandle body = RigidBodyHandle.of(self), ship = RigidBodyHandle.of(hull);
         if (body == null || !body.isValid() || ship == null || !ship.isValid()) {
@@ -277,12 +334,17 @@ final class AirTurrets {
             if (body == null || !body.isValid()) {
                 continue;
             }
-            // Its joint's point in each body's own frame, carried to where the hull will be.
-            Vector3d onHull = local(hull.logicalPose(), min(hull).add(t.onHull));
-            Vector3d onSelf = local(self.logicalPose(), min(self).add(t.onSelf));
-            Vector3d joint = orientation.transform(onHull, new Vector3d()).add(position);
-            body.teleport(joint.sub(orientation.transform(onSelf, new Vector3d())), new Quaterniond(orientation));
+            seat(hull, self, body, t, position, orientation);
         }
+    }
+
+    /** Turret {@code t} put where it stands on {@code hull} at rest, the hull being at ({@code position}, {@code orientation}). */
+    private static void seat(ServerSubLevel hull, ServerSubLevel self, RigidBodyHandle body, Turret t, Vector3dc position, Quaterniondc orientation) {
+        // Its joint's point in each body's own frame, carried to where the hull is.
+        Vector3d onHull = local(hull.logicalPose(), min(hull).add(t.onHull));
+        Vector3d onSelf = local(self.logicalPose(), min(self).add(t.onSelf));
+        Vector3d joint = orientation.transform(onHull, new Vector3d()).add(position);
+        body.teleport(joint.sub(orientation.transform(onSelf, new Vector3d())), new Quaterniond(orientation));
     }
 
     /** How far (blocks) past its ship's blocks a turret's or missile's joint point may lie and still be held on. */

@@ -20,6 +20,11 @@ import java.util.function.IntBinaryOperator;
 public final class Airborne {
     /** Blocks over the generator's land to count as clear of it: trees and most buildings aren't in that height. */
     static final int CLEARANCE = 16;
+    /**
+     * An air battle's crew (and every gun crewman), tagged before being added and never untagged: over a chunk not loaded
+     * they stay tracked, not ticking (EntityTrackedAloftMixin), so the battle can still find them and hold them aboard.
+     */
+    public static final String CREW = "rafasconquest_air_crew";
     private static final int KEPT = 1 << 16;
     private static final Map<ResourceKey<Level>, Long2IntOpenHashMap> GROUND = new HashMap<>();
 

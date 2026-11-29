@@ -59,19 +59,26 @@ public final class FarBlasts {
         return at != null && AirshipLink.shipBodies(from).contains(at);
     }
 
-    /** A Big Cannons shell's own blast spares the ship that fired it. */
+    /** A Big Cannons shell's own blast spares the ship that fired it; a big shell's rings the hulls it strikes. */
     @SubscribeEvent
     public static void onDetonate(ExplosionEvent.Detonate event) {
         Entity by = event.getExplosion().getDirectSourceEntity();
-        java.util.UUID from = by == null ? null : SHOT_FROM.get(by);
-        if (from == null || !(event.getLevel() instanceof ServerLevel level)) {
+        if (by == null || !(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
-        java.util.Set<java.util.UUID> own = AirshipLink.shipBodies(from);
-        event.getAffectedBlocks().removeIf(pos -> {
-            java.util.UUID at = SableLink.bodyAt(level, pos);
-            return at != null && own.contains(at);
-        });
+        java.util.UUID from = SHOT_FROM.get(by);
+        if (from != null) {
+            java.util.Set<java.util.UUID> own = AirshipLink.shipBodies(from);
+            event.getAffectedBlocks().removeIf(pos -> {
+                java.util.UUID at = SableLink.bodyAt(level, pos);
+                return at != null && own.contains(at);
+            });
+        }
+        String shell = path(by);
+        if (BuiltInRegistries.ENTITY_TYPE.getKey(by.getType()).getNamespace().equals("createbigcannons")
+                && !shell.contains("autocannon") && !shell.contains("flak") && !shell.contains("machine_gun") && !shell.contains("smoke")) {
+            ShipBlasts.hullStruck(level, event.getAffectedBlocks(), event.getExplosion().center());
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -95,8 +102,13 @@ public final class FarBlasts {
             return;
         }
         if (!event.isCanceled() && e instanceof net.minecraft.world.entity.projectile.Projectile) {
-            Object[] out = SableLink.roundOut(level, e.position(), e.getDeltaMovement());
+            Object[] out = AutoRounds.shotOut(level, e);
             java.util.UUID body = (java.util.UUID) out[2]; // the ship's plot it was fired in
+            if (body != null && AirshipLink.captainedBody(body)) { // a captain's shell: ours from here, to fly on past the loaded land
+                AutoRounds.captainShell(level, e, body);
+                event.setCanceled(true);
+                return;
+            }
             if (body != null) {
                 SHOT_FROM.put(e, body);
             }

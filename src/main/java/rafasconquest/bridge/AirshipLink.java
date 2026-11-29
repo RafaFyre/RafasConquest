@@ -52,6 +52,8 @@ public final class AirshipLink {
         Vec3 aim;
         /** The captain's locked ship's motion (blocks a tick, zero when none is locked): the guns lead it. */
         Vec3 aimMotion = Vec3.ZERO;
+        /** The body (or id) of the ship the captain has locked on (null: none): their TARGET monitor shows it. */
+        UUID lockOn;
         boolean fireMain, fireAuto;
         java.util.List<BlockPos> mounts = java.util.List.of();
         long mountsRead = Long.MIN_VALUE;
@@ -495,6 +497,7 @@ public final class AirshipLink {
             c.keys = 0;
             c.aim = null;
             c.aimMotion = Vec3.ZERO;
+            c.lockOn = null;
             rafasconquest.net.LevititeNet.helmState(player, rafasconquest.net.LevititeNet.HelmState.NONE);
             return;
         }
@@ -512,8 +515,11 @@ public final class AirshipLink {
      * A captain's cursor in Levitite Captain Mode: where it points in the world, and whether they hold left-click (the
      * main cannons) and right-click (the autocannons). Each press logs what the guns are doing, to see why none fire.
      */
-    public static void helmAim(net.minecraft.server.level.ServerPlayer player, Vec3 at, Vec3 motion, boolean main, boolean auto) {
+    public static void helmAim(net.minecraft.server.level.ServerPlayer player, Vec3 at, Vec3 motion, boolean main, boolean auto, UUID lock) {
         Craft c = pilotOf(player.getUUID());
+        if (c != null) {
+            c.lockOn = lock.getMostSignificantBits() == 0 && lock.getLeastSignificantBits() == 0 ? null : lock;
+        }
         if (c == null || c.last == null || !Double.isFinite(at.x + at.y + at.z) || at.distanceToSqr(c.last) > AIM_REACH * AIM_REACH) {
             return;
         }
@@ -593,6 +599,23 @@ public final class AirshipLink {
         return c != null && c.pilot != null && c.aim != null;
     }
 
+    /** Whether Sable body {@code body} (a hull, or one of its turrets) is of a ship a captain flies in Levitite Captain Mode. */
+    static boolean captainedBody(@org.jetbrains.annotations.Nullable UUID body) {
+        return captainAim(body) != null;
+    }
+
+    /** What the captain of body {@code body}'s ship lays on and how it moves (blocks a tick): {aim, motion}; null with no captain. */
+    @org.jetbrains.annotations.Nullable
+    static Vec3[] captainAim(@org.jetbrains.annotations.Nullable UUID body) {
+        for (UUID each : shipBodies(body)) {
+            Craft c = craftOf(each);
+            if (c != null && c.pilot != null && c.aim != null) {
+                return new Vec3[]{c.aim, c.aimMotion};
+            }
+        }
+        return null;
+    }
+
     /** How the ship ship's captain's locked ship moves (blocks a tick), for its guns to lead; zero with no captain or lock. */
     static Vec3 aimMotionOf(UUID ship) {
         Craft c = craftOf(ship);
@@ -631,9 +654,16 @@ public final class AirshipLink {
                 auto[0] += left;
                 auto[1]++;
             }
+            for (BlockPos m : c.mounts) { // its uncrewed big guns: a round each, in the breech or not
+                CannonLink.Gun gun = c.autoLeft.containsKey(m) ? null : CannonLink.gun(level, m);
+                if (gun != null && !gun.auto()) {
+                    auto[2] += gun.speed() > 0 ? 1 : 0;
+                    auto[3]++;
+                }
+            }
             rafasconquest.net.LevititeNet.helmState(p, new rafasconquest.net.LevititeNet.HelmState(true, c.card.name,
                     (float) c.engine.heat, (float) c.engine.cutoff, c.engine.charges, c.last == null ? 0 : (float) c.last.y,
-                    v == null ? 0 : (float) v.y, v == null ? 0 : (float) Math.hypot(v.x, v.z), c.engine.burning(c.keys), auto[0], auto[1]));
+                    v == null ? 0 : (float) v.y, v == null ? 0 : (float) Math.hypot(v.x, v.z), c.engine.burning(c.keys), auto[0], auto[1], auto[2], auto[3]));
         }
         for (UUID was : told) {
             if (!flying.contains(was) && level.getPlayerByUUID(was) instanceof net.minecraft.server.level.ServerPlayer p) {

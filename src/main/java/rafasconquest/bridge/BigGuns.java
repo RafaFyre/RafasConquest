@@ -198,13 +198,18 @@ public final class BigGuns {
         return g != null && g.auto;
     }
 
-    /** Ship {@code id}'s (or body {@code body}'s) autocannons: {rounds left in their magazines, how many}. */
+    /** Ship {@code id}'s (or body {@code body}'s) autocannons: {rounds left in their magazines, how many, its big guns' rounds, and what their magazines hold}. */
     static int[] autoRounds(UUID id, UUID body) {
-        int[] n = new int[2];
+        int[] n = new int[4];
         for (Gun g : guns.values()) {
-            if (g.auto && (g.ship.equals(id) || g.ship.equals(body))) {
-                n[0] += g.rounds;
-                n[1]++;
+            if (g.ship.equals(id) || g.ship.equals(body)) {
+                if (g.auto) {
+                    n[0] += g.rounds;
+                    n[1]++;
+                } else {
+                    n[2] += g.rounds;
+                    n[3] += g.cap;
+                }
             }
         }
         return n;
@@ -343,7 +348,7 @@ public final class BigGuns {
         }
         if (fed && g.rounds < g.cap && --g.fill <= 0) {
             g.rounds++;
-            g.fill = g.calibre.reload;
+            g.fill = g.calibre.reload; // its loading sound loops on the captain's client while a magazine is short (LevititeSounds)
         }
         if (fed && !g.loaded && g.rounds > 0 && g.reload == 0) {
             // From his pack, which never runs dry: a cartridge and a shot for each loading; tried again shortly if it fails.
@@ -567,6 +572,7 @@ public final class BigGuns {
         engineer.setMoral(100);
         engineer.setHoldPos(post);
         engineer.setFollowState(3);
+        engineer.addTag(Airborne.CREW);
         // his pack is filled at his first reload, with his gun's calibre of shell
         if (!level.addFreshEntity(engineer)) {
             return null;

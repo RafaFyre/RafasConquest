@@ -24,7 +24,11 @@ import java.nio.FloatBuffer;
  * its tip), added onto what is behind it; and a soft glow at each nozzle's mouth, so a pillar seen end on still burns.
  */
 final class ThrusterFlames {
-    static final int MAX = 4096;
+    /**
+     * Records a frame at most, and how many of them far craft may fill: they are drawn first, and at 4096 a few far
+     * Karvels (243 thrusters, two records each) left the player's own ship none (the user's, 2026-11-29: its fire vanished).
+     */
+    static final int MAX = 16384, FAR_MAX = MAX - 4096;
     /** A record: start x y z (from the camera), width; axis x y z (its whole length), kind (0 pillar, 1 glow); heat, afterburner, seed, throttle. */
     private static final int BYTES = 48;
     private static ByteBuffer records;
@@ -39,6 +43,11 @@ final class ThrusterFlames {
     /** A pillar from (x, y, z), camera-relative, along (ax, ay, az) (its full length), {@code width} wide at its mouth. */
     static void pillar(float x, float y, float z, float ax, float ay, float az, float width, float heat, float burn, float seed, float throttle) {
         put(x, y, z, width, ax, ay, az, 0, heat, burn, seed, throttle);
+    }
+
+    /** Whether far craft have used their share of this frame's records. */
+    static boolean farFull() {
+        return count >= FAR_MAX;
     }
 
     /** A soft glow {@code size} across at (x, y, z), camera-relative. */

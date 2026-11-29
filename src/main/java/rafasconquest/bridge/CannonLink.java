@@ -48,7 +48,9 @@ public final class CannonLink {
             return null;
         }
         try {
-            return CannonMounts.gun(level, pos);
+            Gun g = CannonMounts.gun(level, pos);
+            // a captain's shots fly as AutoRounds flies them, not as Big Cannons' charges would throw them
+            return g == null || g.speed() <= 0 || !AirshipLink.captainedBody(SableLink.bodyAt(level, pos)) ? g : AutoRounds.captainGun(g);
         } catch (LinkageError e) {
             disable(e);
             return null;
@@ -86,13 +88,24 @@ public final class CannonLink {
         if (!enabled) {
             return false;
         }
+        firing = pos;
         try {
             return CannonMounts.fire(level, pos);
         } catch (LinkageError e) {
             disable(e);
             return false;
+        } finally {
+            firing = null;
         }
     }
+
+    /**
+     * The mount (in its ship's plot) {@link #fire} is firing right now, else null. Big Cannons' shot joins the level
+     * inside that call already moved out into the world (2026-11-29 logs: every shell joined at world coordinates), so
+     * its plot no longer says which ship fired it: this does ({@link AutoRounds#shotOut}).
+     */
+    @org.jetbrains.annotations.Nullable
+    static BlockPos firing;
 
     /**
      * The mount's yaw and pitch (as {@link #lay} takes them) to land its loaded shell on {@code target}, moving at

@@ -97,11 +97,26 @@ public final class Thrusters {
         double yaw, yawRate, yawAccel;
         /** Afterburner (0 to 1, eased) and heat (0 to 1), the player's own ship only. */
         float burn, heat;
+        /** The tick its thrusters' sound is next played. */
+        long nextHum;
     }
 
+    /**
+     * The thrusters' passive sound (the user's HighFleet heavy cannon cuts, 2026-11-29): one clip about each second at a
+     * ship's thrusters, louder as they throttle up, heard within {@link #HUM_RANGE} (sounds.json's attenuation).
+     */
+    private static final net.minecraft.sounds.SoundEvent HUM = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
+            ResourceLocation.fromNamespaceAndPath(RafasConquest.MOD_ID, "levitite.thruster"));
+    private static final int HUM_TICKS = 20;
+    private static final double HUM_RANGE = 64;
+
+    /** A nozzle: one thruster, or a grid of them side by side blowing the same way (the user's, 2026-11-29), burning as one. */
     private static final class Nozzle {
-        final int x, y, z;
+        /** Its middle block (a grid's: the mean of its blocks), in plot or hull blocks. */
+        final double x, y, z;
         final Direction facing;
+        /** How many times a lone thruster's width it burns: a grid's side (the root of its count). */
+        final double size;
         /** Its exhaust's aim in the ship's frame, this tick and last (for drawing between). */
         final Vector3d aim = new Vector3d(), aimBefore = new Vector3d();
         float throttle, throttleBefore;
@@ -111,18 +126,19 @@ public final class Thrusters {
         boolean smoked;
         int sinceSmoke;
 
-        Nozzle(int x, int y, int z, Direction facing) {
+        Nozzle(double x, double y, double z, Direction facing, double size) {
             this.x = x;
             this.y = y;
             this.z = z;
             this.facing = facing;
+            this.size = size;
             aim.set(facing.getStepX(), facing.getStepY(), facing.getStepZ());
             aimBefore.set(aim);
             seed = RANDOM.nextFloat() * 100;
         }
 
         long key() {
-            return BlockPos.asLong(x, y, z) * 7 + facing.ordinal();
+            return BlockPos.asLong((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)) * 7 + facing.ordinal();
         }
 
         /** Its mount's middle, on the face it blows from, in plot blocks. */
@@ -201,7 +217,7 @@ public final class Thrusters {
     private static List<Nozzle> scan(ClientLevel level, BoundingBox3ic b, Block thruster, List<Nozzle> before) {
         Map<Long, Nozzle> old = new HashMap<>();
         before.forEach(n -> old.put(n.key(), n));
-        List<Nozzle> found = new ArrayList<>();
+        List<int[]> found = new ArrayList<>();
         for (int cx = b.minX() >> 4; cx <= b.maxX() >> 4; cx++) {
             for (int cz = b.minZ() >> 4; cz <= b.maxZ() >> 4; cz++) {
                 LevelChunk chunk = level.getChunkSource().getChunk(cx, cz, false);
@@ -223,8 +239,7 @@ public final class Thrusters {
                             for (int x = Math.max(b.minX(), cx << 4); x <= Math.min(b.maxX(), (cx << 4) + 15); x++) {
                                 BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
                                 if (state.is(thruster)) {
-                                    Nozzle n = new Nozzle(x, y, z, state.getValue(ThrusterBlock.FACING));
-                                    found.add(old.getOrDefault(n.key(), n));
+                                    found.add(block(x, y, z, state.getValue(ThrusterBlock.FACING)));
                                 }
                             }
                         }
@@ -232,7 +247,32 @@ public final class Thrusters {
                 }
             }
         }
-        return found;
+        List<Nozzle> out = new ArrayList<>();
+        for (Nozzle n : merged(found)) {
+            out.add(old.getOrDefault(n.key(), n));
+        }
+        return out;
+    }
+
+    /** A thruster block for {@link ThrustAim#grids}: {x y z, facing's steps, facing}. */
+    private static int[] block(int x, int y, int z, Direction facing) {
+        return new int[]{x, y, z, facing.getStepX(), facing.getStepY(), facing.getStepZ(), facing.ordinal()};
+    }
+
+    /** Thruster blocks as nozzles: each grid of them ({@link ThrustAim#grids}) one, at its middle, as wide as its side. */
+    private static List<Nozzle> merged(List<int[]> blocks) {
+        List<Nozzle> out = new ArrayList<>();
+        for (int[] grid : ThrustAim.grids(blocks)) {
+            double x = 0, y = 0, z = 0;
+            for (int i : grid) {
+                x += blocks.get(i)[0];
+                y += blocks.get(i)[1];
+                z += blocks.get(i)[2];
+            }
+            int n = grid.length;
+            out.add(new Nozzle(x / n, y / n, z / n, Direction.values()[blocks.get(grid[0])[6]], Math.sqrt(n)));
+        }
+        return out;
     }
 
     /** One tick of a ship: its motion read from its pose, each nozzle's aim and throttle eased toward the push it needs, and its smoke. */
@@ -268,11 +308,14 @@ public final class Thrusters {
         ship.heat = own ? helm.heat() : 0;
 
         Vector3d rest = new Vector3d(), aim = new Vector3d(), push = new Vector3d(), mount = new Vector3d(), arm = new Vector3d();
+        Vector3d hum = new Vector3d();
+        float loud = 0;
         for (Nozzle n : ship.nozzles) {
             pose.transformNormal(rest.set(n.facing.getStepX(), n.facing.getStepY(), n.facing.getStepZ()));
             pose.transformPosition(n.mount(mount));
             arm.set(mount).sub(at);
             ThrustAim.push(ship.accel, ship.velocity, ship.yawRate, ship.yawAccel, arm, push);
+            ThrustAim.forNozzle(rest, push);
             ThrustAim.aim(rest, push, aim);
             pose.transformNormalInverse(aim);
             n.aimBefore.set(n.aim);
@@ -286,8 +329,23 @@ public final class Thrusters {
             n.throttleBefore = n.throttle;
             n.throttle += (want - n.throttle) * SPOOL;
             pose.transformNormal(aim.set(n.aim));
-            Vector3d mouth = new Vector3d(aim).mul(BELL).add(mount);
+            Vector3d mouth = new Vector3d(aim).mul(BELL * n.size).add(mount);
             exhaust(ship.burn, 1, n, level, eye, mouth, aim);
+            hum.add(mount);
+            loud = Math.max(loud, n.throttle);
+        }
+        hum.div(ship.nozzles.size());
+        if (own && CaptainMode.active()) { // the captain's own thrusters, in his headset: the camera is 500 blocks off
+            if (tick >= ship.nextHum) {
+                ship.nextHum = tick + HUM_TICKS;
+                Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(HUM,
+                        0.95F + RANDOM.nextFloat() * 0.1F, LevititeSounds.HEADSET * (0.6F + 0.4F * Math.min(1, loud))));
+            }
+        } else if (tick >= ship.nextHum && eye.distanceToSqr(hum.x, hum.y, hum.z) < HUM_RANGE * HUM_RANGE) {
+            ship.nextHum = tick + HUM_TICKS;
+            Minecraft.getInstance().getSoundManager().play(new net.minecraft.client.resources.sounds.SimpleSoundInstance(HUM,
+                    net.minecraft.sounds.SoundSource.NEUTRAL, 0.3F + 0.7F * Math.min(1, loud), 0.95F + RANDOM.nextFloat() * 0.1F, RANDOM,
+                    hum.x, hum.y, hum.z));
         }
     }
 
@@ -302,7 +360,8 @@ public final class Thrusters {
             n.smoked = false;
             return;
         }
-        float length = (float) (length(burn, throttle) * size);
+        float length = (float) (length(burn, throttle) * size * Math.sqrt(n.size)); // a grid's pillar: wider, and longer by less
+        size *= n.size;
         // Smoke from the pillar's end, by the way it travels: a moving ship lays a line, a still one a column.
         // Far off, puffs come sparser (as far as FAR_SPARSER times), never bigger: grown, a far ship's smoke swamped it
         // (the user's screenshot, 2026-11-26). The smoke shader keeps each a few pixels at least.
@@ -405,7 +464,8 @@ public final class Thrusters {
             craft.parts = parts;
             Block thruster = ConquestContent.THRUSTER.get();
             craft.nozzles = parts.stream().filter(p -> p.state().is(thruster))
-                    .map(p -> new Nozzle(p.x(), p.y(), p.z(), p.state().getValue(ThrusterBlock.FACING))).toList();
+                    .map(p -> block(p.x(), p.y(), p.z(), p.state().getValue(ThrusterBlock.FACING)))
+                    .collect(java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toList(), Thrusters::merged));
         }
         if (craft.nozzles.isEmpty()) {
             return;
@@ -438,19 +498,20 @@ public final class Thrusters {
             mount.set(at).add(arm);
             rest.set(fx, fy, fz).rotate(frame);
             ThrustAim.push(new Vector3d(), craft.velocity, craft.turn, 0, arm, push);
+            ThrustAim.forNozzle(rest, push);
             ThrustAim.aim(rest, push, aim);
             n.aim.lerp(aim.rotate(back), dt == 0 ? 1 : ease).normalize(); // kept in its frame, as a real one's
             n.throttle += ((float) ThrustAim.throttle(rest, push) - n.throttle) * (float) (dt == 0 ? 1 : ease);
             Vector3d dir = new Vector3d(n.aim).rotate(frame);
-            mouth.set(dir).mul(BELL * size).add(mount);
+            mouth.set(dir).mul(BELL * size * n.size).add(mount);
             float throttle = n.throttle;
             if (smoke) {
                 exhaust(0, size, n, mc.level, eye, mouth, dir);
             }
-            if (throttle < 0.02F) {
+            if (throttle < 0.02F || ThrusterFlames.farFull()) {
                 continue;
             }
-            draw(mouth, dir, length(0, throttle) * size, size, 0, 0, n.seed, throttle, eye, scale);
+            draw(mouth, dir, length(0, throttle) * size * Math.sqrt(n.size), size * n.size, 0, 0, n.seed, throttle, eye, scale);
         }
     }
 
@@ -507,15 +568,15 @@ public final class Thrusters {
                     float throttle = n.throttleBefore + (n.throttle - n.throttleBefore) * partialTick;
                     pose.transformPosition(n.mount(mount));
                     pose.transformNormal(dir.set(n.aimBefore).lerp(n.aim, partialTick).normalize());
-                    mouth.set(dir).mul(BELL).add(mount);
+                    mouth.set(dir).mul(BELL * n.size).add(mount);
                     double distance = Math.sqrt(eye.distanceToSqr(mouth.x, mouth.y, mouth.z));
                     if (distance < BELL_RANGE) { // drawn after the distant pass (renderBells)
-                        BELLS.add(new double[]{mount.x, mount.y, mount.z, dir.x, dir.y, dir.z, throttle});
+                        BELLS.add(new double[]{mount.x, mount.y, mount.z, dir.x, dir.y, dir.z, throttle, n.size});
                     }
                     if (throttle < 0.02F) {
                         continue;
                     }
-                    draw(mouth, dir, length(ship.burn, throttle), 1, ship.heat, ship.burn, n.seed, throttle, eye, 1);
+                    draw(mouth, dir, length(ship.burn, throttle) * Math.sqrt(n.size), n.size, ship.heat, ship.burn, n.seed, throttle, eye, 1);
                 }
             }
         } catch (LinkageError e) {
@@ -547,8 +608,8 @@ public final class Thrusters {
         for (double[] b : BELLS) {
             mount.set(b[0], b[1], b[2]);
             dir.set(b[3], b[4], b[5]);
-            bell(poseStack, buffers.getBuffer(outer), mc.level, eye, mount, dir, false, (float) b[6]);
-            bell(poseStack, buffers.getBuffer(outer), mc.level, eye, mount, dir, true, (float) b[6]);
+            bell(poseStack, buffers.getBuffer(outer), mc.level, eye, mount, dir, false, (float) b[6], b[7]);
+            bell(poseStack, buffers.getBuffer(outer), mc.level, eye, mount, dir, true, (float) b[6], b[7]);
         }
         buffers.endBatch(outer);
         BELLS.clear();
@@ -559,7 +620,7 @@ public final class Thrusters {
      * glowing as hot as it burns.
      */
     private static void bell(PoseStack poseStack, VertexConsumer out, ClientLevel level, Vec3 eye, Vector3d mount, Vector3d dir,
-                             boolean inside, float throttle) {
+                             boolean inside, float throttle, double size) {
         Vector3d a = Math.abs(dir.y) < 0.9 ? new Vector3d(0, 1, 0) : new Vector3d(1, 0, 0);
         Vector3d u = new Vector3d(dir).cross(a).normalize();
         Vector3d v = new Vector3d(dir).cross(u); // u × v = dir: sides wind anticlockwise seen from outside
@@ -567,14 +628,14 @@ public final class Thrusters {
         int r = 255, g = inside ? (int) (90 + 120 * throttle) : 255, b = inside ? (int) (40 + 60 * throttle) : 255;
         PoseStack.Pose pose = poseStack.last();
         float bx = (float) (mount.x - eye.x), by = (float) (mount.y - eye.y), bz = (float) (mount.z - eye.z);
-        float mx = bx + (float) (dir.x * BELL), my = by + (float) (dir.y * BELL), mz = bz + (float) (dir.z * BELL);
+        float mx = bx + (float) (dir.x * BELL * size), my = by + (float) (dir.y * BELL * size), mz = bz + (float) (dir.z * BELL * size);
         for (int s = 0; s < BELL_SIDES; s++) {
             double a0 = s * 2 * Math.PI / BELL_SIDES, a1 = (s + 1) * 2 * Math.PI / BELL_SIDES;
             float c0x = (float) (u.x * Math.cos(a0) + v.x * Math.sin(a0)), c0y = (float) (u.y * Math.cos(a0) + v.y * Math.sin(a0)),
                     c0z = (float) (u.z * Math.cos(a0) + v.z * Math.sin(a0));
             float c1x = (float) (u.x * Math.cos(a1) + v.x * Math.sin(a1)), c1y = (float) (u.y * Math.cos(a1) + v.y * Math.sin(a1)),
                     c1z = (float) (u.z * Math.cos(a1) + v.z * Math.sin(a1));
-            float base = (float) BELL_BASE, rim = (float) BELL_MOUTH, u0 = s / (float) BELL_SIDES, u1 = (s + 1) / (float) BELL_SIDES;
+            float base = (float) (BELL_BASE * size), rim = (float) (BELL_MOUTH * size), u0 = s / (float) BELL_SIDES, u1 = (s + 1) / (float) BELL_SIDES;
             float[][] quad = {
                     {bx + c0x * base, by + c0y * base, bz + c0z * base, u0, 1, c0x, c0y, c0z},
                     {bx + c1x * base, by + c1y * base, bz + c1z * base, u1, 1, c1x, c1y, c1z},

@@ -119,6 +119,7 @@ public final class ClientEvents {
             // Thruster fire and smoke inside the distant pass, after the far ships: tested against their depth, so a hull
             // hides the fire under it (drawn after it, they covered the ships). Before FarSmoke: it hands their lights on.
             Thrusters.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            CaptainMode.renderLaser(event.getPoseStack(), event.getCamera()); // the captain's laser, 2000 blocks: the distant pass's far plane
             // The city manager's far camera sees townsfolk on Distant Horizons' city: they need its depth.
             boolean cityView = DistantHorizonsLink.lodOnly();
             // After the flags: the townsfolk's instanced draw must not touch what they are drawn with.

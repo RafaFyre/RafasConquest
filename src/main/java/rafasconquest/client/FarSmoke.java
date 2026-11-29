@@ -126,7 +126,8 @@ public final class FarSmoke {
      * tick, too far off to be tracked: flown here.
      */
     public static void shell(double x, double y, double z, double vx, double vy, double vz, boolean tracer) {
-        SHELLS.add(new double[]{x, y, z, vx, vy, vz, 0, tracer ? 1 : 0});
+        // {x y z vx vy vz, age, glow (over 0: a tracer, ended by the server's news), gravity, drag, life}
+        SHELLS.add(new double[]{x, y, z, vx, vy, vz, 0, tracer ? 1 : 0, tracer ? TRACER_GRAVITY : GRAVITY, DRAG, tracer ? TRACER_TICKS : SHELL_TICKS});
         muzzle(x, y, z, vx, vy, vz, !tracer);
     }
 
@@ -138,8 +139,16 @@ public final class FarSmoke {
     public static void rounds(float[] fired, float[] ended) {
         for (int k = 0; k + 6 < fired.length; k += 7) {
             shell(fired[k], fired[k + 1], fired[k + 2], fired[k + 3], fired[k + 4], fired[k + 5], true);
-            if (fired[k + 6] > 0) {
-                SHELLS.get(SHELLS.size() - 1)[7] = FIGHTER_TRACER; // a fighter's: its own, bigger glow
+            double[] s = SHELLS.get(SHELLS.size() - 1);
+            float kind = fired[k + 6]; // bridge.AutoRounds: 1 a fighter's, 2 a big shell, 3 a captain's round
+            if (kind == 1) {
+                s[7] = FIGHTER_TRACER; // a fighter's: its own, bigger glow
+                s[10] = rafasconquest.battle.RoundFlight.FIGHTER_LIFE; // it burns as long as the server flies it
+            } else if (kind >= 2) { // flown without drag, as far as the server flies it: its end news takes it out
+                s[7] = kind == 2 ? SHELL_GLOW : 1;
+                s[8] = kind == 2 ? GRAVITY : TRACER_GRAVITY;
+                s[9] = 0;
+                s[10] = SHELL_TICKS;
             }
         }
         for (int k = 0; k + 3 < ended.length; k += 4) {
@@ -156,6 +165,11 @@ public final class FarSmoke {
             SHELLS.remove(nearest);
             if (ended[k + 3] == 1) {
                 blast(x, y, z, 1.5F, 1); // flak
+            } else if (ended[k + 3] == 3) { // a big shell burst on what it struck
+                blast(x, y, z, 1.5F, 1);
+                LevititeSounds.shellHit(x, y, z);
+            } else if (ended[k + 3] == 0) {
+                LevititeSounds.ricochet(x, y, z); // an autocannon round struck something
             }
         }
     }
@@ -273,9 +287,9 @@ public final class FarSmoke {
         }
         SHELLS.removeIf(s -> {
             boolean tracer = s[7] > 0;
-            s[4] += tracer ? TRACER_GRAVITY : GRAVITY;
+            s[4] += s[8];
             for (int k = 3; k < 6; k++) {
-                s[k] *= 1 - DRAG;
+                s[k] *= 1 - s[9];
             }
             s[0] += s[3];
             s[1] += s[4];
@@ -283,9 +297,7 @@ public final class FarSmoke {
             if (!tracer) {
                 trail(s[0], s[1], s[2]);
             }
-            // A fighter's tracer burns as long as the server flies it (RoundFlight.FIGHTER_REACH); the server's end news takes it out.
-            int life = s[7] == FIGHTER_TRACER ? rafasconquest.battle.RoundFlight.FIGHTER_LIFE : tracer ? TRACER_TICKS : SHELL_TICKS;
-            return ++s[6] > life || s[1] < mc.level.getMinBuildHeight()
+            return ++s[6] > s[10] || s[1] < mc.level.getMinBuildHeight()
                     || !mc.level.getBlockState(net.minecraft.core.BlockPos.containing(s[0], s[1], s[2])).isAir();
         });
         for (Entity e : mc.level.entitiesForRendering()) {

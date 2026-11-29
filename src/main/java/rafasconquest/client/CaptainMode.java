@@ -75,6 +75,13 @@ public final class CaptainMode extends Screen {
     private Vec3 aim;
     /** The locked ship's motion (blocks a tick), smoothed from where it was each tick, for the guns to lead; zero unlocked. */
     private Vec3 lockMotion = Vec3.ZERO, lockWas;
+    /** The laser pointer (the user's, 2026-11-29): from the ship's middle, {@link #LASER} blocks toward the aim, or the lead. */
+    @Nullable
+    private Vec3 laserFrom, laserTo;
+    private static final double LASER = 2000;
+    /** Its colour, and how thick it is drawn (screen pixels). */
+    private static final int LASER_PINK = 0xE8FF5AD2;
+    private static final double LASER_THICK = 1.5;
     private Object lockWasKey;
 
     private CaptainMode(BlockPos helm) {
@@ -162,6 +169,7 @@ public final class CaptainMode extends Screen {
         minecraft.player.setYRot(bowYaw); // the HUD's heading reads the player's
         keys();
         aim = aim(ship, new Vec3(middle.x, middle.y, middle.z));
+        // Only a locked ship is led (the user's, 2026-11-29); one only under the cursor is laid on where it is.
         if (locked != null && locked.key().equals(lockWasKey) && lockWas != null) {
             Vec3 step = locked.at().subtract(lockWas);
             // a jump (a far ship turned real, a sprite moved on) isn't motion: 30 blocks a tick is past any ship
@@ -171,14 +179,80 @@ public final class CaptainMode extends Screen {
         }
         lockWas = locked == null ? null : locked.at();
         lockWasKey = locked == null ? null : locked.key();
+        laser(new Vec3(middle.x, middle.y, middle.z));
+        java.util.UUID lockId = locked != null && locked.key() instanceof java.util.UUID u ? u : NO_LOCK; // a far planned ship has no body
         if (aim != null && (sentAim == null || aim.distanceToSqr(sentAim) > 0.25 || fireMain != sentMain || fireAuto != sentAuto
-                || ++sinceAim >= 10)) {
-            LevititeNet.helmAim(aim.x, aim.y, aim.z, lockMotion, fireMain, fireAuto);
+                || !lockId.equals(sentLock) || ++sinceAim >= 10)) {
+            LevititeNet.helmAim(aim.x, aim.y, aim.z, lockMotion, fireMain, fireAuto, lockId);
+            sentLock = lockId;
             sentAim = aim;
             sentMain = fireMain;
             sentAuto = fireAuto;
             sinceAim = 0;
         }
+    }
+
+    /**
+     * The laser pointer's ends: from the ship's middle toward where the cursor points; with a ship locked, toward the
+     * lead the guns are laid on, where the locked ship will be when a shot gets there (its motion times the flight of
+     * the guns being fired: the autocannons' while only they are, else the main cannons'). shortcut: the flight is
+     * solved from the ship's middle as if it stood still; the server solves each shot from its own muzzle and motion.
+     */
+    private void laser(Vec3 from) {
+        Vec3 to = aim;
+        if (locked != null && aim != null && lockMotion.lengthSqr() > 1e-9) {
+            boolean auto = fireAuto && !fireMain;
+            var flight = rafasconquest.battle.Ballistics.aim(new rafasconquest.battle.Ballistics.Shell(
+                            auto ? rafasconquest.bridge.AutoRounds.CAPTAIN_ROUND_SPEED : rafasconquest.bridge.AutoRounds.CAPTAIN_SHELL_SPEED,
+                            auto ? rafasconquest.bridge.AutoRounds.CAPTAIN_ROUND_GRAVITY : rafasconquest.bridge.AutoRounds.CAPTAIN_SHELL_GRAVITY, 0, false),
+                    new Vector3d(from.x, from.y, from.z), new Vector3d(), new Vector3d(aim.x, aim.y, aim.z),
+                    new Vector3d(lockMotion.x, lockMotion.y, lockMotion.z), false);
+            if (flight != null) {
+                to = aim.add(lockMotion.scale(flight.ticks()));
+            }
+        }
+        Vec3 along = to == null ? null : to.subtract(from);
+        laserFrom = along == null || along.lengthSqr() < 1e-6 ? null : from;
+        laserTo = laserFrom == null ? null : from.add(along.normalize().scale(LASER));
+    }
+
+    /**
+     * The laser pointer, drawn in the world (from ClientEvents' distant pass, whose far plane reaches its 2000 blocks): a
+     * pink ribbon turned to face the camera, as wide on screen near as far ({@link #LASER_THICK} pixels or so), hidden
+     * behind hulls and ground.
+     */
+    static void renderLaser(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.Camera camera) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!(mc.screen instanceof CaptainMode mode) || mode.laserFrom == null) {
+            return;
+        }
+        Vec3 eye = camera.getPosition();
+        Vec3 a = mode.laserFrom.subtract(eye), b = mode.laserTo.subtract(eye);
+        // a block of width per this many blocks off: LASER_THICK pixels at the game's field of view and window height
+        double perBlock = LASER_THICK * 2 * Math.tan(Math.toRadians(mc.options.fov().get() / 2.0)) / mc.getWindow().getHeight();
+        Vec3 along = b.subtract(a).normalize();
+        Vec3 sideA = along.cross(a).normalize().scale(Math.max(0.05, a.length() * perBlock)),
+                sideB = along.cross(b).normalize().scale(Math.max(0.05, b.length() * perBlock));
+        if (!Double.isFinite(sideA.x) || !Double.isFinite(sideB.x)) {
+            return; // seen end on
+        }
+        int argb = LASER_PINK;
+        float r = (argb >> 16 & 255) / 255f, g = (argb >> 8 & 255) / 255f, bl = (argb & 255) / 255f, al = (argb >>> 24) / 255f;
+        org.joml.Matrix4f m = pose.last().pose();
+        com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        com.mojang.blaze3d.systems.RenderSystem.disableCull();
+        com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+        var buf = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
+                com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
+        buf.addVertex(m, (float) (a.x - sideA.x), (float) (a.y - sideA.y), (float) (a.z - sideA.z)).setColor(r, g, bl, al);
+        buf.addVertex(m, (float) (a.x + sideA.x), (float) (a.y + sideA.y), (float) (a.z + sideA.z)).setColor(r, g, bl, al);
+        buf.addVertex(m, (float) (b.x + sideB.x), (float) (b.y + sideB.y), (float) (b.z + sideB.z)).setColor(r, g, bl, al);
+        buf.addVertex(m, (float) (b.x - sideB.x), (float) (b.y - sideB.y), (float) (b.z - sideB.z)).setColor(r, g, bl, al);
+        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(buf.buildOrThrow());
+        com.mojang.blaze3d.systems.RenderSystem.enableCull();
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
     }
 
     /** The helm's keys, read from the keyboard (a screen gets no key mappings), sent on change and every second. */
@@ -228,6 +302,8 @@ public final class CaptainMode extends Screen {
     /** The ship middle-clicked to lock on (null: none): the guns stay laid on it wherever the cursor goes. */
     @Nullable
     private Pick locked;
+    private static final java.util.UUID NO_LOCK = new java.util.UUID(0, 0);
+    private java.util.UUID sentLock = NO_LOCK;
 
     /** The unit ray through the cursor, from the camera. */
     private Vec3 cursorRay() {
@@ -343,6 +419,26 @@ public final class CaptainMode extends Screen {
         return eye.add(dir.scale(Math.max(16, along) + EMPTY_SKY));
     }
 
+    /** Kills: locked ships the server said were lost, while captaining. */
+    private static int kills;
+
+    /** The captain's kills so far (since the game started). */
+    public static int kills() {
+        return kills;
+    }
+
+    /**
+     * The server says a battle ship was lost with its middle at {@code at}: if it is the locked one (its middle within
+     * {@link #LOCK_REGAIN}), that is a kill: counted, "kill confirmed" in the headset, and the lock let go.
+     */
+    public static void shipLost(Vec3 at) {
+        if (Minecraft.getInstance().screen instanceof CaptainMode c && c.locked != null && c.locked.at().distanceToSqr(at) < LOCK_REGAIN * LOCK_REGAIN) {
+            kills++;
+            c.locked = null;
+            LevititeSounds.cockpit(LevititeSounds.KILL_CONFIRMED, 1);
+        }
+    }
+
     /** A middle click (not a drag): locks on the ship under the cursor, or lets the lock go (empty sky, or the same ship). */
     private void lockClick() {
         ClientSubLevel own;
@@ -358,6 +454,7 @@ public final class CaptainMode extends Screen {
         locked = ship == null || locked != null && ship.key().equals(locked.key()) ? null : ship;
         if (locked != null) {
             LevititeSounds.cockpit(LevititeSounds.LOCK, 1);
+            LevititeSounds.cockpit(LevititeSounds.VISUAL_CONTACT, 1);
         }
     }
 

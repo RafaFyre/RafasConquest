@@ -130,25 +130,48 @@ final class LevititeScreens {
         }
     }
 
-    /** Top left: the guns' cassette and the lamps (LOCK, FIRE, ENG), and the suppression charges. */
+    /** The cassette's width, gui pixels: the overlay's heading circle and readout stand just right of it. */
+    private static final int CASSETTE_W = 190;
+
+    /**
+     * Top left, after HighFleet's: the two magazine tracks side by side, heavy cannons and autocannons, each filling from
+     * the top down as rounds go in; beside them the lamps (LOCK, FIRE, ENG), the suppression charges and the counts.
+     */
     private static void cassette(GuiGraphics g, Font font, int x, int y, LevititeNet.HelmState h, LevititeNet.HelmView v, int dim) {
-        glass(g, x, y, 150, h.autoGuns() > 0 ? 76 : 64, dim);
-        float loaded = ownLoaded();
-        g.drawString(font, "CASSETTE", x + 5, y + 4, AMBER, false);
-        g.fill(x + 5, y + 14, x + 85, y + 20, 0x60301808);
-        g.fill(x + 5, y + 14, x + 5 + (int) (80 * loaded), y + 20, loaded >= 0.999f ? GREEN : AMBER);
-        g.fill(x + 90, y + 13, x + 98, y + 21, loaded >= 0.999f ? GREEN : 0x40406040); // the green "loaded" lamp
+        glass(g, x, y, CASSETTE_W, 96, dim);
+        int autoCap = h.autoGuns() * rafasconquest.bridge.BigGuns.MAGAZINE;
+        g.drawString(font, "HC", x + 8, y + 4, AMBER_DIM, false);
+        g.drawString(font, "AC", x + 29, y + 4, AMBER_DIM, false);
+        track(g, x + 6, y + 15, 18, 76, h.mainRounds(), h.mainCap(), 5);
+        track(g, x + 29, y + 15, 12, 76, h.autoRounds(), autoCap, 3);
+        int tx = x + 48;
+        g.drawString(font, "CASSETTE", tx, y + 4, AMBER, false);
         boolean lock = LevititeHud.locked(), fire = v != null && v.fires() > 0, eng = h.cutoff() > 0;
-        lamp(g, font, x + 5, y + 28, "LOCK", lock);
-        lamp(g, font, x + 45, y + 28, "FIRE", fire);
-        lamp(g, font, x + 85, y + 28, "ENG", eng);
-        g.drawString(font, "SUPP " + h.charges() + " [B]", x + 5, y + 40, h.charges() > 0 ? AMBER_DIM : RED, false);
+        lamp(g, font, tx, y + 20, "LOCK", lock);
+        lamp(g, font, tx + 44, y + 20, "FIRE", fire);
+        lamp(g, font, tx + 88, y + 20, "ENG", eng);
+        g.drawString(font, "SUPP " + h.charges() + " [B]", tx, y + 32, h.charges() > 0 ? AMBER_DIM : RED, false);
         LevititeNet.MissileView m = LevititeCues.missiles;
-        g.drawString(font, "MSL " + m.left() + "[G] AA " + m.aaLeft() + "[C] FLR " + m.flaresLeft() + "[F]", x + 5, y + 52, AMBER_DIM, false);
-        if (h.autoGuns() > 0) { // the autocannons' magazines, all told
-            int mag = rafasconquest.bridge.BigGuns.MAGAZINE;
-            g.drawString(font, "AC " + h.autoRounds() + "/" + h.autoGuns() * mag + " (" + h.autoGuns() + "×" + mag + ") [RMB]", x + 5, y + 64,
-                    h.autoRounds() > 0 ? AMBER_DIM : RED, false);
+        g.drawString(font, "MSL " + m.left() + "[G] AA " + m.aaLeft() + "[C]", tx, y + 44, AMBER_DIM, false);
+        g.drawString(font, "FLR " + m.flaresLeft() + "[F]", tx, y + 56, AMBER_DIM, false);
+        g.drawString(font, "HC " + h.mainRounds() + "/" + h.mainCap() + " [LMB]", tx, y + 70, h.mainRounds() > 0 ? AMBER_DIM : RED, false);
+        g.drawString(font, "AC " + h.autoRounds() + "/" + autoCap + " [RMB]", tx, y + 82, h.autoRounds() > 0 ? AMBER_DIM : RED, false);
+    }
+
+    /**
+     * One magazine track: slots stacked down a column, as many as the magazine holds (fewer, each a share, when that many
+     * won't fit at {@code minPitch} pixels a slot); the top ones lit for the rounds in it, so it fills going down. Green full.
+     */
+    private static void track(GuiGraphics g, int x, int y, int w, int h, int rounds, int cap, int minPitch) {
+        g.renderOutline(x - 1, y - 1, w + 2, h + 2, AMBER_DIM);
+        if (cap <= 0) {
+            return;
+        }
+        int n = Math.min(cap, h / minPitch), pitch = h / n;
+        int lit = rounds >= cap ? n : Math.max(rounds > 0 ? 1 : 0, rounds * n / cap);
+        for (int i = 0; i < n; i++) {
+            int sy = y + i * pitch;
+            g.fill(x + 1, sy + 1, x + w - 1, sy + Math.max(2, pitch - 1), i < lit ? (rounds >= cap ? GREEN : AMBER) : 0x30E8B048);
         }
     }
 
@@ -220,14 +243,14 @@ final class LevititeScreens {
 
     /** The thin amber overlay: heading circle, POW / ETL / ETR, and the M/S and ALT tapes either side of the sights. */
     private static void overlay(GuiGraphics g, Font font, int w, int ht, LevititeNet.HelmState h, Minecraft mc) {
-        int cx = 150, cy = 34;
+        int cx = CASSETTE_W, cy = 34;
         float yaw = mc.player == null ? 0 : (float) Math.toRadians(mc.player.getYRot());
         for (int a = 0; a < 32; a++) {
             double t0 = a * Math.PI / 16, t1 = (a + 1) * Math.PI / 16;
             line(g, cx + (int) (Math.cos(t0) * 14), cy + (int) (Math.sin(t0) * 14), cx + (int) (Math.cos(t1) * 14), cy + (int) (Math.sin(t1) * 14), AMBER);
         }
         line(g, cx, cy, cx + (int) (-Math.sin(yaw) * 12), cy + (int) (-Math.cos(yaw) * 12), AMBER);
-        int x = 172, y = 22;
+        int x = CASSETTE_W + 22, y = 22;
         g.drawString(font, String.format("POW %3d", h.cutoff() > 0 ? 0 : 100), x, y, AMBER, false);
         g.drawString(font, String.format("ETL %3d", (int) (h.heat() * 100)), x, y + 10, h.heat() > 0.8f ? RED : AMBER, false);
         g.drawString(font, String.format("ETR %3d", (int) (h.heat() * 100)), x, y + 20, h.heat() > 0.8f ? RED : AMBER, false);

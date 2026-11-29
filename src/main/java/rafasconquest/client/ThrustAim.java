@@ -60,4 +60,50 @@ final class ThrustAim {
     static double throttle(Vector3d rest, Vector3d push) {
         return Math.max(0, Math.min(1, -rest.dot(push) * HOVER));
     }
+
+    /**
+     * The push {@code push} as a nozzle blowing along {@code rest} answers it, changed in place: one blowing upward (on
+     * a ship's top) can't help hold the ship up, so it answers only the rest, and fires as the ship is driven down
+     * faster than it would fall (the user's, 2026-11-29); any other answers all of it.
+     */
+    static Vector3d forNozzle(Vector3d rest, Vector3d push) {
+        return rest.y > 1e-6 ? push.sub(0, 1, 0) : push;
+    }
+
+    /**
+     * Thruster blocks ({x y z, facing's steps x y z, anything}) side by side and blowing the same way, grouped: each grid
+     * the indices of its blocks. Side by side is across the way they blow, in the same layer, sharing a face.
+     */
+    static java.util.List<int[]> grids(java.util.List<int[]> blocks) {
+        java.util.Map<java.util.List<Integer>, Integer> at = new java.util.HashMap<>();
+        for (int i = 0; i < blocks.size(); i++) {
+            int[] b = blocks.get(i);
+            at.put(java.util.List.of(b[0], b[1], b[2], b[3], b[4], b[5]), i);
+        }
+        int[][] sides = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        boolean[] taken = new boolean[blocks.size()];
+        java.util.List<int[]> out = new java.util.ArrayList<>();
+        for (int first = 0; first < blocks.size(); first++) {
+            if (taken[first]) {
+                continue;
+            }
+            taken[first] = true;
+            java.util.List<Integer> grid = new java.util.ArrayList<>(java.util.List.of(first));
+            for (int k = 0; k < grid.size(); k++) {
+                int[] b = blocks.get(grid.get(k));
+                for (int[] d : sides) {
+                    if (d[0] * b[3] + d[1] * b[4] + d[2] * b[5] != 0) {
+                        continue; // along the way it blows: behind or before it, not beside
+                    }
+                    Integer next = at.get(java.util.List.of(b[0] + d[0], b[1] + d[1], b[2] + d[2], b[3], b[4], b[5]));
+                    if (next != null && !taken[next]) {
+                        taken[next] = true;
+                        grid.add(next);
+                    }
+                }
+            }
+            out.add(grid.stream().mapToInt(Integer::intValue).toArray());
+        }
+        return out;
+    }
 }

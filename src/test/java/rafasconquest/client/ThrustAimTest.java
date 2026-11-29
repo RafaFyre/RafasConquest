@@ -42,4 +42,28 @@ class ThrustAimTest {
         Vector3d stern = ThrustAim.push(ZERO, ZERO, 0, 1, new Vector3d(0, 0, -10), new Vector3d());
         assertTrue(bow.x * stern.x < 0);
     }
+
+    /** Top thrusters (blowing up) sit idle in a hover and fire as the ship is driven down; bottom ones are as before. */
+    @Test
+    void topThrustersFireOnlyWhenDrivenDown() {
+        Vector3d up = new Vector3d(0, 1, 0);
+        Vector3d hover = ThrustAim.forNozzle(up, ThrustAim.push(ZERO, ZERO, 0, 0, ZERO, new Vector3d()));
+        assertEquals(0, ThrustAim.throttle(up, hover), 1e-9);
+        Vector3d diving = ThrustAim.forNozzle(up, ThrustAim.push(new Vector3d(0, -5, 0), ZERO, 0, 0, ZERO, new Vector3d()));
+        assertEquals(0.5 * ThrustAim.HOVER, ThrustAim.throttle(up, diving), 1e-9);
+        Vector3d below = ThrustAim.forNozzle(DOWN, ThrustAim.push(ZERO, ZERO, 0, 0, ZERO, new Vector3d()));
+        assertEquals(ThrustAim.HOVER, ThrustAim.throttle(DOWN, below), 1e-9);
+    }
+
+    /** Thrusters side by side blowing one way are one grid; one behind another, or blowing another way, is not. */
+    @Test
+    void sideBySideThrustersMakeOneGrid() {
+        java.util.List<int[]> blocks = java.util.List.of(
+                new int[]{0, 0, 0, 0, -1, 0, 0}, new int[]{1, 0, 0, 0, -1, 0, 0}, new int[]{0, 0, 1, 0, -1, 0, 0}, new int[]{1, 0, 1, 0, -1, 0, 0},
+                new int[]{0, -1, 0, 0, -1, 0, 0}, // under the grid, blowing the same way: its own
+                new int[]{2, 0, 0, 1, 0, 0, 5}); // beside it, blowing east: its own
+        java.util.List<int[]> grids = ThrustAim.grids(blocks);
+        assertEquals(3, grids.size());
+        assertEquals(4, grids.get(0).length);
+    }
 }

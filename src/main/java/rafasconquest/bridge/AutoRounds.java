@@ -58,6 +58,11 @@ public final class AutoRounds {
         double fieldDamage = -1;
         int life = RoundFlight.LIFE;
         boolean big;
+        /** Diagnostic, a captain's big shell: what was aimed at when fired and its motion (blocks a tick), its nearest pass, and how it ended. */
+        @Nullable Vec3 aimAt;
+        Vec3 aimMotion = Vec3.ZERO;
+        double closest = Double.MAX_VALUE;
+        String how = "spent";
 
         Round(double[] r, double[] props, @Nullable UUID shooter, boolean fighter) {
             this.r = r;
@@ -72,7 +77,9 @@ public final class AutoRounds {
     }
 
     private static final Map<ServerLevel, List<Round>> rounds = new HashMap<>();
-    /** This tick's news for clients, per level: rounds fired {x y z vx vy vz}, rounds ended {x y z kind (0 struck, 1 flak burst, 2 spent)}. */
+    /** Diagnostic lines logged so far ({@code [captain shell]}): capped so a long fight doesn't flood the log. */
+    private static int shellsLogged;
+    /** This tick's news for clients, per level: rounds fired {x y z vx vy vz}, rounds ended {x y z kind (0 struck, 1 flak burst, 2 spent, 3 a big shell burst on what it struck)}. */
     private static final Map<ServerLevel, List<float[]>> fired = new HashMap<>(), ended = new HashMap<>();
 
     private AutoRounds() {
@@ -87,12 +94,101 @@ public final class AutoRounds {
         if (props == null) {
             return false;
         }
-        Object[] out = SableLink.roundOut(level, e.position(), e.getDeltaMovement());
+        Object[] out = shotOut(level, e);
         Vec3 at = (Vec3) out[0], v = (Vec3) out[1];
-        rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(new Round(new double[]{at.x, at.y, at.z, v.x, v.y, v.z}, props, (UUID) out[2], fighterFiring));
+        boolean captain = !fighterFiring && AirshipLink.captainedBody((UUID) out[2]);
+        if (captain) {
+            v = captainLaunch((Vec3) out[3], at, v, CAPTAIN_ROUND_SPEED, CAPTAIN_ROUND_GRAVITY, (UUID) out[2]);
+            props = props.clone();
+            props[0] = CAPTAIN_ROUND_GRAVITY;
+            props[1] = 0;
+        }
+        Round r = new Round(new double[]{at.x, at.y, at.z, v.x, v.y, v.z}, props, (UUID) out[2], fighterFiring);
+        if (captain) {
+            r.life = (int) Math.ceil(CAPTAIN_REACH / CAPTAIN_ROUND_SPEED);
+        }
+        rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(r);
         fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, (float) v.x, (float) v.y, (float) v.z,
-                fighterFiring ? 1 : 0});
+                fighterFiring ? 1 : captain ? CAPTAIN_ROUND_KIND : 0});
         return true;
+    }
+
+    /**
+     * A captain's guns in Levitite Captain Mode (the user's, 2026-11-29: their shots must fly on into the Medium Band and
+     * reach the ship aimed at): Big Cannons' charges throw a shell some 300 blocks, so a captain's big shells and
+     * autocannon rounds fly as ours at these muzzle speeds (blocks a tick), with Big Cannons' gravity and no drag, out to
+     * {@link #CAPTAIN_REACH}. {@link CannonLink#gun} gives the aim the same numbers. shortcut: speeds are guesses (a shell
+     * reaches 2000 blocks laid some 11° up in 6 s, a round 4° up in 5 s); every calibre flies alike; tune in game.
+     */
+    public static final double CAPTAIN_SHELL_SPEED = 16, CAPTAIN_ROUND_SPEED = 20;
+    public static final double CAPTAIN_SHELL_GRAVITY = -0.05, CAPTAIN_ROUND_GRAVITY = -0.025;
+    static final double CAPTAIN_REACH = RecruitsBattle.MEDIUM_BAND * 1.2;
+    /** How a fired row names a captain's round and a big shell to clients (FarSmoke flies them without drag); 1 is a fighter's. */
+    static final float CAPTAIN_ROUND_KIND = 3, BIG_SHELL_KIND = 2;
+
+    /** A captain's gun's {@link CannonLink.Gun}, as {@link #CAPTAIN_SHELL_SPEED} has it. */
+    static CannonLink.Gun captainGun(CannonLink.Gun g) {
+        return new CannonLink.Gun(g.at(), g.yaw(), g.pitch(), g.auto() ? CAPTAIN_ROUND_SPEED : CAPTAIN_SHELL_SPEED,
+                g.auto() ? CAPTAIN_ROUND_GRAVITY : CAPTAIN_SHELL_GRAVITY, 0, false, g.auto());
+    }
+
+    /** A captain's shot leaves on its firing solution if its barrel is laid within this of it (cosine of 10°), else along the barrel. */
+    private static final double ON_SOLUTION = Math.cos(Math.toRadians(10));
+
+    /**
+     * World velocity {@code v} of a shot fired in ship {@code shooter}'s plot at {@code inPlot} (in the world: {@code at}),
+     * re-launched at {@code speed}, the ship's motion kept. Not along its barrel but on the exact firing solution from
+     * where it left to the captain's aim, led for its motion (the user's, 2026-11-29: aim was far off): a turret a few
+     * degrees behind its aim, or Big Cannons' spread, missed by tens of blocks at a thousand. A barrel laid far off (still
+     * turning) fires along itself. Half a tick's fall raised, as {@link RoundFlight#step} falls that much more than the
+     * Big Cannons flight {@link rafasconquest.battle.Ballistics} solves.
+     */
+    private static Vec3 captainLaunch(Vec3 ship, Vec3 at, Vec3 v, double speed, double gravity, UUID shooter) {
+        Vec3 bore = v.subtract(ship);
+        if (bore.lengthSqr() < 1e-12) {
+            return v;
+        }
+        bore = bore.normalize();
+        Vec3[] aim = AirshipLink.captainAim(shooter);
+        var solved = aim == null ? null : rafasconquest.battle.Ballistics.aim(new rafasconquest.battle.Ballistics.Shell(speed, gravity, 0, false),
+                new org.joml.Vector3d(at.x, at.y, at.z), new org.joml.Vector3d(ship.x, ship.y, ship.z),
+                new org.joml.Vector3d(aim[0].x, aim[0].y, aim[0].z), new org.joml.Vector3d(aim[1].x, aim[1].y, aim[1].z), false);
+        if (solved != null) {
+            Vec3 exact = new Vec3(solved.bore().x, solved.bore().y, solved.bore().z);
+            if (exact.dot(bore) >= ON_SOLUTION) {
+                bore = exact;
+            }
+        }
+        return bore.scale(speed).add(ship).add(0, -gravity / 2, 0);
+    }
+
+    /**
+     * Where Big Cannons shot {@code e} (just joining) left: {world point, world motion, the body that fired it (null: none
+     * known), that body's motion}. Read out of its ship's plot if it is still in it; else (Big Cannons on Sable spawns it
+     * already in the world) the ship is the one whose mount {@link CannonLink#fire} is firing.
+     */
+    static Object[] shotOut(ServerLevel level, Entity e) {
+        Object[] out = SableLink.roundOut(level, e.position(), e.getDeltaMovement());
+        BlockPos mount = CannonLink.firing;
+        Vec3 inPlot = out[2] != null ? e.position() : mount != null ? Vec3.atCenterOf(mount) : null;
+        Object[] gun = inPlot == null ? null : SableLink.roundOut(level, inPlot, Vec3.ZERO);
+        return new Object[]{out[0], out[1], gun == null ? null : gun[2], gun == null ? Vec3.ZERO : gun[1]};
+    }
+
+    /** A captain's big shell (Big Cannons' {@code shell}, just spawned in ship {@code shooter}'s plot, about to be cancelled), flown as ours. */
+    static void captainShell(ServerLevel level, Entity shell, UUID shooter) {
+        Object[] out = shotOut(level, shell);
+        Vec3 at = (Vec3) out[0], v = captainLaunch((Vec3) out[3], at, (Vec3) out[1], CAPTAIN_SHELL_SPEED, CAPTAIN_SHELL_GRAVITY, shooter);
+        Round r = new Round(new double[]{at.x, at.y, at.z, v.x, v.y, v.z}, new double[]{CAPTAIN_SHELL_GRAVITY, 0, SHELL_HURT, 0, 0}, shooter, false);
+        r.life = (int) Math.ceil(CAPTAIN_REACH / CAPTAIN_SHELL_SPEED);
+        r.big = true;
+        Vec3[] aim = AirshipLink.captainAim(shooter);
+        if (aim != null) {
+            r.aimAt = aim[0];
+            r.aimMotion = aim[1];
+        }
+        rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(r);
+        fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, (float) v.x, (float) v.y, (float) v.z, BIG_SHELL_KIND});
     }
 
     /** A battle ship's shell's blast on what it strikes (a Big Cannons HE shell's, near enough), and its hurt to anyone hit square. */
@@ -113,7 +209,7 @@ public final class AutoRounds {
         r.life = life;
         r.big = true;
         rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(r);
-        fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, (float) v.x, (float) v.y, (float) v.z, 0});
+        fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, (float) v.x, (float) v.y, (float) v.z, BIG_SHELL_KIND});
     }
 
     /** Set while a fighter's burst is fired (CannonLink.fighterBurst): its rounds are told to clients as a fighter's, to glow as one. */
@@ -128,7 +224,19 @@ public final class AutoRounds {
         List<Round> flying = rounds.get(level);
         if (flying != null && !flying.isEmpty()) {
             SystemTimes.roundTicks += flying.size();
-            flying.removeIf(r -> fly(level, r));
+            flying.removeIf(r -> {
+                boolean ended = fly(level, r);
+                if (r.aimAt != null) {
+                    // diagnostic (the user's far misses, 2026-11-29): how near a captain's shell came to what was aimed at
+                    Vec3 target = r.aimAt.add(r.aimMotion.scale(r.age)), now = new Vec3(r.r[0], r.r[1], r.r[2]);
+                    r.closest = Math.min(r.closest, now.distanceTo(target));
+                    if (ended && shellsLogged++ < 300) {
+                        rafasconquest.RafasConquest.LOGGER.info("[captain shell] {} after {} blocks, {} ticks: nearest {} blocks to the aim ({} off it now); aim {} moving {}",
+                                r.how, (int) r.flown, r.age, (int) r.closest, (int) now.distanceTo(target), target.toString(), r.aimMotion.toString());
+                    }
+                }
+                return ended;
+            });
         }
         send(level);
         SystemTimes.add(SystemTimes.ROUNDS, start);
@@ -212,11 +320,12 @@ public final class AutoRounds {
         Object[] farShip = clear ? RecruitsBattle.farShipOnPath(from, reach, r.shooter, r.fromShip) : null;
         if (farShip != null && ((Vec3) farShip[0]).distanceToSqr(from) < best) {
             hitAt = (Vec3) farShip[0];
+            r.how = "STRUCK a far ship (sprite " + farShip[1] + ")";
             RecruitsBattle.strikeFar((Integer) farShip[1], r.shooter, r.fromShip, r.big ? r.fieldDamage : -1, !r.big, hitAt);
             if (r.flak) {
                 burst(level, r, hitAt);
             } else {
-                end(level, hitAt, r.big ? 1 : 0);
+                end(level, hitAt, r.big ? 3 : 0);
             }
             return true;
         }
@@ -224,12 +333,15 @@ public final class AutoRounds {
             return false;
         }
         if (r.big) { // a ship's shell bursts on whatever it strikes: a real hull, anyone, the ground
+            r.how = body != null ? "STRUCK a real ship" : victim != null ? "struck someone" : farJet ? "struck a far jet" : "burst on blocks (ground or a hull's)";
             if (farJet) {
                 CarrierWings.hurtFar(level, hitAt, r.damage);
             } else {
-                ShipBlasts.explode(level, hitAt, SHELL_POWER, true);
+                for (var sub : ShipBlasts.explode(level, hitAt, SHELL_POWER, true, AirshipLink.shipBodies(r.shooter))) { // a captain's shell spares the ship it was fired from
+                    ShipBlasts.hullStruck(level, sub, hitAt);
+                }
             }
-            end(level, hitAt, 1);
+            end(level, hitAt, 3);
             return true;
         }
         if (r.flak) {

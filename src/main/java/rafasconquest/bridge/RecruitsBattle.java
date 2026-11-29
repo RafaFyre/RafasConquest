@@ -1559,6 +1559,9 @@ public final class RecruitsBattle {
         if (role == Role.GENERAL) {
             backBanners.put(soldier.getId(), side.banner.copy());
         }
+        if (field.type() == BattleType.AIR) {
+            soldier.addTag(Airborne.CREW); // before it is added: the tag must hold for its whole life
+        }
         level.addFreshEntity(soldier);
         FactionEvents.addRecruitToTeam(soldier, side.team, level);
         return soldier;
@@ -3491,6 +3494,13 @@ public final class RecruitsBattle {
             });
             if (order.call() == FieldBattle.Call.ADVANCE) {
                 announce(order.side(), say("orders.charge"));
+            }
+        }
+        for (FieldBlock lost : field.takeSunk()) {
+            // Where it went down, to every player here: a captain locked on it hears "kill confirmed" (client.CaptainMode).
+            Vec3 at = shipPoint(lost);
+            for (ServerPlayer p : level.players()) {
+                rafasconquest.net.LevititeNet.shipLost(p, new rafasconquest.net.LevititeNet.ShipLost((float) at.x, (float) at.y, (float) at.z));
             }
         }
         for (FieldBattle.Event event : field.takeEvents()) {

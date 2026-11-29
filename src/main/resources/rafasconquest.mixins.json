@@ -20,7 +20,8 @@
     "SableStorageSyncMixin",
     "SableRemovedBodyMixin",
     "ShellOwnShipMixin",
-    "EntityAirborneChunkMixin"
+    "EntityAirborneChunkMixin",
+    "EntityTrackedAloftMixin"
   ],
   "client": [
     "ClientChunkWindowMixin",

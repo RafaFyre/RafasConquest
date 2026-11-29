@@ -22,17 +22,18 @@ public final class LevititeNet {
     }
 
     /** Client → server: Levitite Captain Mode's cursor, where it points in the world, and whether fire is held. */
-    public record HelmAim(double x, double y, double z, float vx, float vy, float vz, boolean main, boolean auto) {
+    public record HelmAim(double x, double y, double z, float vx, float vy, float vz, boolean main, boolean auto, java.util.UUID lock) {
     }
 
     /**
      * Server â client: the ship a player flies (none: {@link #NONE}): its card's name, engine heat (0 to 1), seconds its
      * engines stay cut out, fire-suppression charges left, height, climb, speed, whether the afterburner is lit, and its
-     * autocannons' rounds left in their magazines, all told, and how many autocannons.
+     * autocannons' rounds left in their magazines, all told, how many autocannons, and its big guns' rounds and what
+     * their magazines hold, all told.
      */
     public record HelmState(boolean flying, String ship, float heat, float cutoff, int charges, float y, float climb, float speed,
-                            boolean burner, int autoRounds, int autoGuns) {
-        public static final HelmState NONE = new HelmState(false, "", 0, 0, 0, 0, 0, 0, false, 0, 0);
+                            boolean burner, int autoRounds, int autoGuns, int mainRounds, int mainCap) {
+        public static final HelmState NONE = new HelmState(false, "", 0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0);
     }
 
     /**
@@ -125,6 +126,16 @@ public final class LevititeNet {
                 .decoder(b -> new GunFired(b.readFloat(), b.readFloat(), b.readFloat(), b.readByte()))
                 .consumerMainThread((m, c) -> rafasconquest.client.LevititeSounds.fired(m.x(), m.y(), m.z(), m.calibre()))
                 .add();
+        ch.messageBuilder(HullHit.class, 143, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> b.writeFloat(m.x()).writeFloat(m.y()).writeFloat(m.z()))
+                .decoder(b -> new HullHit(b.readFloat(), b.readFloat(), b.readFloat()))
+                .consumerMainThread((m, c) -> rafasconquest.client.LevititeSounds.hullHit(m.x(), m.y(), m.z()))
+                .add();
+        ch.messageBuilder(ShipLost.class, 142, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> b.writeFloat(m.x()).writeFloat(m.y()).writeFloat(m.z()))
+                .decoder(b -> new ShipLost(b.readFloat(), b.readFloat(), b.readFloat()))
+                .consumerMainThread((m, c) -> rafasconquest.client.CaptainMode.shipLost(new net.minecraft.world.phys.Vec3(m.x(), m.y(), m.z())))
+                .add();
         ch.messageBuilder(HelmView.class, 133, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {
                     b.writeUUID(m.own()).writeVarInt(m.ownLength()).writeVarInt(m.ownHeight()).writeByteArray(m.ownCells());
@@ -160,14 +171,14 @@ public final class LevititeNet {
                 .add();
         ch.messageBuilder(HelmAim.class, 140, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> b.writeDouble(m.x()).writeDouble(m.y()).writeDouble(m.z())
-                        .writeFloat(m.vx()).writeFloat(m.vy()).writeFloat(m.vz()).writeBoolean(m.main()).writeBoolean(m.auto()))
+                        .writeFloat(m.vx()).writeFloat(m.vy()).writeFloat(m.vz()).writeBoolean(m.main()).writeBoolean(m.auto()).writeUUID(m.lock()))
                 .decoder(b -> new HelmAim(b.readDouble(), b.readDouble(), b.readDouble(), b.readFloat(), b.readFloat(), b.readFloat(),
-                        b.readBoolean(), b.readBoolean()))
+                        b.readBoolean(), b.readBoolean(), b.readUUID()))
                 .consumerMainThread((m, c) -> {
                     ServerPlayer player = SimpleChannel.sender(c);
                     if (player != null) {
                         rafasconquest.bridge.AirshipLink.helmAim(player, new net.minecraft.world.phys.Vec3(m.x(), m.y(), m.z()),
-                                new net.minecraft.world.phys.Vec3(m.vx(), m.vy(), m.vz()), m.main(), m.auto());
+                                new net.minecraft.world.phys.Vec3(m.vx(), m.vy(), m.vz()), m.main(), m.auto(), m.lock());
                     }
                 })
                 .add();
@@ -177,10 +188,10 @@ public final class LevititeNet {
                     b.writeUtf(m.ship());
                     b.writeFloat(m.heat()).writeFloat(m.cutoff()).writeByte(m.charges());
                     b.writeFloat(m.y()).writeFloat(m.climb()).writeFloat(m.speed()).writeBoolean(m.burner());
-                    b.writeVarInt(m.autoRounds()).writeVarInt(m.autoGuns());
+                    b.writeVarInt(m.autoRounds()).writeVarInt(m.autoGuns()).writeVarInt(m.mainRounds()).writeVarInt(m.mainCap());
                 })
                 .decoder(b -> new HelmState(b.readBoolean(), b.readUtf(64), b.readFloat(), b.readFloat(), b.readByte(),
-                        b.readFloat(), b.readFloat(), b.readFloat(), b.readBoolean(), b.readVarInt(), b.readVarInt()))
+                        b.readFloat(), b.readFloat(), b.readFloat(), b.readBoolean(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt()))
                 .consumerMainThread((m, c) -> rafasconquest.client.LevititeHud.helm(m))
                 .add();
     }
@@ -189,8 +200,8 @@ public final class LevititeNet {
         channel.sendToServer(new HelmKeys(keys));
     }
 
-    public static void helmAim(double x, double y, double z, net.minecraft.world.phys.Vec3 motion, boolean main, boolean auto) {
-        channel.sendToServer(new HelmAim(x, y, z, (float) motion.x, (float) motion.y, (float) motion.z, main, auto));
+    public static void helmAim(double x, double y, double z, net.minecraft.world.phys.Vec3 motion, boolean main, boolean auto, java.util.UUID lock) {
+        channel.sendToServer(new HelmAim(x, y, z, (float) motion.x, (float) motion.y, (float) motion.z, main, auto, lock));
     }
 
     public static void helmState(ServerPlayer player, HelmState state) {
@@ -203,6 +214,22 @@ public final class LevititeNet {
 
     public static void gunFired(ServerPlayer player, GunFired shot) {
         channel.send(player, shot);
+    }
+
+    /** Server → client: a battle ship was lost at (x, y, z), its middle: a captain locked on it has a kill. */
+    public record ShipLost(float x, float y, float z) {
+    }
+
+    /** Server → client: a big shell struck the hull of the ship the player is aboard, at (x, y, z). */
+    public record HullHit(float x, float y, float z) {
+    }
+
+    public static void hullHit(ServerPlayer player, net.minecraft.world.phys.Vec3 at) {
+        channel.send(player, new HullHit((float) at.x, (float) at.y, (float) at.z));
+    }
+
+    public static void shipLost(ServerPlayer player, ShipLost lost) {
+        channel.send(player, lost);
     }
 
     public static void shipDamage(ServerPlayer player, int ship, long[] gone) {

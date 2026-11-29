@@ -4479,8 +4479,19 @@ public final class FieldBattle {
         }
     }
 
+    /** Ships lost since last taken ({@link #takeSunk}): told to captains, whose locks on them become kills. */
+    private final List<FieldBlock> sunk = new ArrayList<>();
+
+    /** The ships lost since last asked; taking them clears them. */
+    public List<FieldBlock> takeSunk() {
+        List<FieldBlock> taken = List.copyOf(sunk);
+        sunk.clear();
+        return taken;
+    }
+
     /** Ship {@code ship} is lost: everyone aboard with it (a live block's real soldiers dealt as much). */
     public void sink(FieldBlock ship) {
+        sunk.add(ship);
         for (FieldBlock c : new ArrayList<>(crew(ship))) {
             if (c.alive == 0) {
                 continue;
@@ -4512,7 +4523,11 @@ public final class FieldBattle {
      * sprite: {@code damage} to someone aboard, as a volley's would be.
      */
     public void shellHit(@Nullable FieldBlock by, FieldBlock ship, double damage) {
-        FieldBlock hit = spread(by != null ? by : ship, crew(ship));
+        List<FieldBlock> aboard = crew(ship);
+        if (aboard.stream().noneMatch(o -> o.alive > 0)) {
+            return; // a ship with no one left standing: nothing to strike
+        }
+        FieldBlock hit = spread(by != null ? by : ship, aboard);
         lastHurt[hit.side] = seconds;
         if (hit.live) {
             hit.liveDamage += damage;
