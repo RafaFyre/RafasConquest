@@ -1,8 +1,8 @@
 {
   "build.gradle": {
-    "mtime": 1795664619.255101,
-    "seen": 1795669749.626362,
-    "ast_hash": "307d239034409b68c36f1998fecc0e8b",
+    "mtime": 1795988868.4661026,
+    "seen": 1795988943.470222,
+    "ast_hash": "89483e6f2aad503d0c09ba6296f74836",
     "semantic_hash": ""
   },
   "gradlew": {
@@ -252,9 +252,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientModEvents.java": {
-    "mtime": 1795664619.413183,
-    "seen": 1795669749.6265116,
-    "ast_hash": "2fef2b0ced9fef9c0cfd36a609a67451",
+    "mtime": 1795988856.2935257,
+    "seen": 1795988943.4704206,
+    "ast_hash": "24b3f3e52d2ad86527d5ab4dcca5ba3c",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientPeerage.java": {
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientScreens.java": {
-    "mtime": 1795664619.4151778,
-    "seen": 1795669749.6265152,
-    "ast_hash": "749288c6b292c8c6c08a62350b048b64",
+    "mtime": 1795988856.2935257,
+    "seen": 1795988943.470425,
+    "ast_hash": "7378dd0e4e1976e2d44b4cac2f42a504",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ConquestWorldScreen.java": {
@@ -372,9 +372,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/map/BaseMapLayer.java": {
-    "mtime": 1795664619.4680367,
-    "seen": 1795669749.6266181,
-    "ast_hash": "87d4a89c4950cccd787a0b199eb19b2e",
+    "mtime": 1795988868.5957558,
+    "seen": 1795988943.4705565,
+    "ast_hash": "d9df34ebd0c5531dfa0f9629808c014b",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/map/ClientMapCache.java": {
@@ -384,9 +384,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/map/FactionMapScreen.java": {
-    "mtime": 1795664619.4710283,
-    "seen": 1795669749.626624,
-    "ast_hash": "6614e1ea39dcac71705b15178d28a61d",
+    "mtime": 1795988868.5967534,
+    "seen": 1795988943.4705637,
+    "ast_hash": "cfa0914e45d65621bc56431fd86868c9",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/map/LabelLayer.java": {
@@ -396,9 +396,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/map/MapContext.java": {
-    "mtime": 1795664619.4750183,
-    "seen": 1795669749.6266294,
-    "ast_hash": "d61b50393c2d405ada72e695e1a3a535",
+    "mtime": 1795988868.5977507,
+    "seen": 1795988943.4705696,
+    "ast_hash": "123c209d62ec06090ef6272070adcfa1",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/map/MapLayer.java": {
@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/map/TerritoryLayer.java": {
-    "mtime": 1795664619.4810016,
-    "seen": 1795669749.6266396,
-    "ast_hash": "05176be7c44cbc5fd5786b9786acf8cf",
+    "mtime": 1795988868.5977507,
+    "seen": 1795988943.470581,
+    "ast_hash": "e827fc1badea29fe4a57a5a4a07e3dff",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/map/TitleLayer.java": {
@@ -462,9 +462,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/ConquestContent.java": {
-    "mtime": 1795938788.0721996,
-    "seen": 1795939092.9560683,
-    "ast_hash": "81028d65344dd8b3bc97159516b1657c",
+    "mtime": 1795988856.2955215,
+    "seen": 1795988943.4705985,
+    "ast_hash": "4d4ec90f78c322513156926e81551edb",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/QuestBoardBlock.java": {
@@ -684,15 +684,15 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/map/BaseMap.java": {
-    "mtime": 1795664619.5468256,
-    "seen": 1795669749.6267552,
-    "ast_hash": "e6caf4413979c6950f20d1f8dce3cf46",
+    "mtime": 1795988868.6007426,
+    "seen": 1795988943.4707246,
+    "ast_hash": "e785759e0020beee551c112fbd930959",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/map/BaseMapGenerator.java": {
-    "mtime": 1795664619.5468256,
-    "seen": 1795669749.6267567,
-    "ast_hash": "3686e42ce8e5abf7e6a1e01d8486b80d",
+    "mtime": 1795988868.60174,
+    "seen": 1795988943.4707258,
+    "ast_hash": "511cb8514e3b43686964a5c9a8b32c62",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/map/BaseMapStore.java": {
@@ -720,9 +720,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/map/PoliticalStyle.java": {
-    "mtime": 1795664619.549818,
-    "seen": 1795669749.6267624,
-    "ast_hash": "96fef2c6bc1d001d3b3d7be0cc55e425",
+    "mtime": 1795988868.60174,
+    "seen": 1795988943.4707325,
+    "ast_hash": "c7c62c33e74f360f16678783fcfbc2ee",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/map/TitleStyle.java": {
@@ -732,9 +732,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/net/ConquestNetwork.java": {
-    "mtime": 1795843996.8401449,
-    "seen": 1795844322.2085557,
-    "ast_hash": "c534b48cdba7390ca1800c3393a3c5fc",
+    "mtime": 1795988856.297516,
+    "seen": 1795988943.4707968,
+    "ast_hash": "03a27a9174cc742fd28fbcffeee410e2",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/net/FactionInfo.java": {
@@ -1128,9 +1128,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/ConquestRuntime.java": {
-    "mtime": 1795664619.640575,
-    "seen": 1795669749.6269355,
-    "ast_hash": "64b8579f345b3cd6cdaa59a305b5c1fb",
+    "mtime": 1795988868.6037345,
+    "seen": 1795988943.4709527,
+    "ast_hash": "19df2371e4873135d95eb35691096ea9",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/ConquestWorldgen.java": {
@@ -1260,9 +1260,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/lang/en_us.json": {
-    "mtime": 1795823444.2358837,
-    "seen": 1795823675.7546184,
-    "ast_hash": "c18616273d27a5368d96f6503227e754",
+    "mtime": 1795988868.6047318,
+    "seen": 1795988943.4712324,
+    "ast_hash": "1631a5f22ef882c4b1717adf49cf47ef",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/block/character_marker.json": {
@@ -2262,9 +2262,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/SableShips.java": {
-    "mtime": 1795904180.973358,
-    "seen": 1795921994.5663338,
-    "ast_hash": "40830f51dd9f256e1449b05841d098d0",
+    "mtime": 1795988856.292025,
+    "seen": 1795988943.470357,
+    "ast_hash": "562a116de64772678e3941f080178ed2",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/DistantShips.java": {
@@ -2310,15 +2310,15 @@
     "semantic_hash": ""
   },
   "src/main/resources/data/minecraft/tags/block/mineable/pickaxe.json": {
-    "mtime": 1795823444.2881176,
-    "seen": 1795823675.7555401,
-    "ast_hash": "b516e84a40282e2355aa536175e4daa4",
+    "mtime": 1795988867.1302867,
+    "seen": 1795988943.4721332,
+    "ast_hash": "55edb63aa32e97679abb1049a7b86612",
     "semantic_hash": ""
   },
   "src/main/resources/data/minecraft/tags/block/needs_diamond_tool.json": {
-    "mtime": 1795938797.3330114,
-    "seen": 1795939092.9575963,
-    "ast_hash": "aaf934e58d6b5c9a1659fba60ceede7e",
+    "mtime": 1795988867.1723597,
+    "seen": 1795988943.4721363,
+    "ast_hash": "a01e82453be009a79e169f7b45b4f95b",
     "semantic_hash": ""
   },
   "src/main/resources/data/rafasconquest/loot_table/blocks/dock_block.json": {
@@ -2580,9 +2580,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/rafasconquest.mixins.json": {
-    "mtime": 1795940775.8084843,
-    "seen": 1795940888.7323236,
-    "ast_hash": "480c5f23c152c074db134b7bd568b2f8",
+    "mtime": 1795988876.4362798,
+    "seen": 1795988943.472483,
+    "ast_hash": "4a20c8770e6acebe0f3e8e74e8c6012b",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/mixin/RecruitsArrowCleanerMixin.java": {
@@ -4968,9 +4968,9 @@
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/tech/IdeaTreeTest.java": {
-    "mtime": 1795664620.2220337,
-    "seen": 1795669749.6274915,
-    "ast_hash": "6e32388e380ad0481035432733526c79",
+    "mtime": 1795988856.306492,
+    "seen": 1795988943.4728372,
+    "ast_hash": "0edd5d33a9abcc553e588138e7efc43f",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/peerage/CityApproval.java": {
@@ -5142,9 +5142,9 @@
     "semantic_hash": ""
   },
   "steam-air-mechs-plan.md": {
-    "mtime": 1795664620.2250252,
-    "seen": 1795669749.6275194,
-    "ast_hash": "e641fbcd498f6f8edb0ed8fe12ae635c",
+    "mtime": 1795988866.9715235,
+    "seen": 1795988943.4728727,
+    "ast_hash": "418a04dc24077520092d51e9ba4b3f22",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/CannonLink.java": {
@@ -5430,9 +5430,9 @@
     "semantic_hash": ""
   },
   "steam-age-handoff.md": {
-    "mtime": 1795664620.2240283,
-    "seen": 1795669749.6275182,
-    "ast_hash": "292a0a3c2bdf6f08ffaa2f86196d2c5b",
+    "mtime": 1795988866.9715235,
+    "seen": 1795988943.4728718,
+    "ast_hash": "a861fb5921479a63def885e84246671f",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/AirTurrets.java": {
@@ -11625,6 +11625,114 @@
     "mtime": 1795985902.7446578,
     "seen": 1795986122.2263236,
     "ast_hash": "c99631cb7eed6988406a739865ef7833",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/client/DockRenderer.java": {
+    "mtime": 1795988856.2945244,
+    "seen": 1795988943.4704497,
+    "ast_hash": "9828ee4fbdd994a11678aa22d5f77114",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/client/DockScreen.java": {
+    "mtime": 1795988856.2945244,
+    "seen": 1795988943.470451,
+    "ast_hash": "850bf6badf29482a92b40d1b5d784c39",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/content/DockBlock.java": {
+    "mtime": 1795988856.2955215,
+    "seen": 1795988943.4705997,
+    "ast_hash": "2fcf747d03ded064e113640596c1cd88",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/content/DockBlockEntity.java": {
+    "mtime": 1795988856.2965188,
+    "seen": 1795988943.4706013,
+    "ast_hash": "ea3bbab5a8d9f8908f3581b58e21f74f",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/core/KnownWorld.java": {
+    "mtime": 1795988868.598748,
+    "seen": 1795988943.4706671,
+    "ast_hash": "8d143c736e03af545ee4e2caed6a2e62",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/core/NightSea.java": {
+    "mtime": 1795988868.5997455,
+    "seen": 1795988943.4706717,
+    "ast_hash": "c35bc9682fcc38535fb8f79357609a2d",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/mixin/NightSeaNoiseMixin.java": {
+    "mtime": 1795988868.6027372,
+    "seen": 1795988943.4707625,
+    "ast_hash": "8ef398e22db154f1ad61bb1efd9754fd",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/worldgen/NightSeaCarver.java": {
+    "mtime": 1795988868.6037345,
+    "seen": 1795988943.4709778,
+    "ast_hash": "a3144077a55e19e472adc3c039a8d676",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/blockstates/sky_dock_block.json": {
+    "mtime": 1795988856.2985141,
+    "seen": 1795988943.4712,
+    "ast_hash": "a291c9c6c523dcaabc0fd0acfab1bb1e",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/models/block/sky_dock_block.json": {
+    "mtime": 1795988856.300508,
+    "seen": 1795988943.4717827,
+    "ast_hash": "5eaa35a15bab3f1acb321632a5e1bf93",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/models/item/sky_dock_block.json": {
+    "mtime": 1795988856.300508,
+    "seen": 1795988943.4720864,
+    "ast_hash": "cd22fad626d1e43b1d850990dac681dd",
+    "semantic_hash": ""
+  },
+  "src/main/resources/data/rafasconquest/loot_table/blocks/sky_dock_block.json": {
+    "mtime": 1795988856.3035004,
+    "seen": 1795988943.4723675,
+    "ast_hash": "0f639e2ead6035ceb638784456f958bf",
+    "semantic_hash": ""
+  },
+  "src/test/java/rafasconquest/core/KnownWorldTest.java": {
+    "mtime": 1795988868.6057293,
+    "seen": 1795988943.47277,
+    "ast_hash": "60147a82473fa463ee5ceeb08ce073e3",
+    "semantic_hash": ""
+  },
+  "src/test/java/rafasconquest/core/NightSeaTest.java": {
+    "mtime": 1795988868.6057293,
+    "seen": 1795988943.4727762,
+    "ast_hash": "04f3435d889ccba5239e551f165289f0",
+    "semantic_hash": ""
+  },
+  "faction-briefings-draft.md": {
+    "mtime": 1795988856.161375,
+    "seen": 1795988943.4728477,
+    "ast_hash": "ec6406251cb5c67cb4f1902e113d0593",
+    "semantic_hash": ""
+  },
+  "levitite-age-design.md": {
+    "mtime": 1795988856.2910278,
+    "seen": 1795988943.472849,
+    "ast_hash": "597d05be77c00aa832ba81ddc787da27",
+    "semantic_hash": ""
+  },
+  "levitite-age-plan.md": {
+    "mtime": 1795988856.2910278,
+    "seen": 1795988943.4728503,
+    "ast_hash": "e5276b2e4ea1a706504ff17001ef2487",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/block/sky_dock_block.png": {
+    "mtime": 1795988856.3015053,
+    "seen": 1795988943.4729726,
+    "ast_hash": "180a81087edab4504ba137cf50972eb5",
     "semantic_hash": ""
   }
 }
