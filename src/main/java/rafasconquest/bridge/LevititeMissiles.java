@@ -83,7 +83,7 @@ final class LevititeMissiles {
             switch (e.what()) {
                 case "hit" -> {
                     if (level.hasChunkAt(BlockPos.containing(at.x, at.y, at.z))) { // a blast over unloaded land would load its chunks
-                        ShipBlasts.explode(level, new Vec3(at.x, at.y, at.z), real != null ? MISSILE_BLAST : BLAST, true);
+                        ShipBlasts.explode(level, new Vec3(at.x, at.y, at.z), real != null ? MISSILE_BLAST : BLAST, true, own(m));
                     }
                     CarrierWings.burst(level, new Vec3(at.x, at.y, at.z), BLAST_REACH, BLAST_DAMAGE);
                 }
@@ -106,6 +106,9 @@ final class LevititeMissiles {
     private static void ai(ServerLevel level, AirshipLink.Craft c, long now) {
         // A missile boat fires through the battle in support, at its target or the nearest foe, a ship or a fighter alike
         // (the user's, 2026-11-26); any other between its volleys, at its target.
+        if (RecruitsBattle.deploying()) {
+            return;
+        }
         boolean support = c.card.missiles >= SUPPORT_MISSILES;
         if (c.missilesLeft > 0 && now >= c.nextMissile && (support || c.target != null && BigGuns.reloading(c.id))) {
             UUID foe = c.target != null ? c.target : support ? supportTarget(c) : null;
@@ -292,6 +295,20 @@ final class LevititeMissiles {
         return false;
     }
 
+    /** The bodies of missile {@code m}'s own ship, which its blast spares; none for a battle's numbers ship. */
+    private static java.util.Set<UUID> own(Missiles.Missile m) {
+        return m.shooter instanceof UUID id ? AirshipLink.shipBodies(id) : java.util.Set.of();
+    }
+
+    /** Adds the bodies of ship {@code ship}'s real missiles in flight to {@code into}. */
+    static void bodiesOf(UUID ship, java.util.Set<UUID> into) {
+        REAL.forEach((m, body) -> {
+            if (ship.equals(m.shooter)) {
+                into.add(body);
+            }
+        });
+    }
+
     /** A burst at {@code at}: every heat-seeker within {@code reach} of it shot down. */
     static void burst(ServerLevel level, Vec3 at, double reach) {
         for (Missiles.Missile m : new ArrayList<>(MISSILES.flying())) {
@@ -346,7 +363,7 @@ final class LevititeMissiles {
             Vector3d dir = new Vector3d(m.vx / s, m.vy / s, m.vz / s);
             Vector3d tip = new Vector3d(middle).fma(1.5, dir);
             if (m.climb <= 0 && struck(level, m, tip, dir, s / 20)) {
-                ShipBlasts.explode(level, new Vec3(tip.x, tip.y, tip.z), MISSILE_BLAST, true);
+                ShipBlasts.explode(level, new Vec3(tip.x, tip.y, tip.z), MISSILE_BLAST, true, own(m));
                 CarrierWings.burst(level, new Vec3(tip.x, tip.y, tip.z), BLAST_REACH, BLAST_DAMAGE); // fighters caught in it
                 drop(level, m);
                 continue;

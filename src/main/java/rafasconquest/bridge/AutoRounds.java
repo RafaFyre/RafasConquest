@@ -50,6 +50,14 @@ public final class AutoRounds {
         final boolean fighter;
         int age;
         double flown;
+        /**
+         * A battle ship's shell ({@link #shell}), not a round: the formation that fired it (from its sprite; -1 none), its
+         * damage to a struck sprite's crew, and the ticks it flies before it is spent. It bursts on whatever it strikes.
+         */
+        int fromShip = -1;
+        double fieldDamage = -1;
+        int life = RoundFlight.LIFE;
+        boolean big;
 
         Round(double[] r, double[] props, @Nullable UUID shooter, boolean fighter) {
             this.r = r;
@@ -87,6 +95,27 @@ public final class AutoRounds {
         return true;
     }
 
+    /** A battle ship's shell's blast on what it strikes (a Big Cannons HE shell's, near enough), and its hurt to anyone hit square. */
+    private static final float SHELL_POWER = 2.5f;
+    private static final double SHELL_HURT = 20;
+
+    /**
+     * A battle ship's shell (the user's, 2026-11-28: its guns' fire, from where its sprite is drawn, really flies):
+     * fired from {@code at} at {@code v} (blocks a tick) by formation {@code fromShip}, dealing {@code fieldDamage} to a
+     * sprite's crew it strikes, spent after {@code life} ticks. It flies over unloaded land as rounds do, and bursts on a
+     * real ship ({@link ShipBlasts}), a sprite (carved: {@link RecruitsBattle#strikeFar}), anyone, or the loaded ground.
+     */
+    static void shell(ServerLevel level, Vec3 at, Vec3 v, int fromShip, double fieldDamage, int life) {
+        Round r = new Round(new double[]{at.x, at.y, at.z, v.x, v.y, v.z},
+                new double[]{-RecruitsBattle.SHELL_GRAVITY, 0, SHELL_HURT, 0, 0}, null, false);
+        r.fromShip = fromShip;
+        r.fieldDamage = fieldDamage;
+        r.life = life;
+        r.big = true;
+        rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(r);
+        fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, (float) v.x, (float) v.y, (float) v.z, 0});
+    }
+
     /** Set while a fighter's burst is fired (CannonLink.fighterBurst): its rounds are told to clients as a fighter's, to glow as one. */
     static boolean fighterFiring;
 
@@ -111,7 +140,7 @@ public final class AutoRounds {
         RoundFlight.step(r.r, r.gravity, r.drag);
         Vec3 to = new Vec3(r.r[0], r.r[1], r.r[2]);
         r.flown += from.distanceTo(to);
-        boolean spent = r.fighter ? r.flown > RoundFlight.FIGHTER_REACH || r.age >= RoundFlight.FIGHTER_LIFE : r.age >= RoundFlight.LIFE;
+        boolean spent = r.fighter ? r.flown > RoundFlight.FIGHTER_REACH || r.age >= RoundFlight.FIGHTER_LIFE : r.age >= r.life;
         r.age++;
         if (spent || to.y < level.getMinBuildHeight()) {
             if (r.flak) {
@@ -179,8 +208,29 @@ public final class AutoRounds {
                 farJet = false;
             }
         }
+        // A ship drawn as its sprite has no body either: a battle's shot passing through it strikes it (carved, its crew hit).
+        Object[] farShip = clear ? RecruitsBattle.farShipOnPath(from, reach, r.shooter, r.fromShip) : null;
+        if (farShip != null && ((Vec3) farShip[0]).distanceToSqr(from) < best) {
+            hitAt = (Vec3) farShip[0];
+            RecruitsBattle.strikeFar((Integer) farShip[1], r.shooter, r.fromShip, r.big ? r.fieldDamage : -1, !r.big, hitAt);
+            if (r.flak) {
+                burst(level, r, hitAt);
+            } else {
+                end(level, hitAt, r.big ? 1 : 0);
+            }
+            return true;
+        }
         if (hitAt == null) {
             return false;
+        }
+        if (r.big) { // a ship's shell bursts on whatever it strikes: a real hull, anyone, the ground
+            if (farJet) {
+                CarrierWings.hurtFar(level, hitAt, r.damage);
+            } else {
+                ShipBlasts.explode(level, hitAt, SHELL_POWER, true);
+            }
+            end(level, hitAt, 1);
+            return true;
         }
         if (r.flak) {
             burst(level, r, hitAt);
@@ -205,8 +255,8 @@ public final class AutoRounds {
 
     /** A flak round bursts at {@code at}: Big Cannons' flak power on blocks, and its damage on every living thing in reach. */
     private static void burst(ServerLevel level, Round r, Vec3 at) {
-        if (level.hasChunkAt(BlockPos.containing(at))) { // a blast over unloaded land would load its chunks
-            ShipBlasts.explode(level, at, RoundFlight.BURST_POWER, false); // its harm to the living is just below
+        if (level.getChunkSource().getChunkNow(net.minecraft.util.Mth.floor(at.x) >> 4, net.minecraft.util.Mth.floor(at.z) >> 4) != null) { // a blast over unloaded land would load its chunks
+            ShipBlasts.explode(level, at, RoundFlight.BURST_POWER, false, AirshipLink.shipBodies(r.shooter)); // its harm to the living is just below
         }
         for (Entity e : level.getEntities((Entity) null, new AABB(at, at).inflate(RoundFlight.BURST_REACH),
                 e -> e instanceof LivingEntity l && l.isAlive() && !e.isSpectator())) {
@@ -250,10 +300,15 @@ public final class AutoRounds {
 
     // shortcut: samples every 8 blocks, so a path just clipping a chunk corner can slip by; walk the chunk grid if a Spark still shows AutoRounds loading chunks.
     private static boolean loadedAlong(ServerLevel level, Vec3 a, Vec3 b) {
-        int steps = (int) Math.ceil(a.distanceTo(b) / 8);
-        for (int i = 0; i <= steps; i++) {
-            if (!level.hasChunkAt(BlockPos.containing(a.lerp(b, steps == 0 ? 0 : (double) i / steps)))) {
-                return false;
+        // Every chunk under the path's box, not points along it: a point every 8 blocks skipped a corner it clipped, and
+        // the clip loaded that chunk on the server thread (Spark 2026-11-28: a 24 s freeze in Captain Mode, rounds fired far).
+        int x0 = net.minecraft.util.Mth.floor(Math.min(a.x, b.x)) >> 4, x1 = net.minecraft.util.Mth.floor(Math.max(a.x, b.x)) >> 4;
+        int z0 = net.minecraft.util.Mth.floor(Math.min(a.z, b.z)) >> 4, z1 = net.minecraft.util.Mth.floor(Math.max(a.z, b.z)) >> 4;
+        for (int x = x0; x <= x1; x++) {
+            for (int z = z0; z <= z1; z++) {
+                if (level.getChunkSource().getChunkNow(x, z) == null) { // ready now: one only queued would still be waited on
+                    return false;
+                }
             }
         }
         return true;

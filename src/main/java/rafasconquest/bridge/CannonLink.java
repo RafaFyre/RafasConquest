@@ -55,6 +55,19 @@ public final class CannonLink {
         }
     }
 
+    /** Every cannon mount with its cannon assembled between {@code min} and {@code max} (a ship's plot); none without Big Cannons. */
+    public static java.util.List<BlockPos> mountsIn(ServerLevel level, BlockPos min, BlockPos max) {
+        if (!enabled) {
+            return java.util.List.of();
+        }
+        try {
+            return CannonMounts.mountsIn(level, min, max);
+        } catch (LinkageError e) {
+            disable(e);
+            return java.util.List.of();
+        }
+    }
+
     /** Lays the mount's cannon at once; false with no cannon there. */
     public static boolean lay(ServerLevel level, BlockPos pos, float yaw, float pitch) {
         if (!enabled) {
@@ -89,6 +102,25 @@ public final class CannonLink {
     public static float[] aimAt(ServerLevel level, BlockPos pos, Vec3 target, Vec3 targetVelocity, boolean lob) {
         org.joml.Vector3d bore = boreFor(level, pos, target, targetVelocity, lob);
         return bore == null ? null : rafasconquest.battle.Ballistics.mountAngles(SableLink.turnAt(level, pos), bore);
+    }
+
+    /**
+     * The mount's angles toward a {@code target} past its reach: on its bearing, at the elevation its shell flies farthest
+     * (its drop allowed for, so shots fall as near as they can); null with no cannon.
+     */
+    public static float[] farthestAt(ServerLevel level, BlockPos pos, Vec3 target) {
+        Gun gun = gun(level, pos);
+        if (gun == null) {
+            return null;
+        }
+        double dx = target.x - gun.at().x, dy = target.y - gun.at().y, dz = target.z - gun.at().z, h = Math.hypot(dx, dz);
+        org.joml.Vector3d bore = new org.joml.Vector3d(dx, dy, dz);
+        if (gun.speed() > 0 && h > 1e-6) {
+            double a = Math.toRadians(rafasconquest.battle.Ballistics.farthest(
+                    new rafasconquest.battle.Ballistics.Shell(gun.speed(), gun.gravity(), gun.drag(), gun.quadratic()), dy));
+            bore.set(Math.cos(a) * dx / h, Math.sin(a), Math.cos(a) * dz / h);
+        }
+        return rafasconquest.battle.Ballistics.mountAngles(SableLink.turnAt(level, pos), bore);
     }
 
     /** {@link #aimAt}'s answer as the world direction to lay the bore along (unit); null when out of range or no cannon. */

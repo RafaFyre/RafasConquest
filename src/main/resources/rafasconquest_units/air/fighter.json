@@ -1,1 +1,1 @@
-{"name": "Fighter", "hull": "fighter", "kind": "fighter", "speed": 360, "climb": 24, "turn": 180, "ceiling": 5000, "clearance": 12, "hits": 20, "guns": 2, "gun_range": 180, "gun_damage": 2, "reload": 0.5, "accuracy": 0.35, "arc": 20}
+{"name": "Fighter", "hull": "fighter", "kind": "fighter", "speed": 288, "climb": 24, "turn": 180, "ceiling": 5000, "clearance": 12, "hits": 20, "guns": 2, "gun_range": 180, "gun_damage": 2, "reload": 0.5, "accuracy": 0.35, "arc": 20}

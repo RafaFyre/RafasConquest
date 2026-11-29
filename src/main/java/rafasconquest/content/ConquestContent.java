@@ -102,10 +102,10 @@ public final class ConquestContent {
                     net.minecraft.sounds.SoundEvents.STONE_BUTTON_CLICK_OFF, net.minecraft.sounds.SoundEvents.STONE_BUTTON_CLICK_ON));
 
     static {
-        // Each dye's block, wall, fence, trapdoor, bars, button, stairs and slab, all but the button with obsidian's stats.
+        // Each dye's block, wall, fence, trapdoor, bars, button, stairs and slab, all but the button with an iron block's stats (the user's, 2026-11-29; were obsidian's).
         for (net.minecraft.world.item.DyeColor dye : net.minecraft.world.item.DyeColor.values()) {
             String id = dye.getName() + "_ship_armor";
-            java.util.function.Supplier<BlockBehaviour.Properties> armour = () -> BlockBehaviour.Properties.ofFullCopy(Blocks.OBSIDIAN)
+            java.util.function.Supplier<BlockBehaviour.Properties> armour = () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK)
                     .sound(net.minecraft.world.level.block.SoundType.METAL).mapColor(dye);
             DeferredHolder<Block, Block> block = BLOCKS.register(id + "_block", () -> new Block(armour.get()));
             SHIP_ARMOR.put(dye, block);

@@ -36,6 +36,22 @@ public final class RoundFlight {
         r[2] += r[5];
     }
 
+    /**
+     * The launch, without drag and under a fall of {@code fall} blocks a tick a tick, of a shot at {@code speed} from
+     * ({@code x0}, {@code y0}, {@code z0}) to ({@code x1}, {@code y1}, {@code z1}): {vx, vy, vz, ticks to get there}, the
+     * low shot; null when out of reach. Worked out exactly (a ship's shells are many: no search), for {@link #step}'s
+     * tick by tick flight, which falls half a tick's fall less than a smooth one would: its rise is made up by that.
+     */
+    public static double[] launch(double x0, double y0, double z0, double x1, double y1, double z1, double speed, double fall) {
+        double dx = x1 - x0, dz = z1 - z0, d = Math.hypot(dx, dz), h = y1 - y0, v2 = speed * speed;
+        double disc = v2 * v2 - fall * (fall * d * d + 2 * h * v2);
+        if (disc < 0 || d < 1e-9) {
+            return null; // out of reach, or straight up or down
+        }
+        double tan = (v2 - Math.sqrt(disc)) / (fall * d), cos = 1 / Math.sqrt(1 + tan * tan), across = speed * cos;
+        return new double[]{across * dx / d, speed * cos * tan + fall / 2, across * dz / d, d / across};
+    }
+
     /** Whether a round of {@code penetration} breaks a block of {@code hardness} (unbreakable ones, below 0, never). */
     public static boolean breaks(double hardness, double penetration) {
         return hardness >= 0 && hardness <= HARDNESS_PER_PENETRATION * penetration;

@@ -15,7 +15,8 @@ import rafasconquest.client.CourtEntrance;
 public class LocalPlayerCameraMixin {
     @Inject(method = "isControlledCamera", at = @At("HEAD"), cancellable = true)
     private void rafasconquest$walkingIn(CallbackInfoReturnable<Boolean> cir) {
-        if (CourtEntrance.active()) {
+        // In Levitite Captain Mode the player must keep riding their ship's deck (and telling the server so), or they lose its helm.
+        if (CourtEntrance.active() || rafasconquest.client.CaptainMode.active()) {
             cir.setReturnValue(true);
         }
     }

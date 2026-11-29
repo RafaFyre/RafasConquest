@@ -20,7 +20,7 @@ public final class Ballistics {
     static final int MAX_TICKS = 600;
     /** Elevations scanned for a crossing (degrees), then each crossing is halved down to well under a hundredth. */
     private static final double SCAN_FROM = -60, SCAN_TO = 89, SCAN_STEP = 2.5;
-    private static final int HALVINGS = 30;
+    private static final int HALVINGS = 16; // 2.5° / 2^16: well under a ten-thousandth of a degree
     /** Lead corrections tried, and the miss (blocks) good enough to stop at. */
     private static final int CORRECTIONS = 6;
     private static final double CLOSE_ENOUGH = 0.2;
@@ -55,9 +55,11 @@ public final class Ballistics {
 
     /**
      * The height (above the muzzle) at which a shell fired at {@code elevation} degrees, from a still gun, passes
-     * {@code horizontal} blocks out; NaN if it never gets there.
+     * {@code horizontal} blocks out; NaN if it never gets there. Once falling below {@code floor} it can't come back up:
+     * that height is answered at once, as under the floor it would only be lower (most of a solve's time was shells flown
+     * on to the ground, 2026-11-29: 2 ms a solve).
      */
-    static double heightAt(Shell s, double elevation, double horizontal) {
+    static double heightAt(Shell s, double elevation, double horizontal, double floor) {
         double a = Math.toRadians(elevation);
         double[] p = {0, 0, 0};
         double[] v = {Math.cos(a) * s.speed(), Math.sin(a) * s.speed(), 0};
@@ -67,6 +69,9 @@ public final class Ballistics {
             if (p[0] >= horizontal) {
                 return y0 + (p[1] - y0) * (horizontal - x0) / (p[0] - x0);
             }
+            if (v[1] < 0 && p[1] < floor) {
+                return p[1];
+            }
             if (v[0] < 1e-4) {
                 return Double.NaN; // stalled, falling straight down
             }
@@ -74,22 +79,55 @@ public final class Ballistics {
         return Double.NaN;
     }
 
+    /** {@link #farthest}'s answers by shell and rise (in steps of {@link #RISE_STEP} blocks): many guns ask each tick. */
+    private static final java.util.Map<Object, Double> FARTHEST = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final double RISE_STEP = 8;
+
+    /**
+     * The elevation (degrees) that carries a shell from a still gun farthest out before it falls to {@code rise} blocks
+     * above the muzzle: a target past its reach is laid on so, its shots falling as near it as they can.
+     */
+    public static double farthest(Shell s, double rise) {
+        long step = Math.round(rise / RISE_STEP);
+        return FARTHEST.computeIfAbsent(java.util.List.of(s, step), k -> {
+            double best = 0, far = -1;
+            for (double at = 0; at <= 60; at += 1) {
+                double a = Math.toRadians(at);
+                double[] p = {0, 0, 0};
+                double[] v = {Math.cos(a) * s.speed(), Math.sin(a) * s.speed(), 0};
+                for (int t = 0; t < MAX_TICKS && !(v[1] < 0 && p[1] < step * RISE_STEP); t++) {
+                    step(p, v, s);
+                }
+                if (p[0] > far) {
+                    far = p[0];
+                    best = at;
+                }
+            }
+            return best;
+        });
+    }
+
     /**
      * Every elevation (degrees, lowest first) that lands a shell from a still gun {@code horizontal} blocks out and
      * {@code rise} blocks up: usually a low shot and a high lob; none when out of range.
      */
     public static List<Double> elevations(Shell s, double horizontal, double rise) {
+        return elevations(s, horizontal, rise, false);
+    }
+
+    /** As {@link #elevations}, stopping at the low shot when {@code lowOnly}: the lob's long flights are most of a scan. */
+    static List<Double> elevations(Shell s, double horizontal, double rise, boolean lowOnly) {
         List<Double> found = new ArrayList<>();
         if (s.speed() <= 0 || horizontal <= 0) {
             return found;
         }
-        double prevAt = SCAN_FROM, prev = heightAt(s, prevAt, horizontal) - rise;
+        double prevAt = SCAN_FROM, prev = heightAt(s, prevAt, horizontal, rise) - rise;
         for (double at = SCAN_FROM + SCAN_STEP; at <= SCAN_TO; at += SCAN_STEP) {
-            double here = heightAt(s, at, horizontal) - rise;
+            double here = heightAt(s, at, horizontal, rise) - rise;
             if (Double.isFinite(prev) && Double.isFinite(here) && (prev <= 0) != (here <= 0)) {
                 double lo = prevAt, hi = at, atLo = prev;
                 for (int i = 0; i < HALVINGS; i++) {
-                    double mid = (lo + hi) / 2, atMid = heightAt(s, mid, horizontal) - rise;
+                    double mid = (lo + hi) / 2, atMid = heightAt(s, mid, horizontal, rise) - rise;
                     if (!Double.isFinite(atMid)) {
                         break;
                     }
@@ -101,6 +139,9 @@ public final class Ballistics {
                     }
                 }
                 found.add((lo + hi) / 2);
+                if (lowOnly) {
+                    break;
+                }
             }
             prevAt = at;
             prev = here;
@@ -118,7 +159,7 @@ public final class Ballistics {
         Solution best = null;
         for (int i = 0; i < CORRECTIONS; i++) {
             double dx = aimAt.x - muzzle.x, dz = aimAt.z - muzzle.z, horizontal = Math.hypot(dx, dz);
-            List<Double> found = elevations(s, horizontal, aimAt.y - muzzle.y);
+            List<Double> found = elevations(s, horizontal, aimAt.y - muzzle.y, !lob);
             if (found.isEmpty()) {
                 return best;
             }

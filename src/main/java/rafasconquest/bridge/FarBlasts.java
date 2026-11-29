@@ -50,6 +50,30 @@ public final class FarBlasts {
         }
     }
 
+    /** Big Cannons shells fired in a ship's plot, by the body they were fired from: they spare that ship (the user's, 2026-11-29). */
+    private static final java.util.Map<Entity, java.util.UUID> SHOT_FROM = new java.util.WeakHashMap<>();
+
+    /** Whether {@code pos} (a plot block) is of the ship that fired {@code shell} (ShellOwnShipMixin). */
+    public static boolean ownShipAt(Entity shell, ServerLevel level, net.minecraft.core.BlockPos pos) {
+        java.util.UUID from = SHOT_FROM.get(shell), at = from == null ? null : SableLink.bodyAt(level, pos);
+        return at != null && AirshipLink.shipBodies(from).contains(at);
+    }
+
+    /** A Big Cannons shell's own blast spares the ship that fired it. */
+    @SubscribeEvent
+    public static void onDetonate(ExplosionEvent.Detonate event) {
+        Entity by = event.getExplosion().getDirectSourceEntity();
+        java.util.UUID from = by == null ? null : SHOT_FROM.get(by);
+        if (from == null || !(event.getLevel() instanceof ServerLevel level)) {
+            return;
+        }
+        java.util.Set<java.util.UUID> own = AirshipLink.shipBodies(from);
+        event.getAffectedBlocks().removeIf(pos -> {
+            java.util.UUID at = SableLink.bodyAt(level, pos);
+            return at != null && own.contains(at);
+        });
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onJoin(EntityJoinLevelEvent event) {
         Entity e = event.getEntity();
@@ -70,6 +94,16 @@ public final class FarBlasts {
             event.setCanceled(true);
             return;
         }
+        if (!event.isCanceled() && e instanceof net.minecraft.world.entity.projectile.Projectile) {
+            Object[] out = SableLink.roundOut(level, e.position(), e.getDeltaMovement());
+            java.util.UUID body = (java.util.UUID) out[2]; // the ship's plot it was fired in
+            if (body != null) {
+                SHOT_FROM.put(e, body);
+            }
+            if (body != null && (SableLink.shipIdOf(body) >= 0 || AirshipLink.piloted(body))) { // a battle ship's or a player's
+                playerShells.add(new PlayerShell(e, body, (Vec3) out[0]));
+            }
+        }
         if (logged < 30) {
             logged++;
             RafasConquest.LOGGER.info("[guns] Big Cannons entity {} joined at {}{}, moving {}", path(e), e.blockPosition().toShortString(),
@@ -86,6 +120,57 @@ public final class FarBlasts {
         for (ServerPlayer p : near(level, e.position(), e.getType().clientTrackingRange() * 16)) {
             ConquestNetwork.sendFarShell(p, msg);
         }
+    }
+
+    /** A big shell a player's ship fired (Sable body {@code shooter}), where it was last tick (in the world), and its age. */
+    private static final class PlayerShell {
+        final Entity shell;
+        final java.util.UUID shooter;
+        Vec3 last;
+        int age;
+
+        PlayerShell(Entity shell, java.util.UUID shooter, Vec3 at) {
+            this.shell = shell;
+            this.shooter = shooter;
+            this.last = at;
+        }
+    }
+
+    private static final List<PlayerShell> playerShells = new ArrayList<>();
+    /** Ticks a player's shell is followed: long past any gun's reach. */
+    private static final int SHELL_LIFE = 600;
+
+    /**
+     * Each tick, players' ships' big shells: one passing through a far ship's sprite (it has no blocks to strike) hits it
+     * by the numbers ({@link RecruitsBattle#strikeFar}), bursts there for everyone to see, and is gone.
+     */
+    @SubscribeEvent
+    public static void onTick(net.neoforged.neoforge.event.tick.LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || playerShells.isEmpty()) {
+            return;
+        }
+        playerShells.removeIf(s -> {
+            if (s.shell.level() != level) {
+                return false; // another level's: its own tick
+            }
+            if (s.shell.isRemoved() || ++s.age > SHELL_LIFE) {
+                return true;
+            }
+            Vec3 now = (Vec3) SableLink.roundOut(level, s.shell.position(), s.shell.getDeltaMovement())[0];
+            Object[] far = RecruitsBattle.farShipOnPath(s.last, now, s.shooter, -1);
+            s.last = now;
+            if (far == null) {
+                return false;
+            }
+            RecruitsBattle.strikeFar((Integer) far[1], s.shooter, -1, -1, false, (Vec3) far[0]);
+            Vec3 at = (Vec3) far[0];
+            ConquestNetwork.FarBlast msg = new ConquestNetwork.FarBlast(at.x, at.y, at.z, 3, 0);
+            for (ServerPlayer p : near(level, at, 0)) {
+                ConquestNetwork.sendFarBlast(p, msg);
+            }
+            s.shell.discard();
+            return true;
+        });
     }
 
     /** The level's players within {@link #FAR} of {@code at}, and further than {@code beyond}. */

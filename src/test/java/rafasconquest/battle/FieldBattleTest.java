@@ -846,6 +846,93 @@ class FieldBattleTest {
     }
 
     @Test
+    void aPlayersShipsTakeAndDealNothingByTheNumbersOnlyRealShots() {
+        int[] gunships = new int[BattlePlan.Arm.values().length];
+        gunships[BattlePlan.Arm.GUNSHIP.ordinal()] = 40;
+        FieldBattle battle = new FieldBattle(0, 0, new Point(0, 0), 1, 0, 3, FieldRules.RATES, WarPlan.NONE, WarPlan.NONE, gunships, gunships.clone());
+        battle.setType(BattleType.OCEAN);
+        java.util.Set<Integer> players = new java.util.HashSet<>();
+        battle.army(0).blocks().forEach(b -> players.add(b.shipId()));
+        FieldBattle.playerFlown = players::contains;
+        try {
+            int[] alive = {battle.army(0).blocks().stream().mapToInt(FieldBlock::alive).sum(), battle.army(1).blocks().stream().mapToInt(FieldBlock::alive).sum()};
+            int shots = 0;
+            for (int s = 0; s < 240; s++) {
+                battle.second();
+                for (FieldBattle.GunShot shot : battle.gunShots) {
+                    assertEquals(1, shot.from().side(), "only the other side fires at the player's ships");
+                    assertTrue(players.contains(shot.at().shipId()));
+                    shots++;
+                }
+                battle.gunShots.clear();
+            }
+            assertTrue(shots > 0, "the far ships never fired at the player's ships");
+            assertEquals(alive[0], battle.army(0).blocks().stream().mapToInt(FieldBlock::alive).sum(), "the numbers hurt a player's ship");
+            assertEquals(alive[1], battle.army(1).blocks().stream().mapToInt(FieldBlock::alive).sum(), "a player's ship hurt them by the numbers");
+        } finally {
+            FieldBattle.playerFlown = id -> false;
+        }
+    }
+
+    @Test
+    void withinAPlayersBandShipsFireRealShellsNotDice() {
+        int[] gunships = new int[BattlePlan.Arm.values().length];
+        gunships[BattlePlan.Arm.GUNSHIP.ordinal()] = 40;
+        FieldBattle battle = new FieldBattle(0, 0, new Point(0, 0), 1, 0, 3, FieldRules.RATES, WarPlan.NONE, WarPlan.NONE, gunships, gunships.clone());
+        battle.setType(BattleType.OCEAN);
+        FieldBattle.realFire = (from, at) -> true;
+        try {
+            int[] fired = new int[2];
+            for (int s = 0; s < 240; s++) {
+                battle.second();
+                for (FieldBattle.GunShot shot : battle.gunShots) {
+                    assertNotNull(shot.gun());
+                    assertTrue(shot.from().side() != shot.at().side(), "a ship fired on its own side");
+                    fired[shot.from().side()]++;
+                }
+                battle.gunShots.clear();
+                assertTrue(battle.volleys().stream().noneMatch(v -> v.gun() != null), "a gun's shot drawn by the numbers as well as flown");
+            }
+            assertTrue(fired[0] > 0 && fired[1] > 0, "a fleet never fired a real shell: " + fired[0] + " / " + fired[1]);
+        } finally {
+            FieldBattle.realFire = (from, at) -> false;
+        }
+    }
+
+    @Test
+    void aFarVolleyDancersSpriteIsDrawnOffItsPlaceAcrossTheLineToItsFoe() {
+        try {
+            rafasconquest.core.WorldFeatures.setStage(rafasconquest.core.Age.LEVITITE);
+            int[] mix = BattlePlan.airMix(14);
+            FieldBattle battle = new FieldBattle(0, 0, new Point(0, 0), 1, 0, 5, FieldRules.RATES, WarPlan.NONE, WarPlan.NONE, mix, mix);
+            battle.setType(BattleType.AIR);
+            for (int side = 0; side < 2; side++) {
+                battle.restyleAirships(side, "levitite");
+                battle.shelveAirships(side);
+            }
+            battle.formed();
+            battle.second();
+            List<FieldBlock> ships = battle.army(0).blocks().stream().filter(b -> b.alive() > 0 && b.afloat() && b == battle.holder(b) && b.hull() != null
+                    && AirCard.byId(b.hull().id) != null).toList();
+            FieldBlock dancer = ships.stream().filter(b -> Temperament.of(AirCard.byId(b.hull().id), null) == Temperament.VOLLEY_DANCER).findFirst().orElseThrow();
+            assertEquals(0, Math.hypot(battle.drawnDodge(dancer, 7)[0], battle.drawnDodge(dancer, 7)[2]), 1e-9, "drawn off while not fighting");
+            dancer.contactSeconds = 1; // in the fight
+            FieldBlock foe = battle.army(1).blocks().stream().filter(e -> e.alive() > 0 && e.afloat() && e.hull() != null && e == battle.holder(e))
+                    .min(java.util.Comparator.comparingDouble(e -> dancer.pos().distanceTo(e.pos()))).orElseThrow();
+            double most = 0;
+            for (int t = 0; t < 60; t++) {
+                double[] off = battle.drawnDodge(dancer, t);
+                most = Math.max(most, Math.hypot(off[0], off[2]));
+                double along = off[0] * (foe.pos().x() - dancer.pos().x()) + off[2] * (foe.pos().z() - dancer.pos().z());
+                assertEquals(0, along, 1e-6, "drawn off along the line to its foe, not across it");
+            }
+            assertTrue(most > 1, "a fighting volley dancer is never drawn off its place");
+        } finally {
+            rafasconquest.core.WorldFeatures.setStage(null);
+        }
+    }
+
+    @Test
     void battleLinesMeetingHeadOnPassAstride() {
         // Two leaders bow to bow, a hair off one line: each steers to pass the other, and their marks part, not meet.
         Point a = new Point(0, 0);
@@ -1112,7 +1199,8 @@ class FieldBattleTest {
             }
             assertEquals(java.util.Set.of(mark), hit);
 
-            // Real, its gunners shoot a real crew themselves: its numbers fire only at a ship with nobody real aboard.
+            // Real, its gunners fire its real guns at every ship, real or drawn far (their shells strike sprites): its
+            // numbers fire at none (the user's, 2026-11-28: what happens is what really happens).
             other.pos = new Point(0, -40);
             g.setLive(true);
             battle.crew(mark).forEach(c -> c.setLive(true));
@@ -1123,7 +1211,7 @@ class FieldBattleTest {
                 battle.broadside(g, battle.army(1), targets, new java.util.ArrayList<>());
                 targets.forEach(t -> hit.add(battle.holder(t)));
             }
-            assertEquals(java.util.Set.of(other), hit, "a real gunship's numbers fire only at a ship with nobody real aboard");
+            assertEquals(java.util.Set.of(), hit, "a real gunship's numbers fire at nobody: its real guns do");
             assertEquals(drawn, battle.volleys().size(), "a real gunship's gunners fire real guns: nothing drawn");
         } finally {
             gunship.gunsRight = right;

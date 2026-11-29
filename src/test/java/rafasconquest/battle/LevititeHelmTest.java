@@ -23,6 +23,17 @@ class LevititeHelmTest {
     }
 
     @Test
+    void captainModeSlidesSidewaysWithoutTurning() {
+        Engine e = new Engine();
+        double[] left = want(SHIP, 0, SLIDE_LEFT, e);
+        assertEquals(SHIP.speed, left[0], 1e-9, "bow +z: its left is +x");
+        assertEquals(0, left[2], 1e-9);
+        assertEquals(0, left[3], 1e-9);
+        double[] right = want(SHIP, Math.PI / 2, SLIDE_RIGHT, e);
+        assertEquals(SHIP.speed, right[2], 1e-9, "bow +x: its right is +z");
+    }
+
+    @Test
     void theBurnerOverheatsAndCutsTheEnginesUntilCooledOrSuppressed() {
         Engine e = new Engine();
         double t = 0;

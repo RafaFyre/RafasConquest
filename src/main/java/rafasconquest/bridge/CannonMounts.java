@@ -301,6 +301,27 @@ final class CannonMounts {
         }
     }
 
+    static List<BlockPos> mountsIn(ServerLevel level, BlockPos min, BlockPos max) {
+        List<BlockPos> found = new java.util.ArrayList<>();
+        for (int cx = min.getX() >> 4; cx <= max.getX() >> 4; cx++) {
+            for (int cz = min.getZ() >> 4; cz <= max.getZ() >> 4; cz++) {
+                var chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    continue;
+                }
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    BlockPos p = be.getBlockPos();
+                    if (be instanceof CannonMountBlockEntity mount && mount.getContraption() != null
+                            && p.getY() >= min.getY() && p.getY() <= max.getY() && p.getX() >= min.getX() && p.getX() <= max.getX()
+                            && p.getZ() >= min.getZ() && p.getZ() <= max.getZ()) {
+                        found.add(p.immutable());
+                    }
+                }
+            }
+        }
+        return found;
+    }
+
     static CannonLink.Gun gun(ServerLevel level, BlockPos pos) {
         PitchOrientedContraptionEntity entity = cannon(level, pos);
         if (entity == null || !(entity.getContraption() instanceof AbstractMountedCannonContraption cannon)) {

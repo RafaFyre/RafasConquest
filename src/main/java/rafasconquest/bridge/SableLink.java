@@ -202,6 +202,43 @@ public final class SableLink {
 
     /** Where formation {@code id}'s battle ship is, which way its bow points and its deck's height: {x, z, dirX, dirZ, deckY}; null with none sailing. */
     @org.jetbrains.annotations.Nullable
+    /** The formation whose battle ship is Sable body {@code body}; -1 for none. */
+    public static int shipIdOf(@org.jetbrains.annotations.Nullable java.util.UUID body) {
+        if (!enabled || body == null) {
+            return -1;
+        }
+        try {
+            return BattleShips.shipIdOf(body);
+        } catch (LinkageError e) {
+            return -1;
+        }
+    }
+
+    /** Where formation {@code id}'s battle ship's middle is now; null with none built. */
+    @org.jetbrains.annotations.Nullable
+    public static net.minecraft.world.phys.Vec3 shipMiddle(int id) {
+        if (!enabled) {
+            return null;
+        }
+        try {
+            return BattleShips.middle(id);
+        } catch (LinkageError e) {
+            return null;
+        }
+    }
+
+    /** Whether formation {@code id}'s battle ship has a player at its helm. */
+    public static boolean pilotedShip(int id) {
+        if (!enabled) {
+            return false;
+        }
+        try {
+            return BattleShips.piloted(id);
+        } catch (LinkageError e) {
+            return false;
+        }
+    }
+
     public static double[] shipAt(int id) {
         if (!enabled) {
             return null;
@@ -296,6 +333,20 @@ public final class SableLink {
      * fired there (turned as the ship is, with the ship's way on), else as it is. {pos, velocity}, and the ship whose plot
      * it was fired in (its own guns never hit it), or null.
      */
+    /** The Sable body whose plot holds block {@code pos}, or null (the world's own, or Sable away). */
+    @org.jetbrains.annotations.Nullable
+    public static java.util.UUID bodyAt(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        if (!enabled) {
+            return null;
+        }
+        try {
+            return dev.ryanhcode.sable.Sable.HELPER.getContaining(level, pos) instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel sub
+                    ? sub.getUniqueId() : null;
+        } catch (LinkageError err) {
+            return null;
+        }
+    }
+
     public static Object[] roundOut(net.minecraft.world.level.Level level, net.minecraft.world.phys.Vec3 at, net.minecraft.world.phys.Vec3 v) {
         if (!enabled) {
             return new Object[]{at, v, null};
@@ -318,7 +369,7 @@ public final class SableLink {
 
     /**
      * The first ship block a straight flight from {@code from} to {@code to} (world points) meets, ship {@code skip}'s
-     * aside: {its plot's block pos, the world point, the ship's body}; null if none. Ships whose middle is further than {@code reach} from
+     * bodies (AirshipLink.shipBodies) aside: {its plot's block pos, the world point, the ship's body}; null if none. Ships whose middle is further than {@code reach} from
      * {@code from} aren't looked at.
      */
     @org.jetbrains.annotations.Nullable
@@ -334,8 +385,9 @@ public final class SableLink {
             }
             Object[] best = null;
             double bestD = Double.MAX_VALUE;
+            java.util.Set<java.util.UUID> own = AirshipLink.shipBodies(skip); // its hull, turrets and missiles alike
             for (var each : container.getAllSubLevels()) {
-                if (!(each instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel sub) || sub.isRemoved() || sub.getUniqueId().equals(skip)) {
+                if (!(each instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel sub) || sub.isRemoved() || own.contains(sub.getUniqueId())) {
                     continue;
                 }
                 var pose = sub.logicalPose();
@@ -462,6 +514,13 @@ public final class SableLink {
      * and side-colour wool stay as they are. Then its HighFleet thrusters ({@link #thrusters}).
      */
     public static void encase(List<ShipHulls.Part> parts, DyeColor colour) {
+        // A Levitite ship is flown from the green Levitite Helm: a made hull's red one swapped for it (the user's, 2026-11-28).
+        // By id, as armour() does: unit tests have no mod blocks registered.
+        var red = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(rafasconquest.RafasConquest.MOD_ID, "helm");
+        net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(rafasconquest.RafasConquest.MOD_ID, "levitite_helm")).ifPresent(green ->
+                parts.replaceAll(p -> red.equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(p.state().getBlock()))
+                        ? new ShipHulls.Part(p.x(), p.y(), p.z(), green.withPropertiesOf(p.state())) : p));
         armour(parts, colour);
         thrusters(parts);
     }
@@ -608,6 +667,42 @@ public final class SableLink {
      * blocks in place of what stood there, and its balloon in {@code balloon} style, {@code sail} with a {@code stripe}
      * band, its chains clear of the guns.
      */
+    /**
+     * A battle airship's every block as its far copy shows it, in its own frame: hull, balloon or levitite case, deck guns
+     * and turrets at rest, a builder's racks, a carrier's deck and its {@code parked} fighters. Clients draw its sprite from
+     * it and the server counts and carves its damage by it ({@link rafasconquest.battle.ShipDamage}), so the two agree.
+     */
+    public static java.util.ArrayList<ShipHulls.Part> farAirship(SeaLanes.Size size, int sail, int stripe, boolean riding, int parked) {
+        rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(size.id);
+        List<rafasconquest.battle.AirGuns.Gun> guns = card == null ? List.of()
+                : rafasconquest.battle.AirGuns.of(card).stream().filter(g -> g.big() || !card.style.isEmpty()).toList();
+        List<rafasconquest.battle.AirGuns.Turret> turrets = card == null ? List.of() : rafasconquest.battle.AirGuns.turrets(card);
+        boolean levitite = card != null && card.levitite();
+        net.minecraft.world.item.DyeColor sailDye = net.minecraft.world.item.DyeColor.byId(sail), stripeDye = net.minecraft.world.item.DyeColor.byId(stripe);
+        java.util.ArrayList<ShipHulls.Part> parts = new java.util.ArrayList<>(outfit(size, guns, turrets,
+                levitite ? "levitite" : riding ? "riding" : "hanging", sailDye, stripeDye));
+        turrets.forEach(t -> parts.addAll(turret(t))); // shortcut: far off, turrets stay at rest; turn them as deck guns are if missed
+        boolean handBuilt = card != null && ShipHulls.handBuilt(card.hull); // its deck, missiles and jets its builder's
+        if (handBuilt) {
+            // shortcut: the server sends a carrier's parked count only; another ship's jets show till it is near.
+            ShipHulls.dressRacks(parts, size, card.kind == rafasconquest.battle.AirCard.Kind.CARRIER ? parked : Integer.MAX_VALUE);
+        }
+        if (card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER && !handBuilt) { // as the real one is built (BattleShips)
+            List<ShipHulls.Part> laid = rafasconquest.style.CarrierDeck.lay(parts);
+            parts.clear();
+            parts.addAll(laid);
+        }
+        if (levitite) {
+            encase(parts, sailDye);
+        }
+        if (card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER && !handBuilt) {
+            // Its fighters still parked on its deck, as the real one's are, not iron cased (the user's, 2026-11-26): the
+            // server's count (FormationSnapshot.Ship.parked), so those launched are gone from it.
+            rafasconquest.style.CarrierDeck.fighters(parked, sailDye, stripeDye).forEach(parts::addAll);
+        }
+        return parts;
+    }
+
     public static List<ShipHulls.Part> outfit(SeaLanes.Size size, List<rafasconquest.battle.AirGuns.Gun> guns, String balloon,
                                        DyeColor sail, DyeColor stripe) {
         return outfit(size, guns, List.of(), balloon, sail, stripe);

@@ -66,21 +66,8 @@ final class BattleShips {
     @org.jetbrains.annotations.Nullable
     static net.minecraft.world.phys.Vec3 foeOf(java.util.UUID sub) {
         Integer id = formations.get(sub);
-        Ramming.Hull me = id == null ? null : hulls.get(id);
-        if (me == null) {
-            return null;
-        }
-        net.minecraft.world.phys.Vec3 best = null;
-        double nearest = Double.MAX_VALUE;
-        for (Map.Entry<Integer, Ramming.Hull> e : hulls.entrySet()) {
-            Ramming.Hull o = e.getValue();
-            double d = Math.hypot(o.x() - me.x(), o.z() - me.z());
-            if (!sides.getOrDefault(e.getKey(), -1).equals(sides.get(id)) && decks.containsKey(e.getKey()) && d < nearest) {
-                nearest = d;
-                best = new net.minecraft.world.phys.Vec3(o.x(), decks.get(e.getKey()), o.z());
-            }
-        }
-        return best;
+        // the nearest enemy ship of the battle, real or drawn as its sprite (most are sprites: only players' ships are real)
+        return id == null ? null : RecruitsBattle.nearestFoeShip(id);
     }
 
     private BattleShips() {
@@ -197,8 +184,12 @@ final class BattleShips {
                 ships.remove(e.getKey());
                 builtAt.remove(e.getKey());
                 if (!e.getValue().isRemoved()) {
+                    scan(e.getKey(), e.getValue()); // its last losses, before its far copy takes over
                     container.removeSubLevel(e.getValue(), SubLevelRemovalReason.REMOVED);
                 }
+                built.remove(e.getKey());
+            } else if (level.getGameTime() % SCAN_EVERY == 0 && !e.getValue().isRemoved()) {
+                scan(e.getKey(), e.getValue());
             }
         }
         return rams;
@@ -265,6 +256,67 @@ final class BattleShips {
         return "battle-" + h.id();
     }
 
+    /** Each built ship's hull blocks (packed, in its frame), by its key: read back off it ({@link #scan}). */
+    private static final Map<String, List<Long>> built = new HashMap<>();
+    /** How often (ticks) the real ships' blocks are read back. */
+    private static final int SCAN_EVERY = 40;
+
+    /** Formation {@code id}'s ship's {@code parts} less those already destroyed ({@link rafasconquest.battle.ShipDamage}): built as it was left. */
+    private static List<ShipHulls.Part> whole(int id, List<ShipHulls.Part> parts) {
+        Set<Long> gone = RecruitsBattle.shipGone(id);
+        return gone.isEmpty() ? parts : parts.stream().filter(p -> !gone.contains(rafasconquest.battle.ShipDamage.pack(p.x(), p.y(), p.z()))).toList();
+    }
+
+    /**
+     * Reads real ship {@code key}'s blocks back: those of its hull now gone (shot away, burnt) are told to the battle
+     * ({@link RecruitsBattle#realDamage}), so its far copy shows them and it is built again without them.
+     */
+    private static void scan(String key, ServerSubLevel sub) {
+        List<Long> hull = built.get(key);
+        CompoundTag tag = sub.getUserDataTag();
+        if (hull == null || tag == null || !tag.contains("ox")) {
+            return;
+        }
+        net.minecraft.core.BlockPos origin = new net.minecraft.core.BlockPos(tag.getInt("ox"), tag.getInt("oy"), tag.getInt("oz"));
+        net.minecraft.world.level.Level level = sub.getLevel();
+        List<Long> gone = new ArrayList<>();
+        for (long p : hull) {
+            net.minecraft.core.BlockPos at = origin.offset(rafasconquest.battle.ShipDamage.x(p), rafasconquest.battle.ShipDamage.y(p), rafasconquest.battle.ShipDamage.z(p));
+            if (level.isLoaded(at) && level.getBlockState(at).isAir()) {
+                gone.add(p);
+            }
+        }
+        if (!gone.isEmpty()) {
+            RecruitsBattle.realDamage(Integer.parseInt(key.substring("battle-".length())), gone);
+        }
+    }
+
+    /** The formation whose real ship is Sable body {@code body}; -1 for none. */
+    static int shipIdOf(java.util.UUID body) {
+        for (Map.Entry<String, ServerSubLevel> e : ships.entrySet()) {
+            if (e.getValue().getUniqueId().equals(body)) {
+                return Integer.parseInt(e.getKey().substring("battle-".length()));
+            }
+        }
+        return -1;
+    }
+
+    /** Where formation {@code id}'s real ship's middle (its pose's position) is now; null with none built. */
+    static net.minecraft.world.phys.Vec3 middle(int id) {
+        ServerSubLevel sub = ships.get("battle-" + id);
+        if (sub == null || sub.isRemoved()) {
+            return null;
+        }
+        var p = sub.logicalPose().position();
+        return new net.minecraft.world.phys.Vec3(p.x(), p.y(), p.z());
+    }
+
+    /** Whether formation {@code id}'s real ship has a player at its helm ({@link AirshipLink#piloted}). */
+    static boolean piloted(int id) {
+        ServerSubLevel sub = ships.get("battle-" + id);
+        return sub != null && !sub.isRemoved() && AirshipLink.piloted(sub.getUniqueId());
+    }
+
     private static SeaLanes.Size size(SableLink.Helm h) {
         return h.hull();
     }
@@ -313,11 +365,13 @@ final class BattleShips {
         if (h.airship()) {
             return buildAirship(level, battle, h, hull);
         }
-        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, ShipHulls.battle(size(h),
-                net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe())), h.nation());
+        List<ShipHulls.Part> seaParts = whole(h.id(), ShipHulls.battle(size(h),
+                net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe())));
+        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, seaParts, h.nation());
         if (sub == null) {
             return false;
         }
+        built.put(key(h), seaParts.stream().map(p -> rafasconquest.battle.ShipDamage.pack(p.x(), p.y(), p.z())).toList());
         long guns = ShipHulls.battle(size(h), net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe()))
                 .stream().filter(p -> ShipHulls.gunOf(p.state()) != null).count();
         if (guns > 0 || TOLD_SIZES.add(size(h).id)) { // diagnostic: a gunless kind is told once, so a hull missing its guns shows
@@ -407,10 +461,13 @@ final class BattleShips {
         loose.addAll(missiles);
         loose.addAll(fighters);
         List<ServerSubLevel> looseBodies = new ArrayList<>();
-        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, handBuilt ? parts : SableLink.refit(parts, calibre), h.nation(), h.air(), loose, looseBodies);
+        List<ShipHulls.Part> hullParts = whole(h.id(), handBuilt ? parts : SableLink.refit(parts, calibre));
+        loose.replaceAll(group -> whole(h.id(), group));
+        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, hullParts, h.nation(), h.air(), loose, looseBodies);
         if (sub == null) {
             return false;
         }
+        built.put(key(h), hullParts.stream().map(p -> rafasconquest.battle.ShipDamage.pack(p.x(), p.y(), p.z())).toList());
         turretBodies.addAll(looseBodies.subList(0, Math.min(turretParts.size(), looseBodies.size())));
         if (levitite) {
             // Known to the missiles' and fighters' systems as a craft they fly nothing of (the battle steers it), its side
@@ -550,8 +607,8 @@ final class BattleShips {
      */
     private static void steer(ServerSubLevel sub, SableLink.Helm h, Map<Integer, SableLink.Helm> sailing, long time) {
         RigidBodyHandle body = RigidBodyHandle.of(sub);
-        if (body == null || !body.isValid()) {
-            return;
+        if (body == null || !body.isValid() || AirshipLink.piloted(sub.getUniqueId())) {
+            return; // its player flies it (Airships.pilot)
         }
         Pose3dc pose = sub.logicalPose();
         double y = sub.getUserDataTag().getDouble("y");

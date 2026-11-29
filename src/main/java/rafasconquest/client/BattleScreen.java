@@ -318,6 +318,18 @@ public final class BattleScreen extends Screen {
     // ---- the view: rays and projection ----
 
     private double[] basis() {
+        return basis(minecraft, width, height);
+    }
+
+    /** The unit direction from the camera through screen point (mouseX, mouseY) of a {@code width} x {@code height} screen. */
+    static Vec3 ray(net.minecraft.client.Minecraft minecraft, double mouseX, double mouseY, int width, int height) {
+        double[] b = basis(minecraft, width, height);
+        double nx = (mouseX / width * 2 - 1) * b[9] * b[10];
+        double ny = (1 - mouseY / height * 2) * b[9];
+        return new Vec3(b[0] + b[3] * nx + b[6] * ny, b[1] + b[4] * nx + b[7] * ny, b[2] + b[5] * nx + b[8] * ny).normalize();
+    }
+
+    private static double[] basis(net.minecraft.client.Minecraft minecraft, int width, int height) {
         Camera cam = minecraft.gameRenderer.getMainCamera();
         double y = Math.toRadians(cam.getYRot());
         double p = Math.toRadians(cam.getXRot());
@@ -331,8 +343,14 @@ public final class BattleScreen extends Screen {
     /** Where a point of the world falls on the screen, or null behind the camera. */
     @Nullable
     private double[] project(Vec3 at) {
+        return project(minecraft, at, width, height);
+    }
+
+    /** Where a point of the world falls on a {@code width} x {@code height} screen, or null behind the camera. */
+    @Nullable
+    static double[] project(net.minecraft.client.Minecraft minecraft, Vec3 at, int width, int height) {
         Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();
-        double[] b = basis();
+        double[] b = basis(minecraft, width, height);
         double rx = at.x - eye.x;
         double ry = at.y - eye.y;
         double rz = at.z - eye.z;
@@ -349,10 +367,7 @@ public final class BattleScreen extends Screen {
     @Nullable
     private Vec3 ground(double mouseX, double mouseY) {
         Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();
-        double[] b = basis();
-        double nx = (mouseX / width * 2 - 1) * b[9] * b[10];
-        double ny = (1 - mouseY / height * 2) * b[9];
-        Vec3 dir = new Vec3(b[0] + b[3] * nx + b[6] * ny, b[1] + b[4] * nx + b[7] * ny, b[2] + b[5] * nx + b[8] * ny).normalize();
+        Vec3 dir = ray(minecraft, mouseX, mouseY, width, height);
         BlockHitResult hit = minecraft.level.clip(new ClipContext(eye, eye.add(dir.scale(2560)), ClipContext.Block.COLLIDER,
                 ClipContext.Fluid.ANY, minecraft.player));
         // past render distance the client has no blocks, only Distant Horizons' terrain

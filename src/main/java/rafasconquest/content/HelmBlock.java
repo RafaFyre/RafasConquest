@@ -69,6 +69,10 @@ public class HelmBlock extends HorizontalDirectionalBlock {
             }
             p.displayClientMessage(net.minecraft.network.chat.Component.literal(said), true);
         }
+        if (level.isClientSide && state.is(ConquestContent.LEVITITE_HELM.get())
+                && net.neoforged.fml.loading.FMLEnvironment.dist == net.neoforged.api.distmarker.Dist.CLIENT) {
+            rafasconquest.client.CaptainMode.clicked(pos); // Levitite Captain Mode opens once the server says they fly it
+        }
         return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide);
     }
 

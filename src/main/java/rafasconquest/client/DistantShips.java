@@ -31,6 +31,11 @@ import java.util.UUID;
  */
 final class DistantShips {
     static final double SPRITE_PAST = 2000;
+    /**
+     * The Medium Band (the user's, 2026-11-28): a battle's ships are drawn as their sprites out to this (blocks, across)
+     * from the camera; past it they are only numbers, not drawn.
+     */
+    static final double MEDIUM_BAND = 2000;
     /** A real ship this close to where a ship should be, centre to centre, is that ship. */
     private static final double OWN_SHIP = 16;
     /** Within this many blocks (flat) a ship the client has is always the real Sable ship, drawn in full. */
@@ -352,29 +357,8 @@ final class DistantShips {
             rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(size.id);
             List<rafasconquest.battle.AirGuns.Gun> guns = card == null ? List.of()
                     : rafasconquest.battle.AirGuns.of(card).stream().filter(g -> g.big() || !card.style.isEmpty()).toList();
-            List<rafasconquest.battle.AirGuns.Turret> turrets = card == null ? List.of() : rafasconquest.battle.AirGuns.turrets(card);
-            boolean levitite = card != null && card.levitite();
-            List<ShipHulls.Part> parts = new java.util.ArrayList<>(rafasconquest.bridge.SableLink.outfit(size, guns, turrets,
-                    levitite ? "levitite" : ship.riding() ? "riding" : "hanging", DyeColor.byId(ship.sail()), DyeColor.byId(ship.stripe())));
-            turrets.forEach(t -> parts.addAll(rafasconquest.bridge.SableLink.turret(t))); // shortcut: far off, turrets stay at rest; turn them as deck guns are if missed
             boolean handBuilt = card != null && ShipHulls.handBuilt(card.hull); // its deck, missiles and jets its builder's
-            if (handBuilt) {
-                // shortcut: the server sends a carrier's parked count only; another ship's jets show till it is near.
-                ShipHulls.dressRacks(parts, size, card.kind == rafasconquest.battle.AirCard.Kind.CARRIER ? ship.parked() : Integer.MAX_VALUE);
-            }
-            if (card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER && !handBuilt) { // as the real one is built (BattleShips)
-                List<ShipHulls.Part> laid = rafasconquest.style.CarrierDeck.lay(parts);
-                parts.clear();
-                parts.addAll(laid);
-            }
-            if (levitite) {
-                rafasconquest.bridge.SableLink.encase(parts, DyeColor.byId(ship.sail()));
-            }
-            if (card != null && card.kind == rafasconquest.battle.AirCard.Kind.CARRIER && !handBuilt) {
-                // Its fighters still parked on its deck, as the real one's are, not iron cased (the user's, 2026-11-26): the
-                // server's count (FormationSnapshot.Ship.parked), so those launched are gone from it.
-                rafasconquest.style.CarrierDeck.fighters(ship.parked(), DyeColor.byId(ship.sail()), DyeColor.byId(ship.stripe())).forEach(parts::addAll);
-            }
+            List<ShipHulls.Part> parts = rafasconquest.bridge.SableLink.farAirship(size, ship.sail(), ship.stripe(), ship.riding(), ship.parked());
             // Each deck gun's cannon comes out of the hull, drawn turned to its aim; its mount block stays.
             List<Gun> out = new ArrayList<>();
             java.util.Set<Long> cannonCells = new java.util.HashSet<>();

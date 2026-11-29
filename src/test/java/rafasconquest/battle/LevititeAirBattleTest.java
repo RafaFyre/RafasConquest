@@ -3,6 +3,7 @@ package rafasconquest.battle;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LevititeAirBattleTest {
     /** In the Levitite Age an air battle's airships are levitite ones, by size. */
@@ -20,8 +21,14 @@ class LevititeAirBattleTest {
             assertEquals(id, AirCard.byId(id).hull, id);
         }
         assertEquals(5, AirGuns.turrets(AirCard.byId("levitite_cruiser")).size());
-        assertEquals(3, AirGuns.turrets(AirCard.byId("levitite_frigate")).size());
-        assertEquals(2, AirGuns.turrets(AirCard.byId("levitite_corvette")).size());
+        // The frigate is the hand-built Karvel V1 (2026-11-29): its nine turrets are its own markers too.
+        assertTrue(rafasconquest.style.ShipHulls.handBuilt("levitite_frigate"));
+        assertEquals(0, AirGuns.turrets(AirCard.byId("levitite_frigate")).size());
+        // The corvette is the hand-built Lightning (2026-11-27): its two turrets are its builder's Turret Markers, none laid out.
+        AirCard corvette = AirCard.byId("levitite_corvette");
+        assertTrue(rafasconquest.style.ShipHulls.handBuilt(corvette.hull));
+        assertEquals(0, AirGuns.turrets(corvette).size());
+        assertEquals(2, rafasconquest.style.ShipHulls.turrets(rafasconquest.core.SeaLanes.Size.byId(corvette.hull)).size());
     }
 
     /** Light ships, whose guns go for missiles first: light airships and corvettes, never a missile boat on a light hull. */

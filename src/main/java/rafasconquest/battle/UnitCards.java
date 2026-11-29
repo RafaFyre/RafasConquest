@@ -284,6 +284,7 @@ public final class UnitCards {
         c.groundDamage = Math.max(0, num(o, "ground_damage", c.groundDamage));
         c.groundReload = Math.max(0.5, num(o, "ground_reload", c.groundReload));
         c.groundShells = Math.max(0, (int) num(o, "ground_shells", c.groundShells));
+        c.magazine = Math.max(1, (int) num(o, "magazine", c.magazine));
         c.drops = o.has("drops") ? o.get("drops").getAsBoolean() : c.kind == AirCard.Kind.BOMBER;
     }
 

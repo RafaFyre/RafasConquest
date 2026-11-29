@@ -57,6 +57,11 @@ public final class ShipBlasts {
      * shortcut: breaks no world terrain and pushes no ship or body; air-battle blasts are far above the ground. Add both if ground battles use it.
      */
     static void explode(ServerLevel level, Vec3 at, float power, boolean hurtLiving) {
+        explode(level, at, power, hurtLiving, Set.of());
+    }
+
+    /** As {@link #explode}, sparing the ship bodies in {@code spare}: a ship's own shot or missile never breaks it (the user's, 2026-11-29). */
+    static void explode(ServerLevel level, Vec3 at, float power, boolean hurtLiving, Set<java.util.UUID> spare) {
         blasts++;
         try {
             ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
@@ -69,7 +74,7 @@ public final class ShipBlasts {
                     }
                 }
                 for (ServerSubLevel sub : ships) {
-                    if (!sub.isRemoved()) {
+                    if (!sub.isRemoved() && !spare.contains(sub.getUniqueId())) {
                         blastIn(level, sub, at, power);
                     }
                 }

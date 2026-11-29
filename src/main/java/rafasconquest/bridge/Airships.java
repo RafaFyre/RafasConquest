@@ -130,6 +130,7 @@ final class Airships {
             if (SubLevelContainer.getContainer(level).getSubLevel(c.body) instanceof ServerSubLevel real && !real.isRemoved()) {
                 var seen = real.logicalPose().position();
                 c.last = new Vec3(seen.x(), seen.y(), seen.z());
+                pilot(level, c, real);
             }
             return CarrierWings.fed(c.id, level.getGameTime());
         }
@@ -139,8 +140,8 @@ final class Airships {
         }
         var seen = sub.logicalPose().position();
         c.last = new Vec3(seen.x(), seen.y(), seen.z());
-        if (c.passive) {
-            return true; // the battle steers it
+        if (pilot(level, c, sub) || c.passive) {
+            return true; // its player flies it, or the battle steers it
         }
         RigidBodyHandle body = RigidBodyHandle.of(sub);
         if (body == null || !body.isValid()) {
@@ -149,16 +150,6 @@ final class Airships {
         Pose3dc pose = sub.logicalPose();
         Vector3d at = new Vector3d(pose.position());
         Vector3d velocity = body.getLinearVelocity(new Vector3d());
-        if (c.pilot != null) {
-            net.minecraft.world.entity.player.Player p = level.getPlayerByUUID(c.pilot);
-            if (p == null || p.isRemoved() || p.distanceToSqr(at.x, at.y, at.z) > PILOT_REACH * PILOT_REACH) {
-                c.pilot = null; // left the helm (or the ship)
-                c.keys = 0;
-            } else {
-                piloted(level, c, body, pose, at, velocity);
-                return true;
-            }
-        }
         double[] want = AirHelm.want(c.card, at.x, at.y, at.z, c.goal, ground(level, at.x, at.z),
                 ground(level, at.x + velocity.x * AirHelm.LOOK_AHEAD, at.z + velocity.z * AirHelm.LOOK_AHEAD));
         // A broadside ship with a foe and no other course circles it, one side in, as a naval gunship lies off and fires.
@@ -262,6 +253,34 @@ final class Airships {
         body.addLinearAndAngularVelocity(new Vector3d(want[0], want[1], want[2]).sub(velocity), turn.sub(spin));
     }
 
+    /**
+     * A player at its helm flies it, and no AI does, its own or a battle's (the user's, 2026-11-28: BattleShips leaves a
+     * piloted ship alone too). False when no one is at its helm, or its pilot has just left it.
+     */
+    private static boolean pilot(ServerLevel level, AirshipLink.Craft c, ServerSubLevel sub) {
+        if (c.pilot == null) {
+            return false;
+        }
+        Pose3dc pose = sub.logicalPose();
+        Vector3d at = new Vector3d(pose.position());
+        net.minecraft.world.entity.player.Player p = level.getPlayerByUUID(c.pilot);
+        if (p == null || p.isRemoved() || p.distanceToSqr(at.x, at.y, at.z) > PILOT_REACH * PILOT_REACH) {
+            c.pilot = null; // left the helm (or the ship)
+            c.keys = 0;
+            c.aim = null;
+            return false;
+        }
+        RigidBodyHandle body = RigidBodyHandle.of(sub);
+        if (body == null || !body.isValid()) {
+            return true;
+        }
+        piloted(level, c, body, pose, at, body.getLinearVelocity(new Vector3d()));
+        if (c.aim != null) {
+            captainGuns(level, c, sub);
+        }
+        return true;
+    }
+
     /** How far (blocks) a pilot may stray from the ship's middle before letting go of its helm. */
     private static final double PILOT_REACH = 40;
     /** With its engines cut out, a levitite hull floats and slows: this share of its speed lost a second. */
@@ -318,6 +337,7 @@ final class Airships {
             return "A " + rank.title() + " serves as " + rafasconquest.battle.AirRanks.role(rank) + ": the " + c.card.name
                     + " needs a " + rafasconquest.battle.AirRanks.captains(c.card).title() + " or above at its helm";
         }
+        c.aim = null; // Levitite Captain Mode sends it afresh
         if (player.equals(c.pilot)) {
             c.pilot = null;
             c.keys = 0;
@@ -325,7 +345,65 @@ final class Airships {
         }
         c.pilot = player;
         c.goal = null;
-        return "You take the helm of the " + c.card.name + ": W/S ahead and astern, A/D turn, Space/Shift climb and sink, Ctrl afterburner, B fire suppression, G missile, C anti-air, F flares";
+        return rafasconquest.content.ConquestContent.LEVITITE_HELM.get() == state.getBlock()
+                ? "Levitite Captain Mode: W/S ahead and astern, A/D slide, Q/E turn, Space/Ctrl climb and sink, Shift afterburner; "
+                + "the guns follow your cursor, hold left-click for the main cannons, right-click for the autocannons; B suppression, G missile, C anti-air, F flares; Esc leaves the helm"
+                : "You take the helm of the " + c.card.name + ": W/S ahead and astern, A/D turn, Space/Shift climb and sink, Ctrl afterburner, B fire suppression, G missile, C anti-air, F flares";
+    }
+
+    /** How often (ticks) a captain re-reads their ship's own cannon mounts. */
+    private static final int MOUNTS_EVERY = 40;
+    /** How far (degrees) a captain's own mount is laid a tick: as fast as a crewed gun's. */
+    private static final float CAPTAIN_SLEW = 3;
+
+    /**
+     * Levitite Captain Mode, the ship's cannon mounts no crew of ours works (a ship its captain built): each laid on
+     * their cursor, as Create: Radars lays a mount on its target (the shot solved for the ship it stands on); with no
+     * crew each loads itself, in its calibre's reload time; it fires once laid and loaded while its button is held
+     * (left-click a main cannon, right-click an autocannon). Crewed guns lay and fire themselves ({@link BigGuns}).
+     */
+    private static void captainGuns(ServerLevel level, AirshipLink.Craft c, ServerSubLevel sub) {
+        long now = level.getGameTime();
+        if (now - c.mountsRead >= MOUNTS_EVERY) {
+            var box = sub.getPlot().getBoundingBox();
+            java.util.List<BlockPos> mounts = new java.util.ArrayList<>(CannonLink.mountsIn(level,
+                    new BlockPos(box.minX(), box.minY(), box.minZ()), new BlockPos(box.maxX(), box.maxY(), box.maxZ())));
+            mounts.removeIf(BigGuns.guns::containsKey);
+            c.mounts = mounts;
+            c.autoLeft.keySet().retainAll(mounts); // a mount shot away takes its magazine with it
+            c.mountsRead = now;
+        }
+        for (BlockPos m : c.mounts) {
+            CannonLink.Gun gun = CannonLink.gun(level, m);
+            if (gun != null && gun.speed() <= 0 && now >= c.loadAt.getOrDefault(m, 0L)) { // empty: it loads itself
+                CannonLink.reload(level, m, CannonLink.calibre(level, m).shell);
+                c.loadAt.put(m, now + CannonLink.calibre(level, m).reload);
+                c.autoLeft.computeIfPresent(m, (k, left) -> left <= 0 ? BigGuns.MAGAZINE : left); // its fresh magazine in
+                gun = CannonLink.gun(level, m);
+            }
+            float[] want = gun == null ? null : CannonLink.aimAt(level, m, c.aim, c.aimMotion, false); // leading a locked ship
+            if (want == null && gun != null) {
+                want = CannonLink.farthestAt(level, m, c.aim); // past its shot's reach: laid to throw as near as it can
+            }
+            if (want == null) {
+                continue; // gone
+            }
+            if (gun.auto()) {
+                c.autoLeft.putIfAbsent(m, BigGuns.MAGAZINE);
+            }
+            float pitch = (float) net.minecraft.util.Mth.clamp(want[1], c.card.minElevation, c.card.maxElevation);
+            float yaw = gun.yaw() + net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(want[0] - gun.yaw()), -CAPTAIN_SLEW, CAPTAIN_SLEW);
+            float lay = gun.pitch() + net.minecraft.util.Mth.clamp(pitch - gun.pitch(), -CAPTAIN_SLEW, CAPTAIN_SLEW);
+            if (Math.abs(yaw - gun.yaw()) > 0.01f || Math.abs(lay - gun.pitch()) > 0.01f) { // each lay is sent to every player near
+                CannonLink.lay(level, m, yaw, lay);
+            }
+            boolean held = gun.auto() ? c.fireAuto : c.fireMain;
+            // Fired while its button is held, laid or not (the user's, 2026-11-28); an autocannon's 48th round empties its magazine.
+            if (held && gun.speed() > 0 && CannonLink.fire(level, m)) {
+                int left = gun.auto() ? c.autoLeft.merge(m, -1, Integer::sum) : 1;
+                c.loadAt.put(m, now + (left > 0 ? CannonLink.calibre(level, m).reload : BigGuns.AUTO_REFILL));
+            }
+        }
     }
 
     /** The ground's height at (x, z); far below the world where that chunk isn't loaded, so it never holds a ship up. */

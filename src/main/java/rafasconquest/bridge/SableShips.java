@@ -230,6 +230,12 @@ final class SableShips {
         }
         CompoundTag tag = new CompoundTag();
         tag.putString(key, ship.id());
+        // Where its parts' frame lies in its plot: built at the world's centre, as it is still posed now. Its blocks are
+        // read back by it (BattleShips.scan), so a battle ship's losses carry to its far copy.
+        org.joml.Vector3d origin = sub.logicalPose().transformPositionInverse(new org.joml.Vector3d(centre.getX() + 0.5, centre.getY() + 0.5, centre.getZ() + 0.5));
+        tag.putInt("ox", (int) Math.floor(origin.x));
+        tag.putInt("oy", (int) Math.floor(origin.y));
+        tag.putInt("oz", (int) Math.floor(origin.z));
         // It sits a block down in the water, where it was built (its floor on the surface) less its draught.
         tag.putDouble("y", sub.logicalPose().position().y() - 1);
         sub.setUserDataTag(tag);

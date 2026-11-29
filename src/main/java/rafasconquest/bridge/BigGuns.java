@@ -36,8 +36,16 @@ public final class BigGuns {
     private static final int RELOAD = 20 * 8;
     /** How far (blocks) an autocannon looks for a fighter or missile to fire on. */
     static final double AA_REACH = 220;
-    /** Ticks between an autocannon's shots: its loader feeds a round in each (a guess, until tested). */
-    private static final int AUTO_RELOAD = 10;
+    /**
+     * HighFleet's guns (the user's, 2026-11-29): each mount holds a magazine, fires out of it at its fire rate, and its
+     * loader puts a round back in every reload (its calibre's reload). Fire rates: big cannons 2 a second, autocannons 8
+     * (ticks between shots; an autocannon's alternate 2 and 3). shortcut: reload rates are the calibres' old reloads, until tuned.
+     */
+    private static final int MAIN_FIRE = 10;
+    /** An autocannon's magazine (the user's, 2026-11-28); Airships' uncrewed mounts still refill theirs whole in {@link #AUTO_REFILL}. */
+    public static final int MAGAZINE = 48, AUTO_REFILL = 20 * 5;
+    /** A captain's autocannons are solved this often (ticks), not {@link #AIM_EVERY}: fast enough to stay on a missile. */
+    private static final int AUTO_AIM_EVERY = 2;
     private static final float ARC = 70;
     /** A crewman further than this from their post is put back on it. */
     private static final double OFF_POST = 2;
@@ -52,7 +60,7 @@ public final class BigGuns {
         BlockPos loaderPost;
         final AirCard card;
         final float restYaw;
-        /** An autocannon: a round a shot, fired and fed fast ({@link #AUTO_RELOAD}). */
+        /** An autocannon: a round a shot, fired and fed fast. */
         final boolean auto;
         /** Its calibre class, read from its blocks: how fast it is laid and reloaded, and the shell its crew loads. */
         rafasconquest.battle.Calibre calibre = rafasconquest.battle.Calibre.MEDIUM;
@@ -72,8 +80,12 @@ public final class BigGuns {
         UUID round;
         long roundAt;
         UUID gunner, loader;
-        int reload;
+        /** Ticks till it may fire again (its fire rate), and till its loader puts the next round in its magazine. */
+        int reload, fill;
         boolean loaded = true;
+        /** Rounds in its magazine (the one in its breech too), and how many it holds. */
+        final int cap;
+        int rounds;
         /** Whether its crew are mustered here (a test airship's); else a battle's, the soldiers standing at its posts ({@link #addCrewed}). */
         boolean musters = true;
         /** A turret's other guns are worked by its lead gun's crew, two to a turret (the user's rule, 2026-11-25); null: its own. */
@@ -85,6 +97,7 @@ public final class BigGuns {
 
         Gun(UUID ship, BlockPos mount, Direction along, AirCard card, float restYaw, float pitch, boolean auto) {
             this.auto = auto;
+            this.cap = this.rounds = auto ? MAGAZINE : card.magazine;
             this.ship = ship;
             this.mount = mount;
             this.gunnerPost = mount.relative(along.getOpposite(), 2);
@@ -160,7 +173,7 @@ public final class BigGuns {
      */
     static double turnLeft(BlockPos mount, org.joml.Quaterniondc turret) {
         Gun g = mount == null ? null : guns.get(mount);
-        return g == null || g.bore == null || g.gunner == null ? Double.NaN : rafasconquest.battle.Ballistics.turretError(turret, g.restYaw, g.bore);
+        return g == null || g.bore == null || g.gunner == null && !AirshipLink.captained(g.ship) ? Double.NaN : rafasconquest.battle.Ballistics.turretError(turret, g.restYaw, g.bore);
     }
 
     /** Whether soldier {@code id} works a gun now. */
@@ -179,15 +192,47 @@ public final class BigGuns {
         return g != null && g.gunner != null;
     }
 
+    /** Whether the gun on {@code mount} is an autocannon (a turret's lead gun: the turret turns fast). */
+    static boolean auto(BlockPos mount) {
+        Gun g = mount == null ? null : guns.get(mount);
+        return g != null && g.auto;
+    }
+
+    /** Ship {@code id}'s (or body {@code body}'s) autocannons: {rounds left in their magazines, how many}. */
+    static int[] autoRounds(UUID id, UUID body) {
+        int[] n = new int[2];
+        for (Gun g : guns.values()) {
+            if (g.auto && (g.ship.equals(id) || g.ship.equals(body))) {
+                n[0] += g.rounds;
+                n[1]++;
+            }
+        }
+        return n;
+    }
+
     /** Where the gun on {@code mount} is laid if it is on a fighter or missile now (its turret swings to it), else null. */
     static Vec3 airMark(BlockPos mount) {
         Gun g = mount == null ? null : guns.get(mount);
         return g != null && g.air ? g.mark : null;
     }
 
+    /** Ship {@code id}'s (or body {@code body}'s) crewed guns, said shortly: how many, manned, laid on a mark, and loaded. */
+    static String report(UUID id, UUID body) {
+        int all = 0, manned = 0, aimed = 0, loaded = 0;
+        for (Gun g : guns.values()) {
+            if (g.ship.equals(id) || g.ship.equals(body)) {
+                all++;
+                manned += g.gunner != null ? 1 : 0;
+                aimed += g.want != null ? 1 : 0;
+                loaded += g.loaded ? 1 : 0;
+            }
+        }
+        return all + " crewed guns, " + manned + " manned, " + aimed + " with a shot, " + loaded + " loaded";
+    }
+
     /** What ship {@code ship}'s guns fire on: the test order, else the ship its crews were ordered to fire on; or null. */
     static Vec3 mark(ServerLevel level, UUID ship) {
-        return order != null ? order : AirshipLink.targetOf(level, ship);
+        return order != null ? order : AirshipLink.aimOf(level, ship);
     }
 
     /**
@@ -269,7 +314,9 @@ public final class BigGuns {
         if (!level.isLoaded(g.mount)) {
             return true;
         }
-        boolean aimNow = Math.floorMod(level.getGameTime() + g.mount.hashCode(), AIM_EVERY) == 0;
+        // A captain's guns are theirs: laid, loaded and fired with no crew if need be, fired on their click, laid or not.
+        boolean captain = AirshipLink.captained(g.ship);
+        boolean aimNow = Math.floorMod(level.getGameTime() + g.mount.hashCode(), captain && g.auto ? AUTO_AIM_EVERY : AIM_EVERY) == 0;
         if (aimNow && CannonLink.gun(level, g.mount) == null) {
             return false;
         }
@@ -288,13 +335,24 @@ public final class BigGuns {
             RafasConquest.LOGGER.info("[guns] autocannon round 10 ticks on: {}", r == null ? "GONE" : "at " + r.blockPosition().toShortString());
             g.round = null;
         }
-        // The loader reloads; with none at the gun, it stays as it is.
-        if (loader != null && g.reload > 0 && --g.reload == 0) {
+        // The loader fills the magazine a round each reload, and feeds the breech from it once it may fire again; with no
+        // one at the gun (and no captain), it stays as it is.
+        boolean fed = loader != null || captain;
+        if (g.reload > 0) {
+            g.reload--;
+        }
+        if (fed && g.rounds < g.cap && --g.fill <= 0) {
+            g.rounds++;
+            g.fill = g.calibre.reload;
+        }
+        if (fed && !g.loaded && g.rounds > 0 && g.reload == 0) {
             // From his pack, which never runs dry: a cartridge and a shot for each loading; tried again shortly if it fails.
-            stock(loader, g);
+            if (loader != null) {
+                stock(loader, g);
+            }
             g.loaded = CannonLink.reload(level, g.mount, g.calibre.shell);
             if (g.loaded) {
-                for (String id : ammo(g)) {
+                for (String id : loader == null ? new String[0] : ammo(g)) {
                     take(loader, id);
                 }
             } else {
@@ -302,7 +360,7 @@ public final class BigGuns {
             }
         }
         g.armed = g.ready = false;
-        if (gunner == null) {
+        if (gunner == null && !captain) {
             g.want = null;
             g.bore = null;
             return true;
@@ -310,7 +368,7 @@ public final class BigGuns {
         if (aimNow) {
             // An autocannon lays on what is fastest and nearest first: an enemy missile, else an enemy fighter (the user's,
             // 2026-11-26), leading it; then on its ship's mark as any gun does.
-            Vec3[] air = g.auto && order == null ? AirThreats.target(g.ship, SableLink.outOfPlot(level, Vec3.atCenterOf(g.mount)), AA_REACH) : null;
+            Vec3[] air = g.auto && order == null && !AirshipLink.captained(g.ship) ? AirThreats.target(g.ship, SableLink.outOfPlot(level, Vec3.atCenterOf(g.mount)), AA_REACH) : null;
             g.air = air != null;
             if (air != null) {
                 g.want = CannonLink.aimAt(level, g.mount, air[0], air[1], false);
@@ -318,14 +376,18 @@ public final class BigGuns {
             }
         }
         if (aimNow && !g.air) {
-            Vec3 mark = order != null ? order : AirshipLink.targetOf(level, g.ship);
+            Vec3 mark = mark(level, g.ship);
             if (mark == null && !g.musters) {
                 mark = BattleShips.foeOf(g.ship); // a battle's airship: the nearest enemy one, at its deck
             }
-            if (mark == null && gunner.getTarget() instanceof LivingEntity t && t.isAlive()) {
+            if (mark == null && gunner != null && gunner.getTarget() instanceof LivingEntity t && t.isAlive()) {
                 mark = t.position().add(0, t.getBbHeight() / 2, 0);
             }
-            g.want = mark == null ? null : CannonLink.aimAt(level, g.mount, mark, Vec3.ZERO, false);
+            // a captain's locked ship is led as it moves
+            g.want = mark == null ? null : CannonLink.aimAt(level, g.mount, mark, captain ? AirshipLink.aimMotionOf(g.ship) : Vec3.ZERO, false);
+            if (g.want == null && captain && mark != null) {
+                g.want = CannonLink.farthestAt(level, g.mount, mark); // past its shot's reach: a captain's laid to throw as near as it can
+            }
             g.mark = mark;
         }
         if (g.turret) {
@@ -353,13 +415,15 @@ public final class BigGuns {
         }
         boolean laid = Math.abs(net.minecraft.util.Mth.wrapDegrees(want[0] - g.yaw)) <= (g.turret ? TURRET_ON : ON) && Math.abs(want[1] - g.pitch) <= ON;
         g.armed = true;
-        g.ready = laid && g.loaded && g.reload == 0;
+        // a captain's: the main cannons fire while left-click is held, the autocannons while right-click is
+        g.ready = (laid || captain) && g.loaded && g.reload == 0 && !AirshipLink.holdsFire(g.ship, g.auto)
+                && (captain || !RecruitsBattle.deploying()); // crews hold fire while the armies deploy
         if (!g.ready) {
             g.held = 0;
             g.aim = 0;
             return true;
         }
-        if (g.card.levitite() && !g.air) {
+        if (g.card.levitite() && !g.air && !AirshipLink.captained(g.ship)) { // a captain's guns fire when they say
             // HighFleet's rhythm: a dancer's guns wait for the full volley; every gun shows its red aim before it fires.
             g.held++;
             if (g.aim == 0) {
@@ -383,7 +447,11 @@ public final class BigGuns {
             g.loaded = false;
             g.ready = false;
             g.held = 0;
-            g.reload = g.auto ? AUTO_RELOAD : g.calibre.reload;
+            if (g.rounds == g.cap) {
+                g.fill = g.calibre.reload; // its loader starts on the round to put back
+            }
+            g.rounds = Math.max(0, g.rounds - 1);
+            g.reload = g.auto ? 2 + (int) (level.getGameTime() & 1) : MAIN_FIRE;
         }
         return true;
     }

@@ -44,6 +44,20 @@ public final class AirshipLink {
         UUID pilot;
         int keys;
         final rafasconquest.battle.LevititeHelm.Engine engine = new rafasconquest.battle.LevititeHelm.Engine();
+        /**
+         * Levitite Captain Mode: where the pilot's cursor points (null: not in it), all its guns and turrets laid there,
+         * and whether they hold left-click (the main cannons fire) and right-click (the autocannons); its cannon mounts
+         * no crew of ours works, as last read, and when, and when each may next be loaded.
+         */
+        Vec3 aim;
+        /** The captain's locked ship's motion (blocks a tick, zero when none is locked): the guns lead it. */
+        Vec3 aimMotion = Vec3.ZERO;
+        boolean fireMain, fireAuto;
+        java.util.List<BlockPos> mounts = java.util.List.of();
+        long mountsRead = Long.MIN_VALUE;
+        final Map<BlockPos, Long> loadAt = new HashMap<>();
+        /** Those mounts' autocannons' rounds left in their magazines ({@link BigGuns#MAGAZINE} full). */
+        final Map<BlockPos, Integer> autoLeft = new HashMap<>();
         /** Fires burning aboard, as last counted ({@code HelmView}). */
         int fires;
         /** Its missiles, anti-air missiles and flares left, and when (game ticks) its AI may next launch each. */
@@ -449,10 +463,39 @@ public final class AirshipLink {
         return null;
     }
 
+    /** Where every ship a player flies is now: a battle's ships near them turn real, to be rammed. */
+    static java.util.List<Vec3> pilotedShips() {
+        java.util.List<Vec3> out = new java.util.ArrayList<>();
+        for (Craft c : crafts.values()) {
+            if (c.pilot != null && c.last != null) {
+                out.add(c.last);
+            }
+        }
+        return out;
+    }
+
+    /** Whether a player is at the helm of Sable body {@code body}: then no AI steers it. */
+    static boolean piloted(UUID body) {
+        for (Craft c : crafts.values()) {
+            if (c.pilot != null && body.equals(c.body)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** A pilot's keys ({@code LevititeHelm} bits); a fire-suppression press spends a charge at once. */
     public static void helmKeys(net.minecraft.server.level.ServerPlayer player, int keys) {
         Craft c = pilotOf(player.getUUID());
         if (c == null) {
+            return;
+        }
+        if ((keys & rafasconquest.battle.LevititeHelm.LEAVE) != 0) { // Levitite Captain Mode closed
+            c.pilot = null;
+            c.keys = 0;
+            c.aim = null;
+            c.aimMotion = Vec3.ZERO;
+            rafasconquest.net.LevititeNet.helmState(player, rafasconquest.net.LevititeNet.HelmState.NONE);
             return;
         }
         if ((keys & rafasconquest.battle.LevititeHelm.SUPPRESS) != 0 && c.engine.suppress()) {
@@ -462,16 +505,142 @@ public final class AirshipLink {
         c.keys = keys & ~rafasconquest.battle.LevititeHelm.PRESSES;
     }
 
-    /** Tells each pilot their ship's engines, height and speed (the helm's readout). */
+    /** How far (blocks) from their ship a captain's cursor may lay its guns (a far ship drawn off, as its tracers are seen); a farther point (or a bad one) is ignored. */
+    private static final double AIM_REACH = 10000;
+
+    /**
+     * A captain's cursor in Levitite Captain Mode: where it points in the world, and whether they hold left-click (the
+     * main cannons) and right-click (the autocannons). Each press logs what the guns are doing, to see why none fire.
+     */
+    public static void helmAim(net.minecraft.server.level.ServerPlayer player, Vec3 at, Vec3 motion, boolean main, boolean auto) {
+        Craft c = pilotOf(player.getUUID());
+        if (c == null || c.last == null || !Double.isFinite(at.x + at.y + at.z) || at.distanceToSqr(c.last) > AIM_REACH * AIM_REACH) {
+            return;
+        }
+        c.aimMotion = Double.isFinite(motion.x + motion.y + motion.z) && motion.lengthSqr() < 30 * 30 ? motion : Vec3.ZERO;
+        if (main && !c.fireMain || auto && !c.fireAuto) {
+            RafasConquest.LOGGER.info("[captain] {} fires the {} at {}: {}; {} own mounts", c.card.name, main ? "main cannons" : "autocannons",
+                    at, BigGuns.report(c.id, c.body), c.mounts.size());
+        }
+        c.aim = at;
+        c.fireMain = main;
+        c.fireAuto = auto;
+    }
+
+    /** The airship known by id or body {@code ship}, or null. */
+    private static Craft craftOf(UUID ship) {
+        Craft c = crafts.get(ship);
+        if (c == null) {
+            for (Craft each : crafts.values()) {
+                if (ship.equals(each.body)) {
+                    return each;
+                }
+            }
+        }
+        return c;
+    }
+
+    /**
+     * Every Sable body of the ship body {@code body} is part of: its hull, its turrets and its missiles in flight (its own
+     * shots and blasts spare them all, the user's 2026-11-29); just {@code body} for any other; empty for null.
+     */
+    public static java.util.Set<UUID> shipBodies(@org.jetbrains.annotations.Nullable UUID body) {
+        if (body == null) {
+            return java.util.Set.of();
+        }
+        // asked by every round in flight each tick (hundreds): worked out once a tick per body
+        long now = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer() == null ? 0
+                : net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer().getTickCount();
+        if (now != bodiesTick) {
+            bodiesTick = now;
+            BODIES.clear();
+        }
+        return BODIES.computeIfAbsent(body, AirshipLink::workOutShipBodies);
+    }
+
+    private static final java.util.Map<UUID, java.util.Set<UUID>> BODIES = new java.util.HashMap<>();
+    private static long bodiesTick = Long.MIN_VALUE;
+
+    private static java.util.Set<UUID> workOutShipBodies(UUID body) {
+        Craft c = craftOf(body);
+        for (int i = 0; c == null && i < AirTurrets.turrets.size(); i++) {
+            AirTurrets.Turret t = AirTurrets.turrets.get(i);
+            if (body.equals(t.body)) {
+                c = craftOf(t.hull);
+            }
+        }
+        if (c == null) {
+            return java.util.Set.of(body);
+        }
+        java.util.Set<UUID> all = new java.util.HashSet<>();
+        all.add(body);
+        all.add(c.id);
+        if (c.body != null) {
+            all.add(c.body);
+        }
+        for (AirTurrets.Turret t : AirTurrets.turrets) {
+            if (t.body != null && (t.hull.equals(c.id) || t.hull.equals(c.body))) {
+                all.add(t.body);
+            }
+        }
+        LevititeMissiles.bodiesOf(c.id, all);
+        return all;
+    }
+
+    /** Whether ship {@code ship} has a captain in Levitite Captain Mode: its guns are theirs, not its crews' choosing. */
+    static boolean captained(UUID ship) {
+        Craft c = craftOf(ship);
+        return c != null && c.pilot != null && c.aim != null;
+    }
+
+    /** How the ship ship's captain's locked ship moves (blocks a tick), for its guns to lead; zero with no captain or lock. */
+    static Vec3 aimMotionOf(UUID ship) {
+        Craft c = craftOf(ship);
+        return c != null && c.pilot != null && c.aim != null ? c.aimMotion : Vec3.ZERO;
+    }
+
+    /** What ship {@code ship}'s guns and turrets lay on: its captain's cursor in Levitite Captain Mode, else its target. */
+    static Vec3 aimOf(ServerLevel level, UUID ship) {
+        Craft c = craftOf(ship);
+        return c != null && c.pilot != null && c.aim != null ? c.aim : targetOf(level, ship);
+    }
+
+    /**
+     * Whether ship {@code ship}'s captain holds its {@code auto}cannons' (else main cannons') fire: in Levitite Captain
+     * Mode they fire only while right-click (else left-click) is held.
+     */
+    static boolean holdsFire(UUID ship, boolean auto) {
+        Craft c = craftOf(ship);
+        return c != null && c.pilot != null && c.aim != null && !(auto ? c.fireAuto : c.fireMain);
+    }
+
+    /** The players last told they fly a ship: each told once they no longer do (let go, strayed, or the ship destroyed). */
+    private static final java.util.Set<UUID> told = new java.util.HashSet<>();
+
+    /** Tells each pilot their ship's engines, height and speed (the helm's readout), and a past pilot that they no longer fly. */
     private static void helmStates(ServerLevel level) {
+        java.util.Set<UUID> flying = new java.util.HashSet<>();
         for (Craft c : crafts.values()) {
             if (c.pilot == null || !(level.getPlayerByUUID(c.pilot) instanceof net.minecraft.server.level.ServerPlayer p)) {
                 continue;
             }
+            flying.add(c.pilot);
             Vec3 v = Airships.velocity(level, c.body);
+            int[] auto = BigGuns.autoRounds(c.id, c.body); // its crewed autocannons', then its own uncrewed ones'
+            for (int left : c.autoLeft.values()) {
+                auto[0] += left;
+                auto[1]++;
+            }
             rafasconquest.net.LevititeNet.helmState(p, new rafasconquest.net.LevititeNet.HelmState(true, c.card.name,
                     (float) c.engine.heat, (float) c.engine.cutoff, c.engine.charges, c.last == null ? 0 : (float) c.last.y,
-                    v == null ? 0 : (float) v.y, v == null ? 0 : (float) Math.hypot(v.x, v.z), c.engine.burning(c.keys)));
+                    v == null ? 0 : (float) v.y, v == null ? 0 : (float) Math.hypot(v.x, v.z), c.engine.burning(c.keys), auto[0], auto[1]));
         }
+        for (UUID was : told) {
+            if (!flying.contains(was) && level.getPlayerByUUID(was) instanceof net.minecraft.server.level.ServerPlayer p) {
+                rafasconquest.net.LevititeNet.helmState(p, rafasconquest.net.LevititeNet.HelmState.NONE);
+            }
+        }
+        told.clear();
+        told.addAll(flying);
     }
 }

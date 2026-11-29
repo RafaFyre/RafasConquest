@@ -10,8 +10,10 @@ public final class LevititeHelm {
     public static final int FORWARD = 1, BACK = 2, LEFT = 4, RIGHT = 8, UP = 16, DOWN = 32, BURNER = 64, SUPPRESS = 128;
     /** Once a press: a heat-seeking missile (G), flares (F), an anti-air missile (C). */
     public static final int MISSILE = 256, FLARE = 512, AA = 1024;
+    /** Levitite Captain Mode: A/D slide the ship to its left and right (Q/E turn it, as LEFT/RIGHT), and once a press, leave the helm. */
+    public static final int SLIDE_LEFT = 2048, SLIDE_RIGHT = 4096, LEAVE = 8192;
     /** The keys acted on once a press, not held. */
-    public static final int PRESSES = SUPPRESS | MISSILE | FLARE | AA;
+    public static final int PRESSES = SUPPRESS | MISSILE | FLARE | AA | LEAVE;
     /** The afterburner's speed and acceleration, times the card's. */
     public static final double BURNER_SPEED = 1.6, BURNER_ACCEL = 1.5;
     /** Backing up is slower than going ahead. */
@@ -78,7 +80,9 @@ public final class LevititeHelm {
         double ahead = ((keys & FORWARD) != 0 ? 1 : 0) - ((keys & BACK) != 0 ? ASTERN : 0);
         double up = ((keys & UP) != 0 ? 1 : 0) - ((keys & DOWN) != 0 ? 1 : 0);
         double turn = (((keys & LEFT) != 0 ? 1 : 0) - ((keys & RIGHT) != 0 ? 1 : 0)) * Math.toRadians(card.turn);
-        return new double[]{Math.sin(yaw) * ahead * speed, up * card.climb, Math.cos(yaw) * ahead * speed, turn};
+        double side = ((keys & SLIDE_LEFT) != 0 ? 1 : 0) - ((keys & SLIDE_RIGHT) != 0 ? 1 : 0); // its left: (cos yaw, -sin yaw)
+        return new double[]{(Math.sin(yaw) * ahead + Math.cos(yaw) * side) * speed, up * card.climb,
+                (Math.cos(yaw) * ahead - Math.sin(yaw) * side) * speed, turn};
     }
 
     /** The acceleration the helm has: the card's, more with the afterburner lit. */

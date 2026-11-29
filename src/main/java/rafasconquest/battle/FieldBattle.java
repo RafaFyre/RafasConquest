@@ -737,11 +737,51 @@ public final class FieldBattle {
     }
 
     /**
+     * Where far ship {@code b}'s copy is drawn off its place at game tick {@code ticks}, {x, y, z} blocks: a volley
+     * dancer's dodge across the line to its nearest enemy ship, exactly as clients weave it (client.DistantShips#dodge);
+     * none for any other ship. So real shots strike its sprite where it is seen.
+     */
+    public double[] drawnDodge(FieldBlock b, double ticks) {
+        AirCard card = b.hull == null ? null : AirCard.byId(b.hull.id);
+        if (card == null || !card.levitite() || !b.fighting() || Temperament.of(card, null) != Temperament.VOLLEY_DANCER) {
+            return new double[3];
+        }
+        FieldBlock foe = null;
+        double best = Double.MAX_VALUE;
+        for (FieldBlock e : armies[1 - b.side].blocks) {
+            if (e.alive > 0 && e.afloat && e.hull != null && e == holder(e) && b.pos.distanceTo(e.pos) < best) {
+                best = b.pos.distanceTo(e.pos);
+                foe = e;
+            }
+        }
+        if (foe == null) {
+            return new double[3];
+        }
+        double dx = foe.pos.x() - b.pos.x(), dz = foe.pos.z() - b.pos.z(), d = Math.max(1e-6, Math.hypot(dx, dz));
+        double[] off = Temperament.dodge(ticks, b.id(), SHIP_SPEED * b.hull.speed, card);
+        return new double[]{-dz / d * off[0], off[1], dx / d * off[0]};
+    }
+
+    /**
      * Ship {@code b}'s {@code guns} fire at {@code foe} (none: no shot): each in reach once a reload, at random, falling on
      * its crew as arrows do. A ship with real soldiers aboard fires only at a ship with none ({@link #broadside}).
      */
     private void fireGuns(FieldBlock b, @Nullable FieldBlock foe, List<String> guns, boolean real, List<FieldBlock> targets, List<Double> damages) {
-        if (foe == null || real && crew(foe).stream().anyMatch(c -> c.live)) {
+        // A real ship's gunners fire its real guns, at near ships and far (their shells strike sprites: shellHit); a
+        // player's ship fires only as they lay and fire it.
+        if (foe == null || real || playerFlown.test(b.shipId)) {
+            return;
+        }
+        if (realFire.test(b, foe) || playerFlown.test(foe.shipId)) {
+            // Within a player's Medium Band each gun's shot flies as a real shell from the ship's own gun (the live
+            // battle's), and strikes or misses as it flies: no dice (the user's, 2026-11-28).
+            double d = b.pos.distanceTo(foe.pos);
+            for (String id : guns) {
+                Machine m = Machine.byId(id);
+                if (m != null && d <= reach(b, m) && random.nextDouble() < 1 / Math.max(1, m.reload)) {
+                    gunShots.add(new GunShot(b, foe, m));
+                }
+            }
             return;
         }
         double d = b.pos.distanceTo(foe.pos);
@@ -2107,6 +2147,7 @@ public final class FieldBattle {
         index();
         fight();
         momentum();
+        loseShips();
         if (siege != null) {
             siege.afterFighting(armies[0], armies[1], seconds);
             events.addAll(siege.takeEvents());
@@ -4379,6 +4420,9 @@ public final class FieldBattle {
         }
         for (int i = 0; i < targets.size(); i++) {
             FieldBlock target = targets.get(i);
+            if (target.afloat && playerFlown.test(target.shipId)) {
+                continue; // only the real shots that strike a player's ship hurt it
+            }
             double damage = damages.get(i) * (resolute(target) ? FieldRules.RESOLVE_TAKES : 1);
             if (siege == null && type.walled() && target.side == 1 && pastWalls(target.pos) <= WALL_BAND) {
                 damage *= WALL_TAKES;
@@ -4401,7 +4445,86 @@ public final class FieldBattle {
      * An air strike on {@code target} ({@code politics.SkyBattles}): its damage taken as a volley's is, by the real
      * soldiers of a live block, and the first strike on a block is a fright shock to it.
      */
+    /**
+     * Whether formation {@code shipId}'s ship has a player at its helm (the user's, 2026-11-28): then the numbers deal
+     * its crew nothing, near or drawn far as a sprite; only the real shots that strike its real hull hurt it. Set by the
+     * live battle (RecruitsBattle); none in a battle only of numbers.
+     */
+    public static java.util.function.IntPredicate playerFlown = id -> false;
+
+    /** Each ship's destroyed blocks, near or far: a real ship's read off it, a sprite's carved by the shots that strike it. */
+    public final ShipDamage damage = new ShipDamage();
+    /** A ship is lost with this share of its crew dead. */
+    public static final double CREW_LOST = 0.6;
+
+    /**
+     * Ships lost (the user's, 2026-11-28): {@link #CREW_LOST} of its crew dead, or wrecked ({@link ShipDamage#wrecked}:
+     * half its blocks gone, or its bridge): all still aboard are lost with it.
+     */
+    private void loseShips() {
+        for (FieldArmy army : armies) {
+            for (FieldBlock b : army.blocks) {
+                if (!b.afloat || b.alive == 0 || b != holder(b) || b.hull == null) {
+                    continue;
+                }
+                int alive = 0, started = 0;
+                for (FieldBlock c : crew(b)) {
+                    alive += c.alive;
+                    started += c.started();
+                }
+                if (started > 0 && alive <= (1 - CREW_LOST) * started || damage.wrecked(b.shipId)) {
+                    sink(b);
+                }
+            }
+        }
+    }
+
+    /** Ship {@code ship} is lost: everyone aboard with it (a live block's real soldiers dealt as much). */
+    public void sink(FieldBlock ship) {
+        for (FieldBlock c : new ArrayList<>(crew(ship))) {
+            if (c.alive == 0) {
+                continue;
+            }
+            if (c.live) {
+                c.liveDamage += 1e6;
+            } else if (c.takeDamage(1e9, random) > 0) {
+                lastFall = seconds;
+            }
+        }
+        lastHurt[ship.side] = seconds;
+    }
+
+    /** A ship's gun {@code gun} firing at ship {@code at} this second: the live battle flies it as a real shell from {@code from}'s gun. */
+    public record GunShot(FieldBlock from, FieldBlock at, Machine gun) {
+    }
+
+    /** This second's {@link GunShot}s, for the live battle to fire and clear. */
+    public final List<GunShot> gunShots = new ArrayList<>();
+
+    /**
+     * Whether a ship's shot from {@code from} at {@code at} flies as a real shell ({@link #gunShots}), not by the numbers:
+     * within a player's Medium Band. Set by the live battle; none in a battle only of numbers.
+     */
+    public static java.util.function.BiPredicate<FieldBlock, FieldBlock> realFire = (from, at) -> false;
+
+    /**
+     * A real shot (from ship {@code by}, null for none of the battle's) striking far ship {@code ship}, passing through its
+     * sprite: {@code damage} to someone aboard, as a volley's would be.
+     */
+    public void shellHit(@Nullable FieldBlock by, FieldBlock ship, double damage) {
+        FieldBlock hit = spread(by != null ? by : ship, crew(ship));
+        lastHurt[hit.side] = seconds;
+        if (hit.live) {
+            hit.liveDamage += damage;
+        } else if (hit.takeDamage(damage, random) > 0) {
+            lastFall = seconds;
+        }
+    }
+
     public void airStrike(FieldBlock target, double damage) {
+        if (target.afloat && playerFlown.test(target.shipId)) {
+            return; // only the real shots that strike a player's ship hurt it
+        }
         lastHurt[target.side] = seconds;
         if (target.live) {
             target.liveDamage += damage;

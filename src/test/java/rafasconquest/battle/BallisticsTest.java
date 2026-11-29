@@ -44,6 +44,14 @@ class BallisticsTest {
         assertEquals(null, Ballistics.aim(SHELL, new Vector3d(), STILL, new Vector3d(5000, 0, 0), STILL, false));
     }
 
+    /** Past its reach a gun is laid to throw farthest: 45° with no drag, lower with it, and never on the flat line. */
+    @Test
+    void outOfRangeIsLaidToThrowFarthest() {
+        assertEquals(45, Ballistics.farthest(NO_DRAG, 0), 1);
+        double dragged = Ballistics.farthest(SHELL, 0);
+        assertTrue(dragged > 5 && dragged < 45, "with drag: " + dragged);
+    }
+
     @Test
     void leadsAMovingTargetFromAMovingShip() {
         Vector3d muzzle = new Vector3d(0, 80, 0), gun = new Vector3d(0.3, 0, 0.1); // a ship under way, 6 blocks a second

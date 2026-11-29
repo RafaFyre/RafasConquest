@@ -521,6 +521,9 @@ public final class DistantArmyRenderer {
             if (ship.shownReal(flat, distance)) {
                 continue; // Sable draws it
             }
+            if (flat > DistantShips.MEDIUM_BAND && ship.want() != null && ship.want().battle() != null) {
+                continue; // past the Medium Band a battle's ship is only numbers
+            }
             float scale = (float) DistantOcclusion.scale(distance, renderBlocks);
             if (ship.real()) {
                 // The real one is still drawn here, but Distant Horizons fades it to holes, and its depth hid this copy:
@@ -531,7 +534,9 @@ public final class DistantArmyRenderer {
             float y = (float) dy * scale;
             float z = (float) dz * scale;
             boolean blocks = flat <= DistantShips.SPRITE_PAST;
-            List<ShipHulls.Part> parts = blocks ? ship.parts() : null; // keyed by its parts: a lane's list is rebuilt every few seconds
+            // its destroyed blocks left out (ShipDamageSeen): the same ship as the real one, holes and all
+            int damaged = ship.want() != null && ship.want().battle() != null && ship.want().key() instanceof Integer k ? k : -1;
+            List<ShipHulls.Part> parts = blocks ? ShipDamageSeen.standing(damaged, ship.parts()) : null; // keyed by its parts: a lane's list is rebuilt every few seconds
             org.joml.Quaterniond turn = blocks ? ship.turn() : null; // once a frame: hull, oars, guns and thrusters share it
             if (blocks) {
                 OarFigures.hull(DistantShips.hullKey(parts), parts, ship, turn, x, y, z, scale, lit);
@@ -542,7 +547,7 @@ public final class DistantArmyRenderer {
                     OarFigures.farGuns(ship, turn, x, y, z, scale, lit, shot != null || !ship.want().airship() ? shot : DistantShips.nearestFoe(id));
                 }
             } else if (ship.body() != null || levitite(ship)) { // a Levitite airship or a fed body: its own hull side on (HullSprite)
-                HullSprite sprite = HullSprite.of(ship.sprite(), 0);
+                HullSprite sprite = HullSprite.of(ShipDamageSeen.standing(damaged, ship.sprite()), 0);
                 FigureBatches.add(sprite, sprite::model, NO_PALETTE, x, y, z, scale, rightZ, -rightX, lit, 0);
             } else { // too far for its tilt or bob to show
                 ShipSprite sprite = new ShipSprite(ship.size().length, ship.warship());
@@ -562,7 +567,8 @@ public final class DistantArmyRenderer {
      * This frame's ships, worked out before its figures (drawn before the ships) so those on a deck ride the hull as it
      * is drawn now: last frame's left them a frame astern. Render thread only.
      */
-    private static List<DistantShips.Far> shipsThisFrame = List.of();
+    /** This frame's ships to draw ({@link DistantShips#all}), worked out once a frame: the Captain Mode cursor picks from them too. */
+    static List<DistantShips.Far> shipsThisFrame = List.of();
 
     /** Whether a far ship is an air battle's Levitite airship (its hull iron cased, its keel levitite). */
     private static boolean levitite(DistantShips.Far ship) {

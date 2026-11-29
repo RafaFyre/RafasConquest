@@ -67,12 +67,13 @@ final class OarFigures {
 
     /** A model on the graphics card, and this frame's records for it. */
     private static final class Model {
-        final int vao, vertices;
+        final int vao, buffer, vertices;
         ByteBuffer instances = MemoryUtil.memAlloc(INSTANCE_BYTES * 64);
         int count;
 
-        Model(int vao, int vertices) {
+        Model(int vao, int buffer, int vertices) {
             this.vao = vao;
+            this.buffer = buffer;
             this.vertices = vertices;
         }
     }
@@ -704,12 +705,23 @@ final class OarFigures {
     }
 
     /** A model's corners ({@link RecruitFigures.Capture#triangles}) onto the graphics card, wired to the records' buffer. */
+    /** Frees far hull {@code key}'s model, if there is one: a damaged ship's old shape, which it will never have again. */
+    static void forget(Object key) {
+        Model m = HULLS.remove(key);
+        if (m != null) {
+            GlStateManager._glDeleteVertexArrays(m.vao);
+            GlStateManager._glDeleteBuffers(m.buffer);
+            MemoryUtil.memFree(m.instances);
+        }
+    }
+
     private static Model upload(float[] corners) {
         int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
         int oldBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
         int vao = GlStateManager._glGenVertexArrays();
         GlStateManager._glBindVertexArray(vao);
-        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, GlStateManager._glGenBuffers());
+        int buffer = GlStateManager._glGenBuffers();
+        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, buffer);
         ByteBuffer data = MemoryUtil.memAlloc(Math.max(4, corners.length * 4));
         data.asFloatBuffer().put(corners);
         GL15.glBufferData(GL15.GL_ARRAY_BUFFER, data, GL15.GL_STATIC_DRAW);
@@ -726,7 +738,7 @@ final class OarFigures {
         GlStateManager._glBindVertexArray(oldVao);
         GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, oldBuffer);
         BufferUploader.invalidate();
-        return new Model(vao, corners.length / 12);
+        return new Model(vao, buffer, corners.length / 12);
     }
 
     private static final String VERTEX = """

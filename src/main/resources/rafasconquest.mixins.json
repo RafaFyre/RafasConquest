@@ -18,7 +18,9 @@
     "SablePhysicsTimingMixin",
     "SableInhabitChunkMixin",
     "SableStorageSyncMixin",
-    "SableRemovedBodyMixin"
+    "SableRemovedBodyMixin",
+    "ShellOwnShipMixin",
+    "EntityAirborneChunkMixin"
   ],
   "client": [
     "ClientChunkWindowMixin",

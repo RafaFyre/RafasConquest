@@ -36,6 +36,11 @@ final class AirTurrets {
     static final double ARC = Math.toRadians(150);
     /** How hard a turret's turn closes on where it should point (per second, of the angle left). */
     private static final double GAIN = 2;
+    /**
+     * An autocannon turret's (the user's, 2026-11-28: fast and close enough to track missiles): its card's turn rate
+     * times {@link #AUTO_TURN}, closing on its mark {@link #AUTO_GAIN} times a second.
+     */
+    private static final double AUTO_TURN = 4, AUTO_GAIN = 10;
 
     static final class Turret {
         final UUID hull;
@@ -214,10 +219,13 @@ final class AirTurrets {
         double shipYaw = yaw(hull.logicalPose().orientation());
         double rel = wrap(yaw(self.logicalPose().orientation()) - shipYaw);
         double want = rel; // unmanned, it stands as it is
+        // A captain's turret turns to their aim crewed or not, all the way round on a ship whose guns bear all round.
+        boolean captain = AirshipLink.captained(t.hull);
+        double arc = captain && craft != null && craft.card.arc >= 360 ? Math.PI : ARC;
         double left = t.lead == null ? Double.NaN : BigGuns.turnLeft(t.lead, self.logicalPose().orientation());
         if (!Double.isNaN(left)) {
-            want = clamp(wrap(rel + left), ARC); // onto its lead gun's own solved shot, which only lays its elevation
-        } else if (t.lead != null && BigGuns.manned(t.lead)) {
+            want = clamp(wrap(rel + left), arc); // onto its lead gun's own solved shot, which only lays its elevation
+        } else if (captain || t.lead != null && BigGuns.manned(t.lead)) {
             Vec3 mark = BigGuns.airMark(t.lead); // its gun on a fighter or missile: the turret swings to it
             if (mark == null) {
                 mark = BigGuns.mark(level, t.hull);
@@ -229,10 +237,11 @@ final class AirTurrets {
                 want = 0; // nothing to fire on: back to rest
             } else {
                 Vector3d at = self.logicalPose().transformPosition(onSelf, new Vector3d());
-                want = clamp(wrap(Math.atan2(mark.x - at.x, mark.z - at.z) - t.restYaw - shipYaw), ARC);
+                want = clamp(wrap(Math.atan2(mark.x - at.x, mark.z - at.z) - t.restYaw - shipYaw), arc);
             }
         }
-        double rate = clamp(wrap(want - rel) * GAIN, t.turn);
+        boolean auto = BigGuns.auto(t.lead);
+        double rate = clamp(wrap(want - rel) * (auto ? AUTO_GAIN : GAIN), auto ? t.turn * AUTO_TURN : t.turn);
         seen++;
         if (!Double.isNaN(left)) {
             onShot++;

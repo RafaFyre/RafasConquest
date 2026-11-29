@@ -63,6 +63,8 @@ public final class AirCard {
      */
     public double groundDamage = 0, groundReload = 10;
     public int groundShells = 1;
+    /** Rounds each of its big cannons holds (HighFleet's magazine, the user's 2026-11-29); its autocannons hold BigGuns.MAGAZINE. */
+    public int magazine = 1;
     public boolean drops;
     /** The ship card ({@code units/ships}) whose hull it is built from as a real Sable craft near players; "" stays a figure. */
     public String hull = "";

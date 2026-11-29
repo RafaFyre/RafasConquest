@@ -27,7 +27,7 @@ public final class LevititeHud {
     private static final boolean[] HELD = new boolean[4];
 
     /** {@code bit} the tick key {@code key} goes down, else 0: acted on once a press. */
-    private static int press(Minecraft mc, int key, int slot, int bit) {
+    static int press(Minecraft mc, int key, int slot, int bit) {
         boolean down = InputConstants.isKeyDown(mc.getWindow().getWindow(), key);
         boolean pressed = down && !HELD[slot];
         HELD[slot] = down;
@@ -41,6 +41,18 @@ public final class LevititeHud {
         helm = state;
         if (!state.flying()) {
             sentKeys = -1;
+        }
+        CaptainMode.helmState(state);
+    }
+
+    /** In Levitite Captain Mode the fog stands back past the ship, however far off the camera is. */
+    @SubscribeEvent
+    public static void onFog(net.neoforged.neoforge.client.event.ViewportEvent.RenderFog event) {
+        float off = (float) CaptainMode.radius();
+        if (off > 0 && event.getMode() == net.minecraft.client.renderer.FogRenderer.FogMode.FOG_TERRAIN) {
+            event.setNearPlaneDistance(Math.max(event.getNearPlaneDistance(), off + 200));
+            event.setFarPlaneDistance(Math.max(event.getFarPlaneDistance(), off + 400));
+            event.setCanceled(true);
         }
     }
 
@@ -94,7 +106,7 @@ public final class LevititeHud {
             keys |= press(mc, org.lwjgl.glfw.GLFW.GLFW_KEY_F, 2, LevititeHelm.FLARE);
             keys |= press(mc, org.lwjgl.glfw.GLFW.GLFW_KEY_C, 3, LevititeHelm.AA);
         }
-        if (keys != sentKeys || ++sinceSent >= 20) {
+        if (!CaptainMode.active() && (keys != sentKeys || ++sinceSent >= 20)) { // Captain Mode sends its own
             LevititeNet.helmKeys(keys);
             sentKeys = keys & ~LevititeHelm.PRESSES;
             sinceSent = 0;

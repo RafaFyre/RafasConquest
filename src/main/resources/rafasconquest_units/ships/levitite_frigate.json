@@ -1,1 +1,1 @@
-{"name": "Levitite Frigate", "type": "gunship", "propulsion": "steam", "length": 69, "width": 21, "deck": 4, "speed": 4, "lanes": 0, "battle": "", "hull": "", "merchant": ""}
+{"name": "Karvel V1", "type": "gunship", "propulsion": "steam", "length": 63, "width": 36, "deck": 4, "speed": 4, "lanes": 0, "battle": "", "hull": "karvel_v1.nbt", "merchant": ""}

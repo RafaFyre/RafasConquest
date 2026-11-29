@@ -43,6 +43,31 @@ class RoundFlightTest {
         assertFalse(RoundFlight.breaks(-1, 10));
     }
 
+    /** A launch worked out exactly lands its shot, flown tick by tick, on its mark: up, down, near and far; none past reach. */
+    @Test
+    void anExactLaunchLandsOnItsMark() {
+        double fall = 0.05;
+        double[][] marks = {{300, 0, 40}, {1500, -200, -900}, {60, 80, 10}, {2400, 50, 0}};
+        for (double[] m : marks) {
+            double speed = Math.max(4, Math.sqrt(Math.hypot(m[0], m[2]) * fall) * 1.6);
+            double[] l = RoundFlight.launch(0, 0, 0, m[0], m[1], m[2], speed, fall);
+            assertTrue(l != null, "out of reach: " + java.util.Arrays.toString(m));
+            double[] r = {0, 0, 0, l[0], l[1], l[2]};
+            int ticks = (int) Math.round(l[3]);
+            for (int t = 0; t < ticks; t++) {
+                step(r, -fall);
+            }
+            // within a tick's travel of the mark, as a step lands short or past
+            double miss = Math.sqrt(Math.pow(r[0] - m[0], 2) + Math.pow(r[1] - m[1], 2) + Math.pow(r[2] - m[2], 2));
+            assertTrue(miss <= speed, "missed by " + miss + " at " + java.util.Arrays.toString(m));
+        }
+        assertTrue(RoundFlight.launch(0, 0, 0, 5000, 0, 0, 4, fall) == null, "past its reach");
+    }
+
+    private static void step(double[] r, double gravity) {
+        RoundFlight.step(r, gravity, 0);
+    }
+
     /** A flak burst hurts fully at its middle, half at half its reach, nothing past it. */
     @Test
     void aBurstFadesToItsReach() {

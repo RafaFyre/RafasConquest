@@ -24,7 +24,7 @@ public final class Missiles {
     public enum Kind { HEAT, AA }
 
     /** Seconds on the rail, top speeds (blocks a second), acceleration, turn (radians a second), and fuel (seconds). */
-    public static final double RAIL = 1.2, HEAT_SPEED = 90, AA_SPEED = 130, ACCEL = 120, HEAT_TURN = 1.6, AA_TURN = 3.5;
+    public static final double RAIL = 1.2, HEAT_SPEED = 117, AA_SPEED = 169, ACCEL = 120, HEAT_TURN = 1.6, AA_TURN = 3.5;
     /** How far (blocks) a ship launches a heat-seeker at its target (the user's, 2026-11-26). */
     public static final double RANGE = 2000;
     /** Fuel enough to fly {@link #RANGE} at a heat-seeker's speed, and some to turn after its target. */
