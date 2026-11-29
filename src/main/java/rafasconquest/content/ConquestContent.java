@@ -129,6 +129,14 @@ public final class ConquestContent {
     /** Raw levitite, mined from the ore; Create crushes it to dust, which mixes into Aeronautics' levitite blend. */
     public static final DeferredHolder<Item, Item> RAW_LEVITITE = ITEMS.register("raw_levitite", () -> new Item(new Item.Properties()));
     public static final DeferredHolder<Item, Item> LEVITITE_DUST = ITEMS.register("levitite_dust", () -> new Item(new Item.Properties()));
+    /** A treasury: right-click for your own bank account and to pay the city it stands in ({@link rafasconquest.peerage.Treasury}). */
+    public static final DeferredHolder<Block, Block> TREASURY = BLOCKS.register("treasury",
+            () -> new TreasuryBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK)));
+    public static final DeferredHolder<Item, Item> TREASURY_ITEM = ITEMS.register("treasury",
+            () -> new BlockItem(TREASURY.get(), new Item.Properties()));
+    /** The coins, cheapest first: copper, silver, gold, platinum ({@link rafasconquest.peerage.Coins}). */
+    public static final java.util.List<DeferredHolder<Item, Item>> COINS = java.util.stream.Stream.of("copper_coin", "silver_coin", "gold_coin", "platinum_coin")
+            .map(name -> ITEMS.register(name, () -> new Item(new Item.Properties()))).toList();
     /** The Grand Strategy table: the player's fief over the world map. */
     public static final DeferredHolder<Block, Block> GRAND_STRATEGY = BLOCKS.register("grand_strategy",
             () -> new GrandStrategyBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CARTOGRAPHY_TABLE)));
@@ -332,6 +340,8 @@ public final class ConquestContent {
                 output.accept(AUTOCANNON_TURRET.get());
                 output.accept(MISSILE.get());
                 output.accept(JET.get());
+                output.accept(TREASURY_ITEM.get());
+                COINS.forEach(c -> output.accept(c.get()));
                 output.accept(GRAND_STRATEGY_ITEM.get());
                 output.accept(STRATEGY_BOARD_ITEM.get());
                 output.accept(GRAVEL_SLAB_ITEM.get());

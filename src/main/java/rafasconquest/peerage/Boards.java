@@ -87,7 +87,7 @@ public final class Boards {
     private static Entry entry(Quest q, Peerage.Peer peer) {
         Peerage.Taken taken = peer.taken(q.id());
         String state = taken != null ? (taken.ready() ? "ready" : "taken") : peer.read.containsKey(q.id()) ? "read" : "new";
-        String reward = q.emeralds() + " emeralds" + (q.renown() > 0 ? ", " + q.renown() + " " + (q.ladder() == Quest.Ladder.NOBLE ? "noble"
+        String reward = Coins.describe((long) q.emeralds() * Coins.PER_EMERALD) + (q.renown() > 0 ? ", " + q.renown() + " " + (q.ladder() == Quest.Ladder.NOBLE ? "noble"
                 : "military") + " renown" : "");
         String giver = q.giver() == Quest.BOARD ? "Posted here" : q.giverName();
         return new Entry(q.id(), q.title(), giver, q.giverX(), q.giverZ(), reward, state, q.giver() == Quest.BOARD);

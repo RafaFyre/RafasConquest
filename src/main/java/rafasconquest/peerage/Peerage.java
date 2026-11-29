@@ -58,6 +58,8 @@ public final class Peerage extends SavedData {
         public int liege = -1;
         /** The character whose place they took (-1: none): that character's traits and bonds are the player's. */
         public int persona = -1;
+        /** Their own bank account, in copper ({@link Treasury}). */
+        public long bank;
         public final Set<Integer> known = new HashSet<>();
         /** The characters sworn to them as vassals. */
         public final Set<Integer> vassals = new HashSet<>();
@@ -222,6 +224,7 @@ public final class Peerage extends SavedData {
             t.putInt("hold", p.hold);
             t.putInt("liege", p.liege);
             t.putInt("persona", p.persona);
+            t.putLong("bank", p.bank);
             t.putIntArray("known", p.known.stream().mapToInt(Integer::intValue).toArray());
             t.putIntArray("vassals", p.vassals.stream().mapToInt(Integer::intValue).toArray());
             CompoundTag retinue = new CompoundTag();
@@ -286,6 +289,7 @@ public final class Peerage extends SavedData {
             p.hold = t.getInt("hold");
             p.liege = t.getInt("liege");
             p.persona = t.contains("persona") ? t.getInt("persona") : -1; // older saves have none
+            p.bank = t.getLong("bank");
             for (int v : t.getIntArray("vassals")) {
                 p.vassals.add(v);
             }

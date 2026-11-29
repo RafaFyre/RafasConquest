@@ -15,6 +15,11 @@ import java.util.TreeMap;
  * the shipped butchered_pig.toml for the fields), and how each city group feels about a judgement.
  */
 public final class CourtIssues {
+    /** Each group's zeitgeists ({@link #KEYS} index). */
+    public static Set<String> zeitgeists(int group) {
+        return ZEITGEISTS.get(group);
+    }
+
     /** The city groups' keys, in {@link rafasconquest.people.CityFactions#ALL}'s order. */
     public static final List<String> KEYS = List.of("peasantry", "merchant_guilds", "great_houses", "artificers", "learned", "hedgefolk",
             "banks", "chartered_company", "schools_of_progress", "gun_barons", "shield_oath", "faith_chapter", "culture_roots",

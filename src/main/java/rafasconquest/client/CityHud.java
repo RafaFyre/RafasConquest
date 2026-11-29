@@ -97,6 +97,8 @@ final class CityHud {
     private Runnable map;
     private Runnable court;
     private Runnable ideas;
+    private Runnable treasury;
+    private Runnable goods;
     private IntConsumer faction;
     private CityFactions.Lineup lineup;
     /** The server's word on the player's own city, or null (another's city: demo values). */
@@ -155,7 +157,7 @@ final class CityHud {
 
     /** The whole HUD on a window-sized image; returns its hover spots in reference units. */
     static List<Spot> paint(BufferedImage img, String name, String date, long day, Runnable back, @Nullable int[] res, int capacity, int busy, Runnable flatten, Runnable districts, Runnable roads,
-                            Runnable specials, Runnable map, Runnable court, Runnable ideas, CityFactions.Lineup lineup, IntConsumer faction, @Nullable rafasconquest.net.ConquestNetwork.CityState st) {
+                            Runnable specials, Runnable map, Runnable court, Runnable ideas, Runnable treasury, Runnable goods, CityFactions.Lineup lineup, IntConsumer faction, @Nullable rafasconquest.net.ConquestNetwork.CityState st) {
         float s = img.getWidth() / REF_W;
         float refH = img.getHeight() / s;
         // Shapes on a coarse layer, unsmoothed, so they show pixelated; text (and the buttons, each its own 32×32) sharp over them.
@@ -177,6 +179,8 @@ final class CityHud {
         hud.map = map;
         hud.court = court;
         hud.ideas = ideas;
+        hud.treasury = treasury;
+        hud.goods = goods;
         hud.faction = faction;
         hud.lineup = lineup;
         hud.st = st;
@@ -249,13 +253,16 @@ final class CityHud {
         dots(16, 31, 70, 6);
         stat(94, 23, "workers", res == null ? "-" : (res[Resource.WORKERS.ordinal()] - busy) + "/" + res[Resource.WORKERS.ordinal()], 17, TEXT,
                 "Workers", "Free of all the city's workers; flattening holds " + CityStock.FLATTEN_WORKERS + " a plate until it is flat", null);
-        stat(554, 23, "stamps", amount(Resource.GOLD), 17, TEXT, "Gold", "The city's money: pays for flattening, districts and research", null);
-        stat(628, 23, "prefabs", amount(Resource.RAW), 17, TEXT, "Raw materials", "Needed to build districts", null);
+        stat(554, 23, "stamps", amount(Resource.GOLD), 17, TEXT, "Gold", "The city's money: pays for flattening, districts and research",
+                st == null ? null : "Treasury " + rafasconquest.peerage.Coins.describe((long) st.res()[Resource.GOLD.ordinal()] * rafasconquest.peerage.Coins.GOLD + st.copper())
+                        + "; upkeep " + st.upkeep() + " gold each morning", treasury);
+        stat(628, 23, "prefabs", amount(Resource.RAW), 17, TEXT, "Raw materials", "Needed to build districts", goodsLine(Resource.RAW), goods);
 
         // Needs (output minus demand, with a bar), then guards and teams.
-        stat(1250, 23, "house", amount(Resource.HOUSING), 17, TEXT, "Housing", "Homes for the city's people", null);
-        stat(1318, 23, "food", amount(Resource.FOOD), 17, TEXT, "Food", "The city's food store", null);
-        stat(1392, 23, "goods", amount(Resource.LUXURY), 17, TEXT, "Luxury goods", "The city's store of luxury goods", null);
+        stat(1250, 23, "house", amount(Resource.HOUSING), 17, TEXT, "Housing", "Homes for the city's people: the city grows into them while its people live well; each housing plate adds " + CityStock.HOMES, null);
+        float e = stat(1318, 23, "food", amount(Resource.FOOD), 17, TEXT, "Food", "The city's food store", goodsLine(Resource.FOOD), goods);
+        e = stat(e + 14, 23, "goods", amount(Resource.LUXURY), 17, TEXT, "Luxury goods", "The city's store of luxury goods", goodsLine(Resource.LUXURY), goods);
+        stat(e + 14, 23, "materials", amount(Resource.HIGH_GRADE), 17, TEXT, "High grade materials", "The city's store of worked goods", goodsLine(Resource.HIGH_GRADE), goods);
         stat(1736, 23, "guard", "52", 17, TEXT, "Guard squads", "Cut crime and put down protests; raised at watchtowers", null);
         stat(1802, 23, "teams", "15", 17, TEXT, "Frostland teams", "Scouts for expeditions and outposts; logistics districts train them", null);
 
@@ -365,6 +372,7 @@ final class CityHud {
                     mutedLine(lineup.group(i).about()), mutedLine("Relations: " + (st == null ? lineup.group(i).relation() : rafasconquest.peerage.CityApproval.relation(st.approval()[lineup.groups()[i]])
                             + " (approval " + st.approval()[lineup.groups()[i]] + " of 100)")),
                     mutedLine("Fervour: " + fervour + " of 3 diamonds; far from content either way, they grow fervent"), mutedLine(st == null ? SAMPLE : lineup.shares()[i] + "% of the city"),
+                    mutedLine(st == null ? SAMPLE : solLine(rafasconquest.peerage.Pops.sol(lineup.groups()[i], st.sol()))),
                     Component.literal("Click: their faction's poster").withColor(0xE0B040)), () -> faction.accept(f)));
         }
 
@@ -469,6 +477,28 @@ final class CityHud {
         ringButton(1617, b(1080), 31, "tree", "Idea Tree (R)", "The ideas this city researches, each done one of two ways its factions argue over", ideas);
     }
 
+    /** "Standard of living: 6.5 of 10" from tenths, or why there is none yet. */
+    private static String solLine(int tenths) {
+        return tenths < 0 ? "Standard of living: none yet (no one, or no morning since)"
+                : "Standard of living: " + tenths / 10 + "." + tenths % 10 + " of 10; 7+ pleases them each morning, under 4 angers them";
+    }
+
+    /** The goods kept toward group {@code r}, as "Grain 100, Fish 20 …", or null for another's city. */
+    @Nullable
+    private String goodsLine(Resource r) {
+        if (st == null) {
+            return null;
+        }
+        List<String> parts = new ArrayList<>();
+        for (CityStock.Good gd : CityStock.Good.values()) {
+            if (gd.group == r) {
+                int d = gd.ordinal() < st.daily().length ? st.daily()[gd.ordinal()] : 0;
+                parts.add(gd.label + " " + st.goods()[gd.ordinal()] + (d == 0 ? "" : " (" + (d > 0 ? "+" : "") + d + " a day)"));
+            }
+        }
+        return String.join(", ", parts);
+    }
+
     private String amount(Resource r) {
         return res == null ? "-" : res[r.ordinal()] + (r.stored ? "/" + capacity : "");
     }
@@ -528,6 +558,11 @@ final class CityHud {
 
     /** One figure: its glyph and its value. Returns the x after it. */
     private float stat(float x, float base, String glyph, String value, float size, Color colour, String name, String detail, @Nullable String extra) {
+        return stat(x, base, glyph, value, size, colour, name, detail, extra, null);
+    }
+
+    private float stat(float x, float base, String glyph, String value, float size, Color colour, String name, String detail, @Nullable String extra,
+                       @Nullable Runnable click) {
         icon(glyph, x + 8, base - size * 0.34F, size * 0.95F, colour.getRed() < 120 ? colour : ICON);
         float end = text(value, x + 21, base, size, false, colour);
         List<Component> tip = new ArrayList<>(List.of(Component.literal(name), mutedLine(detail)));
@@ -535,7 +570,10 @@ final class CityHud {
             tip.add(mutedLine(extra));
         }
         tip.add(mutedLine(SAMPLE));
-        spots.add(new Spot(x - 2, base - size - 2, end - x + 6, size + 12, tip, null));
+        if (click != null) {
+            tip.add(Component.literal("Click: " + (glyph.equals("stamps") ? "the treasury" : "the city's goods")).withColor(0xE0B040));
+        }
+        spots.add(new Spot(x - 2, base - size - 2, end - x + 6, size + 12, tip, click));
         return end;
     }
 

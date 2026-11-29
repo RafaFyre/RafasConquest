@@ -285,27 +285,32 @@ public final class Wars {
         return true;
     }
 
-    /** One lord pays another: an online player's emeralds go or come; characters' purses are only told of. */
+    /**
+     * One lord pays another, a silver for each of the old emeralds: a player pays from their bank account, then from
+     * the coins they carry, and is paid into their account (online or not); characters' purses are only told of.
+     */
     static void pay(MinecraftServer server, Feud.Lord from, Feud.Lord to, int emeralds) {
-        // shortcut: an offline player neither pays nor is paid; upgrade when the mod has its own currency, kept per lord.
+        long copper = (long) emeralds * rafasconquest.peerage.Coins.PER_EMERALD;
+        rafasconquest.peerage.Peerage peerage = rafasconquest.peerage.Peerage.get(server);
         if (from.isPlayer()) {
+            rafasconquest.peerage.Peerage.Peer peer = peerage.of(from.player());
+            long paid = Math.min(copper, peer.bank);
+            peer.bank -= paid;
             ServerPlayer p = server.getPlayerList().getPlayer(from.player());
             if (p != null) {
-                int paid = p.getInventory().clearOrCountMatchingItems(s -> s.is(net.minecraft.world.item.Items.EMERALD), emeralds,
-                        p.inventoryMenu.getCraftSlots());
-                p.sendSystemMessage(Component.literal(say("feud.paid", "count", paid)).withStyle(ChatFormatting.GOLD));
+                paid += rafasconquest.peerage.Coins.take(p, copper - paid);
+                p.sendSystemMessage(Component.literal("You paid " + rafasconquest.peerage.Coins.describe(paid) + " in your feud.").withStyle(ChatFormatting.GOLD));
             }
         }
         if (to.isPlayer()) {
+            peerage.of(to.player()).bank += copper;
             ServerPlayer p = server.getPlayerList().getPlayer(to.player());
             if (p != null) {
-                net.minecraft.world.item.ItemStack stack = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD, emeralds);
-                if (!p.getInventory().add(stack)) {
-                    p.drop(stack, false);
-                }
-                p.sendSystemMessage(Component.literal(say("feud.was_paid", "count", emeralds)).withStyle(ChatFormatting.GOLD));
+                p.sendSystemMessage(Component.literal("You were paid " + rafasconquest.peerage.Coins.describe(copper) + " in your feud, into your bank account.")
+                        .withStyle(ChatFormatting.GOLD));
             }
         }
+        peerage.changed();
     }
 
     /** The way from the attacker's side of a battle toward the defender's: from their capital toward the site. */

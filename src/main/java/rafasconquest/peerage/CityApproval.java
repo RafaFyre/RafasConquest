@@ -47,9 +47,38 @@ public final class CityApproval {
         return CityFactions.lineup(c, ""); // only its groups and shares are used, which do not hang on the name
     }
 
+    /**
+     * The lineup with its shares from the city's people by community ({@link CityStock.Stock#people}): a community
+     * counts its own, a faction those of the communities holding one of its zeitgeists. The lineup's own (demo) shares
+     * while the city has no one.
+     */
+    public static CityFactions.Lineup shares(CityFactions.Lineup l, int[] people) {
+        int[] weights = new int[l.size()];
+        long total = 0;
+        for (int i = 0; i < l.size(); i++) {
+            int g = l.groups()[i];
+            for (int k = 0; k < people.length; k++) {
+                if (k == g || g >= people.length && CourtIssues.zeitgeists(g).containsAll(CourtIssues.zeitgeists(k))) {
+                    weights[i] += people[k];
+                }
+            }
+            total += weights[i];
+        }
+        if (total == 0) {
+            return l;
+        }
+        int[] shares = new int[l.size()];
+        int left = 100;
+        for (int i = 0; i < l.size(); i++) {
+            shares[i] = i == l.size() - 1 ? left : (int) Math.round(100.0 * weights[i] / total);
+            left -= shares[i];
+        }
+        return new CityFactions.Lineup(l.province(), l.city(), l.groups(), l.names(), l.dyes(), shares, l.colour());
+    }
+
     /** Approval weighted by the city's shares, 0 to 100. */
     static int trust(SeatCities.City c, CityStock.Stock s) {
-        CityFactions.Lineup l = lineup(c);
+        CityFactions.Lineup l = shares(lineup(c), s.people(c));
         int sum = 0;
         int weight = 0;
         for (int i = 0; i < l.size(); i++) {
@@ -61,7 +90,7 @@ public final class CityApproval {
 
     /** How full the city's tension is, 0 to 100: low trust, and the fervour of its displeased groups by their share. */
     static int tension(SeatCities.City c, CityStock.Stock s) {
-        CityFactions.Lineup l = lineup(c);
+        CityFactions.Lineup l = shares(lineup(c), s.people(c));
         float t = Math.max(0, 50 - trust(c, s)) * 2;
         for (int i = 0; i < l.size(); i++) {
             int g = l.groups()[i];
