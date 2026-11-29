@@ -535,7 +535,7 @@ public final class DistantArmyRenderer {
                 OarFigures.hull(DistantShips.hullKey(parts), parts, ship, x, y, z, scale, lit);
                 OarFigures.far(ship, parts, x, y, z, scale, lit, partialTick);
                 if (ship.want() != null && ship.want().key() instanceof Integer id) {
-                    OarFigures.farGuns(ship, x, y, z, scale, lit, ArrowVolleys.aim(id)); // its deck guns laid at what it shoots
+                    OarFigures.farGuns(ship, id, x, y, z, scale, lit, ArrowVolleys.aim(id)); // its deck guns laid at what it shoots
                 }
             } else { // too far for its tilt or bob to show
                 ShipSprite sprite = new ShipSprite(ship.size().length, ship.warship());

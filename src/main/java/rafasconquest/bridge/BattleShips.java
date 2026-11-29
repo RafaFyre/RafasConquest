@@ -519,6 +519,13 @@ final class BattleShips {
             wantX += away.x; // going ahead, it turns away from those of its own side it would foul
             wantZ += away.z;
         }
+        double giveWay = 1;
+        double[] yielding = h.airship() && !there && !astern ? giveWay(me, h, sailing) : null;
+        if (yielding != null) {
+            wantX += yielding[0];
+            wantZ += yielding[1];
+            giveWay = yielding[2];
+        }
         boolean sails = h.hull().propulsion == SeaLanes.Propulsion.SAIL;
         if (sails && !there && !astern) { // no closer to the wind than close-hauled, as FieldBattle.sail
             double length = Math.max(1e-9, Math.hypot(wantX, wantZ));
@@ -531,7 +538,7 @@ final class BattleShips {
         if (sails && pace > 0) {
             pace *= rafasconquest.battle.Wind.pace(me.dirX(), me.dirZ(), h.wind());
         }
-        pace = astern ? -pace : pace;
+        pace = (astern ? -pace : pace) * giveWay;
         if (Ramming.turnFouls(me, off, others)) {
             pace = -h.speed() / 2; // no room to come round: astern, straight, until there is
             off = 0;
@@ -572,6 +579,51 @@ final class BattleShips {
             z += hull.z();
         }
         return new double[]{x / group.size(), z / group.size()};
+    }
+
+    /** How far ahead an airship looks for another it would strike, seconds, and how often in that time. */
+    static final double LOOK_SECONDS = 4;
+    private static final int LOOKS = 4;
+    /** Airships whose keels fly at least this far apart pass over and under each other: no need to give way. */
+    static final double PASS_OVER = 16;
+    /** A ship giving way slows to no less than this share of its way, the nearer the strike the slower. */
+    private static final double YIELD_PACE = 0.25;
+
+    /**
+     * Airship {@code h} giving way to another real airship it would strike within {@link #LOOK_SECONDS}, both flying on
+     * as they are (velocity and heading), if that one lies ahead of it: {turnX, turnZ, paceShare}, a turn to its (-z, x)
+     * hand (so two meeting bow to bow both turn the same way and pass side to side) and how much of its way it keeps.
+     * Null with none to give way to: one astern of it gives way instead. The earliest strike counts.
+     */
+    @org.jetbrains.annotations.Nullable
+    private static double[] giveWay(Ramming.Hull me, SableLink.Helm h, Map<Integer, SableLink.Helm> sailing) {
+        double soonest = Double.MAX_VALUE;
+        for (SableLink.Helm o : sailing.values()) {
+            Ramming.Hull other = hulls.get(o.id());
+            if (o.id() == h.id() || other == null || h.lashed().contains(o.id()) || h.hooked().contains(o.id())
+                    || !o.airship() || Math.abs(o.air() - h.air()) >= PASS_OVER) {
+                continue;
+            }
+            if ((other.x() - me.x()) * me.dirX() + (other.z() - me.z()) * me.dirZ() <= 0) {
+                continue; // astern of it: that one gives way
+            }
+            for (int i = 1; i <= LOOKS && i * LOOK_SECONDS / LOOKS < soonest; i++) {
+                double t = i * LOOK_SECONDS / LOOKS;
+                if (Ramming.overlap(ahead(me, t), ahead(other, t), ROOM)) {
+                    soonest = t;
+                    break;
+                }
+            }
+        }
+        if (soonest == Double.MAX_VALUE) {
+            return null;
+        }
+        return new double[]{-me.dirZ(), me.dirX(), YIELD_PACE + (1 - YIELD_PACE) * soonest / LOOK_SECONDS};
+    }
+
+    /** A ship's footprint {@code t} seconds on, flying as it is. */
+    private static Ramming.Hull ahead(Ramming.Hull s, double t) {
+        return new Ramming.Hull(s.x() + s.vx() * t, s.z() + s.vz() * t, s.dirX(), s.dirZ(), s.halfLength(), s.halfBeam(), s.vx(), s.vz());
     }
 
     /** An angle brought to between -pi and pi. */

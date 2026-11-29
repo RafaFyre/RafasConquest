@@ -169,7 +169,8 @@ public final class ArrowVolleys {
                     : Kind.of(arm);
             BattleSounds.Shot sound = kind == Kind.SHELL ? BattleSounds.BIG_CANNON
                     : BattlePlan.Arm.get(arm) == null ? null : BattleSounds.shot(BattlePlan.Arm.get(arm));
-            List<Vec3> guns = archers.afloat() ? guns(archers, target) : List.of();
+            // A far airship's shots leave from its drawn guns' muzzles (OarFigures.farGuns), laid at this target; else its posts.
+            List<Vec3> guns = !archers.afloat() ? List.of() : !OarFigures.muzzles(from[v]).isEmpty() ? OarFigures.muzzles(from[v]) : guns(archers, target);
             List<FormationSnapshot.Sprite> figures = !guns.isEmpty() ? List.of() : archers.afloat() ? rail(archers, target) : archers.layout();
             if (guns.isEmpty() && figures.isEmpty()) {
                 continue;

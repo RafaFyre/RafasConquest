@@ -154,6 +154,8 @@ public final class FieldBlock {
     /** A battle line's leader: the gap between enemy ships it drives through, kept until it is there. */
     @Nullable
     Point wedgeAt;
+    /** A battle line's ship: where it has been, newest last, a point every {@link FieldBattle#TRAIL_STEP}: the one behind flies it. */
+    final java.util.ArrayDeque<Point> trail = new java.util.ArrayDeque<>();
     int lastThreat;
     /** Real soldiers stand for it now (they walk and fight themselves; the battle reads them back each second). */
     boolean live;
@@ -354,6 +356,14 @@ public final class FieldBlock {
     @Nullable
     public FleetRole role() {
         return role;
+    }
+
+    public int battleLine() {
+        return battleLine;
+    }
+
+    public int lineIndex() {
+        return lineIndex;
     }
 
     /** The ship it rides at sea, shared by its unit's blocks ({@link FieldBattle#crew}). */

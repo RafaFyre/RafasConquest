@@ -14,7 +14,8 @@
     "EpicKnightsSlownessMixin",
     "EpicKnightsJoustingMixin",
     "BetterCombatOneHandMixin",
-    "SablePhysicsTimingMixin"
+    "SablePhysicsTimingMixin",
+    "SableRemovedBodyMixin"
   ],
   "client": [
     "ClientChunkWindowMixin",

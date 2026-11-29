@@ -1143,19 +1143,70 @@ public final class FieldBattle {
         return !ships.isEmpty() && afloat.size() * 2 < ships.size();
     }
 
+    /** A battle line ship's trail has a point every this many blocks, and keeps this many (a few ship lengths of it). */
+    static final double TRAIL_STEP = 2;
+    private static final int TRAIL_MOST = 200;
+    /** A line ship closed up on the one ahead makes for this far on along its heading: as slow as it goes without stopping. */
+    static final double EASE_ON = 2; // just past AT_PLACE (1.5)
+
+    /**
+     * The point {@code gap} back along the track ship {@code a} has flown (its trail, from where it is now), and the
+     * heading there toward {@code a}: {x, z, headingX, headingZ}. Null if its trail is shorter than that.
+     */
+    @Nullable
+    static double[] astern(FieldBlock a, double gap) {
+        Point prev = a.pos;
+        double left = gap;
+        for (java.util.Iterator<Point> it = a.trail.descendingIterator(); it.hasNext(); ) {
+            Point p = it.next();
+            double seg = prev.distanceTo(p);
+            if (seg < 1e-6) {
+                continue;
+            }
+            double hx = (prev.x() - p.x()) / seg;
+            double hz = (prev.z() - p.z()) / seg;
+            if (seg >= left) {
+                return new double[]{prev.x() - hx * left, prev.z() - hz * left, hx, hz};
+            }
+            left -= seg;
+            prev = p;
+        }
+        return null;
+    }
+
     /**
      * A battle line's ship: its leader drives through a gap between enemy ships ({@link #wedge}), both broadsides firing
      * at whatever lies abeam ({@link #broadside}, no mark), and comes about to drive through again; the rest follow in
      * line ahead, each in the wake of the ship before it.
      */
     private void sailInLine(FieldBlock b, List<FieldBlock> mates, FieldArmy enemy) {
+        if (b.trail.isEmpty() || b.trail.peekLast().distanceTo(b.pos) >= TRAIL_STEP) {
+            b.trail.addLast(b.pos);
+            if (b.trail.size() > TRAIL_MOST) {
+                b.trail.removeFirst();
+            }
+        }
         int k = mates.indexOf(b);
         if (k > 0) {
             FieldBlock a = mates.get(k - 1);
             double gap = (a.hull.length + b.hull.length) / 2.0 + 10;
-            b.line = a.pos.plus(-a.facingX * gap, -a.facingZ * gap);
-            b.settleX = a.facingX;
-            b.settleZ = a.facingZ;
+            // On the track the ship ahead flew, so it turns where that one turned and never cuts inside its turn.
+            double[] spot = astern(a, gap);
+            if (spot == null) { // that one hasn't flown so far yet: behind it as it heads
+                b.line = a.pos.plus(-a.facingX * gap, -a.facingZ * gap);
+                b.settleX = a.facingX;
+                b.settleZ = a.facingZ;
+            } else {
+                b.line = new Point(spot[0], spot[1]);
+                b.settleX = spot[2];
+                b.settleZ = spot[3];
+            }
+            // Closed up past its place: it eases on along its heading, never backs or comes about in the line.
+            if ((b.line.x() - b.pos.x()) * b.facingX + (b.line.z() - b.pos.z()) * b.facingZ < 0) {
+                b.line = b.pos.plus(b.facingX * EASE_ON, b.facingZ * EASE_ON);
+                b.settleX = b.facingX;
+                b.settleZ = b.facingZ;
+            }
             return;
         }
         b.wedgeAt = pass(b, enemy); // every second: the ships it passes move too

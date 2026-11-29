@@ -396,16 +396,20 @@ final class OarFigures {
 
     /** How far a far airship's deck gun turns from its rest either way, and how far it lays up and down (radians). */
     private static final double GUN_ARC = Math.toRadians(70), GUN_UP = Math.toRadians(35), GUN_DOWN = Math.toRadians(-15);
+    /** How far a far turret turns from its rest either way: all round but over its own stern. */
+    private static final double TURRET_ARC = Math.toRadians(150);
 
     /**
-     * A far airship's deck guns ({@link DistantShips.Far#guns}), drawn as its hull is ({@link #hull}: its middle at
-     * {@code x y z} from the camera, {@code scale} size), each cannon with its mount's cradle and axle turned and laid
-     * at {@code target} (what its formation shoots at, {@link ArrowVolleys#aim}), or at rest with none or out of its arc.
+     * A far airship's deck guns and turrets ({@link DistantShips.Far#guns}, {@link DistantShips.Far#turrets}), drawn as
+     * its hull is ({@link #hull}: its middle at {@code x y z} from the camera, {@code scale} size), turned and laid at
+     * {@code target} (what its formation shoots at, {@link ArrowVolleys#aim}), or at rest with none or out of their arc:
+     * a deck gun's cannon with its mount's cradle and axle; a turret whole about its middle, each gun on it laid.
      * shortcut: laid straight at the target, no allowance for the shell's drop; lay them by Ballistics if it shows.
      */
-    static void farGuns(DistantShips.Far ship, float x, float y, float z, float scale, int light, @org.jetbrains.annotations.Nullable rafasconquest.battle.FormationSnapshot target) {
+    static void farGuns(DistantShips.Far ship, int id, float x, float y, float z, float scale, int light, @org.jetbrains.annotations.Nullable rafasconquest.battle.FormationSnapshot target) {
         java.util.List<DistantShips.Gun> guns = ship.guns();
-        if (guns.isEmpty() || Minecraft.getInstance().level == null || !ready()) {
+        java.util.List<DistantShips.Turret> turrets = ship.turrets();
+        if (guns.isEmpty() && turrets.isEmpty() || Minecraft.getInstance().level == null || !ready()) {
             return;
         }
         Matrix3f hullTurn = new Matrix3f().rotationY((float) ship.yaw()).scale(scale);
@@ -413,28 +417,90 @@ final class OarFigures {
         Vector3d toward = target == null ? null : new Vector3d(target.x() - ship.x(), target.y() - ship.keelY(), target.z() - ship.z())
                 .rotateY(-ship.yaw());
         float lift = y + (float) ship.lift() * scale;
-        Vector3f at = new Vector3f();
+        java.util.List<net.minecraft.world.phys.Vec3> muzzles = new java.util.ArrayList<>();
+        net.minecraft.world.phys.Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         for (DistantShips.Gun g : guns) {
-            double turn = g.rest(), lay = 0;
-            if (toward != null && toward.lengthSquared() > 1) {
-                double want = Math.atan2(toward.x - g.x(), toward.z - g.z());
-                double off = Math.IEEEremainder(want - g.rest(), 2 * Math.PI);
-                if (Math.abs(off) <= GUN_ARC) {
-                    turn = want;
-                    lay = Math.max(GUN_DOWN, Math.min(GUN_UP, Math.atan2(toward.y - (g.y() + 2.5), Math.hypot(toward.x - g.x(), toward.z - g.z()))));
+            double[] aim = aim(toward, g.x(), g.y() + 2.5, g.z(), g.rest(), GUN_ARC);
+            Vector3f muzzle = gun(g.cannon(), hullTurn, x, lift, z, g.x(), g.y(), g.z(), aim[0], aim[1], light);
+            if (aim[0] != g.rest()) { // laid at the target: its shots leave from it
+                muzzles.add(eye.add(muzzle.x / scale, muzzle.y / scale, muzzle.z / scale));
+            }
+        }
+        Vector3f at = new Vector3f();
+        for (DistantShips.Turret t : turrets) {
+            double[] aim = aim(toward, 0, t.floor() + 3.5, t.z(), t.rest(), TURRET_ARC);
+            double swing = aim[0] - t.rest(); // its body, built lying at rest, turns by this
+            hullTurn.transform(at.set(0, t.floor(), t.z()));
+            figure(t.body(), x + at.x, lift + at.y, z + at.z, new Matrix3f(hullTurn).rotateY((float) swing), light);
+            for (DistantShips.Gun g : t.guns()) {
+                // Its mount, carried round the turret's middle as it turns.
+                double sin = Math.sin(swing), cos = Math.cos(swing);
+                double mx = g.x() * cos + g.z() * sin, mz = t.z() - g.x() * sin + g.z() * cos;
+                Vector3f muzzle = gun(g.cannon(), hullTurn, x, lift, z, (float) mx, t.floor() + g.y(), (float) mz, aim[0], aim[1], light);
+                if (aim[0] != t.rest()) {
+                    muzzles.add(eye.add(muzzle.x / scale, muzzle.y / scale, muzzle.z / scale));
                 }
             }
-            Matrix3f top = new Matrix3f(hullTurn).rotateY((float) turn);
-            Matrix3f laid = new Matrix3f(top).rotateX((float) -lay);
-            // The cradle a block over the mount, the axle and cannon about the pivot two over it.
-            hullTurn.transform(at.set(g.x(), g.y() + 1.5F, g.z()));
-            part(BigCannonFigures.ROTATING_MOUNT, x + at.x, lift + at.y, z + at.z, top, light);
-            hullTurn.transform(at.set(g.x(), g.y() + 2.5F, g.z()));
-            float px = x + at.x, py = lift + at.y, pz = z + at.z;
-            part(BigCannonFigures.AXLE, px, py, pz, laid, light);
-            laid.transform(at.set(0, 0.5F, 0)); // the cannon's model stands on its cell's floor: turned about its middle
-            figure(g.cannon(), px - at.x, py - at.y, pz - at.z, laid, light);
         }
+        MUZZLES.put(id, new Muzzles(muzzles, net.minecraft.Util.getMillis()));
+    }
+
+    /** Blocks from a far cannon's pivot to its muzzle: its two barrels' end, as CannonLink lays them. */
+    private static final float MUZZLE_OUT = 2.5F;
+    /** A far ship's drawn muzzles grow stale after this: it has gone, or come near. */
+    private static final long MUZZLES_MILLIS = 1000;
+
+    /** A far airship's guns' muzzles laid at its target, in the world, as last drawn. */
+    private record Muzzles(java.util.List<net.minecraft.world.phys.Vec3> at, long when) {
+    }
+
+    private static final java.util.Map<Integer, Muzzles> MUZZLES = new java.util.HashMap<>();
+
+    /**
+     * Where formation {@code id}'s far airship's guns laid at its target have their muzzles, as drawn lately
+     * ({@link #farGuns}): its shots leave from them ({@link ArrowVolleys}). Empty with none drawn.
+     */
+    static java.util.List<net.minecraft.world.phys.Vec3> muzzles(int id) {
+        Muzzles m = MUZZLES.get(id);
+        if (m == null || net.minecraft.Util.getMillis() - m.when() > MUZZLES_MILLIS) {
+            MUZZLES.remove(id);
+            return java.util.List.of();
+        }
+        return m.at();
+    }
+
+    /**
+     * {turn, lay}: the heading (as a ship's, in the hull's frame) and elevation from (px, py, pz) to {@code toward}, or
+     * {rest, 0} with no target or one more than {@code arc} from rest.
+     */
+    private static double[] aim(@org.jetbrains.annotations.Nullable Vector3d toward, double px, double py, double pz, double rest, double arc) {
+        if (toward == null || toward.lengthSquared() <= 1) {
+            return new double[]{rest, 0};
+        }
+        double want = Math.atan2(toward.x - px, toward.z - pz);
+        if (Math.abs(Math.IEEEremainder(want - rest, 2 * Math.PI)) > arc) {
+            return new double[]{rest, 0};
+        }
+        return new double[]{want, Math.max(GUN_DOWN, Math.min(GUN_UP, Math.atan2(toward.y - py, Math.hypot(toward.x - px, toward.z - pz))))};
+    }
+
+    /**
+     * One far gun on its mount at (mx, my, mz) in its hull's frame (turned by {@code hullTurn}, its middle at {@code x y z}
+     * from the camera): the cradle a block over the mount turned to {@code turn}, the axle and {@code cannon} about the
+     * pivot two over it, turned and laid {@code lay} up. Its muzzle, from the camera as drawn.
+     */
+    private static Vector3f gun(java.util.List<ShipHulls.Part> cannon, Matrix3f hullTurn, float x, float y, float z, float mx, float my, float mz,
+                            double turn, double lay, int light) {
+        Matrix3f top = new Matrix3f(hullTurn).rotateY((float) turn);
+        Matrix3f laid = new Matrix3f(top).rotateX((float) -lay);
+        Vector3f at = hullTurn.transform(new Vector3f(mx, my + 1.5F, mz));
+        part(BigCannonFigures.ROTATING_MOUNT, x + at.x, y + at.y, z + at.z, top, light);
+        hullTurn.transform(at.set(mx, my + 2.5F, mz));
+        float px = x + at.x, py = y + at.y, pz = z + at.z;
+        part(BigCannonFigures.AXLE, px, py, pz, laid, light);
+        laid.transform(at.set(0, 0.5F, 0)); // the cannon's model stands on its cell's floor: turned about its middle
+        figure(cannon, px - at.x, py - at.y, pz - at.z, laid, light);
+        return laid.transform(at.set(0, 0, MUZZLE_OUT)).add(px, py, pz);
     }
 
     private static double phase(Minecraft mc, float partialTick) {
