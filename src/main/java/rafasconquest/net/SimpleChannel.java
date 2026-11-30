@@ -136,8 +136,10 @@ final class SimpleChannel {
 
         void add() {
             Entry<T> entry = new Entry<>(id, direction, encoder, decoder, handler);
-            byType.put(type, entry);
-            byId.put(id, entry);
+            // merged branches once both took 77/78; fail at startup, not as a client decode error
+            if (byId.putIfAbsent(id, entry) != null || byType.putIfAbsent(type, entry) != null) {
+                throw new IllegalStateException("Message id " + id + " or type " + type.getName() + " registered twice");
+            }
         }
     }
 }

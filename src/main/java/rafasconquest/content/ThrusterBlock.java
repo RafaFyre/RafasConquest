@@ -29,6 +29,17 @@ public class ThrusterBlock extends DirectionalBlock {
         builder.add(FACING);
     }
 
+    // DirectionalBlock doesn't turn FACING itself: without these a turned hand-built hull's thrusters fire into the hull
+    @Override
+    protected BlockState rotate(BlockState state, net.minecraft.world.level.block.Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    protected BlockState mirror(BlockState state, net.minecraft.world.level.block.Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
+
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         return defaultBlockState().setValue(FACING, context.getClickedFace());

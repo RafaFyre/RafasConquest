@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DialogueTest {
     /** A call that says a line, and its key (and the other key, when the key is chosen by a ternary). */
     private static final Pattern CALL = Pattern.compile(
-            "(Dialogue\\.say|Dialogue\\.line|Wars\\.say|Politics\\.say|(?<![\\w.])say|(?<![\\w.])t)\\(([^\"\\n;]*?)\"([a-z_.]+)\"(\\s*:\\s*\"([a-z_.]+)\")?");
+            "(Dialogue\\.say|Dialogue\\.line|Wars\\.say|Politics\\.say|(?<![\\w.])say|(?<![\\w.])t)\\(([^\",\\n;]*?)\"([a-z_.]+)\"(\\s*:\\s*\"([a-z_.]+)\")?");
     /** Where a bare say(...) adds its file's prefix (WarCouncil's own say(...) is its speaker's line, its t(...) the text). */
     private static final Map<String, String> BARE = Map.of("RecruitsBattle.java", "battle.",
             "FieldBattle.java", "battle.", "Wars.java", "wars.", "Politics.java", "chronicle.");

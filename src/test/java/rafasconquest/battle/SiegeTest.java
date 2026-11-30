@@ -259,7 +259,7 @@ class SiegeTest {
             breached |= siege.breach() != null;
             inside |= battle.army(0).blocks().stream().anyMatch(b -> b.alive() > 0 && siege.region(b.pos()) == Siege.Region.IN);
         }
-        assertTrue(breached, "the trebuchets never broke the wall: " + (battle.outcome() == null ? "no end" : battle.outcome().result() + " at " + battle.outcome().seconds()) + ", train " + battle.army(0).blocks().stream().filter(b -> b.arm() == Arm.ENGINES).map(b -> b.machine() + " " + b.arrows + " at " + Math.round(b.pos().distanceTo(siege.battered()))).toList());
+        assertTrue(breached, "the trebuchets never broke the wall: " + (battle.outcome() == null ? "no end" : battle.outcome().result() + " at " + battle.outcome().seconds()) + ", train " + battle.army(0).blocks().stream().filter(b -> b.arm().engine()).map(b -> b.machine() + " " + b.arrows + " at " + Math.round(b.pos().distanceTo(siege.battered()))).toList());
         assertTrue(inside, "nobody went in through the breach");
         assertEquals(0, battle.outcome().winner(), battle.outcome().result());
     }

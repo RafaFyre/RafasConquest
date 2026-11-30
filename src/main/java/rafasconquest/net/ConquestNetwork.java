@@ -553,7 +553,7 @@ public final class ConquestNetwork {
                     }
                 })
                 .add();
-        CHANNEL.messageBuilder(TreasuryView.class, 77, NetworkDirection.PLAY_TO_CLIENT)
+        CHANNEL.messageBuilder(TreasuryView.class, 81, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {
                     b.writeInt(m.province());
                     b.writeUtf(m.name());
@@ -563,7 +563,7 @@ public final class ConquestNetwork {
                 .decoder(b -> new TreasuryView(b.readInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readVarLong(), b.readLong()))
                 .consumerMainThread((m, c) -> rafasconquest.client.TreasuryScreen.show(m))
                 .add();
-        CHANNEL.messageBuilder(TreasuryAct.class, 78, NetworkDirection.PLAY_TO_SERVER)
+        CHANNEL.messageBuilder(TreasuryAct.class, 82, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> b.writeInt(m.province()).writeChar(m.action()).writeVarLong(m.copper()))
                 .decoder(b -> new TreasuryAct(b.readInt(), b.readChar(), b.readVarLong()))
                 .consumerMainThread((m, c) -> {

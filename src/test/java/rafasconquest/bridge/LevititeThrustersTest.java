@@ -21,7 +21,8 @@ class LevititeThrustersTest {
     /** Each Levitite hull carries its size's thrusters, each on the hull with open air where it fires; others carry none. */
     @Test
     void levititeHullsCarryTheirThrusters() {
-        Map<String, Integer> expected = Map.of("levitite_corvette", 12, "levitite_missile_boat", 12, "levitite_frigate", 16,
+        // The Lightning and the Karvel V1 are hand-built hulls: their builder's thrusters (the Karvel's in grids).
+        Map<String, Integer> expected = Map.of("levitite_corvette", 30, "levitite_missile_boat", 12, "levitite_frigate", 243,
                 "levitite_cruiser", 32, "levitite_carrier", 32, "medium_turreted", 0, "fighter", 0);
         expected.forEach((id, count) -> {
             List<ShipHulls.Part> parts = SableLink.skyCraft(AirCard.byId(id), DyeColor.WHITE, DyeColor.RED);

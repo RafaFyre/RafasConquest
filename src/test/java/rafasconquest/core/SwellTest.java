@@ -75,10 +75,11 @@ class SwellTest {
     void minecraftsWaterShaderDrawsTheseWaves() throws java.io.IOException {
         // The shader files are written out from glsl(), lift(), foamGlsl() and foamMix(); change those, paste them in there too.
         java.nio.file.Path core = resources().resolve("assets/minecraft/shaders/core");
-        String vertex = java.nio.file.Files.readString(core.resolve("rendertype_translucent.vsh"));
+        // a Windows checkout (core.autocrlf) gives the files CRLF; the GLSL is built with LF
+        String vertex = java.nio.file.Files.readString(core.resolve("rendertype_translucent.vsh")).replace("\r\n", "\n");
         assertTrue(vertex.contains(Swell.glsl()));
         assertTrue(vertex.contains(WaterSwell.lift("pos", "", "swellAt")));
-        String fragment = java.nio.file.Files.readString(core.resolve("rendertype_translucent.fsh"));
+        String fragment = java.nio.file.Files.readString(core.resolve("rendertype_translucent.fsh")).replace("\r\n", "\n");
         assertTrue(fragment.contains(Swell.glsl()));
         assertTrue(fragment.contains(WaterSwell.foamGlsl()));
         assertTrue(fragment.contains(WaterSwell.foamMix("color", "", "swellAt", "swellLight")));
