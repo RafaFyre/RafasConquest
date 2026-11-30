@@ -60,8 +60,13 @@ final class AirTurrets {
         /** Diagnostic (2026-11-29): the joint's points in each plot, and each plot's least corner when it was built. */
         Vector3d seatSelf, seatHull, minSelf0, minHull0;
         boolean cornersTold;
+        /**
+         * A Dorsal or Sponson turret's (the user's, 2026-11-29): how its upright-built body stands on its hull, hung under
+         * it or out of its side ({@code ShipHulls.mounting}); it turns about its own up, that way out. Null on a deck.
+         */
+        @Nullable final Quaterniond base;
 
-        Turret(UUID hull, String key, double restYaw, double turn, Vector3d onHull, Vector3d onSelf, UUID body) {
+        Turret(UUID hull, String key, double restYaw, double turn, Vector3d onHull, Vector3d onSelf, UUID body, @Nullable Quaterniond base) {
             this.hull = hull;
             this.key = key;
             this.restYaw = restYaw;
@@ -69,6 +74,12 @@ final class AirTurrets {
             this.onHull = onHull;
             this.onSelf = onSelf;
             this.body = body;
+            this.base = base;
+        }
+
+        /** Its orientation at rest on a hull turned {@code ship}. */
+        Quaterniond rest(Quaterniondc ship) {
+            return base == null ? new Quaterniond(ship) : new Quaterniond(ship).mul(base);
         }
     }
 
@@ -118,10 +129,24 @@ final class AirTurrets {
      * the airship {@code hull} is, pointing {@code restYaw} from its bow at rest. What it is.
      */
     static Turret add(ServerLevel level, ServerSubLevel hull, ServerSubLevel body, String key, double restYaw, double turnDegrees) {
+        return add(level, hull, body, key, restYaw, turnDegrees, null, 0);
+    }
+
+    /**
+     * As above, for a Dorsal or Sponson turret ({@code base} its mounting, null on a deck): its body built upright about its
+     * marker and {@code lift} blocks up ({@code ShipHulls.upright}); its joint where its marker's underside lies as built
+     * on its hull, out from the marker's middle the way it is mounted. Seated there on its first hold.
+     */
+    static Turret add(ServerLevel level, ServerSubLevel hull, ServerSubLevel body, String key, double restYaw, double turnDegrees,
+                      @Nullable Quaterniond base, int lift) {
         Vector3d own = pivot(level, body);
         Vector3d world = body.logicalPose().transformPosition(own, new Vector3d());
+        if (base != null) {
+            Vector3d marker = world.add(0, 0.5 - lift, 0); // its marker's middle, where it was built on its hull
+            world = marker.add(base.transform(new Vector3d(0, -0.5, 0)));
+        }
         Vector3d onHull = hull.logicalPose().transformPositionInverse(world, new Vector3d()).sub(min(hull));
-        Turret t = new Turret(hull.getUniqueId(), key, restYaw, Math.toRadians(turnDegrees), onHull, own.sub(min(body), new Vector3d()), body.getUniqueId());
+        Turret t = new Turret(hull.getUniqueId(), key, restYaw, Math.toRadians(turnDegrees), onHull, own.sub(min(body), new Vector3d()), body.getUniqueId(), base);
         t.minSelf0 = min(body);
         t.minHull0 = min(hull);
         RafasConquest.LOGGER.info("[turrets] {} built: pivot {} its marker; at {} in its plot (corner {}), {} in its ship's (corner {})", key,
@@ -256,7 +281,7 @@ final class AirTurrets {
                         min(self).sub(t.minSelf0), min(hull).sub(t.minHull0));
             }
             t.joint = container.physicsSystem().getPipeline().addConstraint(self, hull,
-                    new RotaryConstraintConfiguration(onSelf, onHull, UP, UP));
+                    new RotaryConstraintConfiguration(onSelf, onHull, UP, t.base == null ? UP : t.base.transform(new Vector3d(UP))));
             t.joint.setContactsEnabled(false);
             t.jointHull = hull.getUniqueId();
             t.seatSelf = new Vector3d(onSelf);
@@ -282,7 +307,10 @@ final class AirTurrets {
             return true;
         }
         double shipYaw = yaw(hull.logicalPose().orientation());
-        double rel = wrap(yaw(self.logicalPose().orientation()) - shipYaw);
+        // A Dorsal or Sponson turret's turns are read and set in its rest frame on its hull, about its own up.
+        Quaterniond restFrame = t.base == null ? null : t.rest(hull.logicalPose().orientation());
+        double rel = restFrame == null ? wrap(yaw(self.logicalPose().orientation()) - shipYaw)
+                : yaw(new Quaterniond(restFrame).conjugate().mul(self.logicalPose().orientation()));
         double want = rel; // unmanned, it stands as it is
         // A captain's turret turns to their aim crewed or not, all the way round on a ship whose guns bear all round.
         boolean captain = AirshipLink.captained(t.hull);
@@ -302,7 +330,12 @@ final class AirTurrets {
                 want = 0; // nothing to fire on: back to rest
             } else {
                 Vector3d at = self.logicalPose().transformPosition(onSelf, new Vector3d());
-                want = clamp(wrap(Math.atan2(mark.x - at.x, mark.z - at.z) - t.restYaw - shipYaw), arc);
+                if (restFrame == null) {
+                    want = clamp(wrap(Math.atan2(mark.x - at.x, mark.z - at.z) - t.restYaw - shipYaw), arc);
+                } else {
+                    Vector3d to = new Quaterniond(restFrame).conjugate().transform(new Vector3d(mark.x - at.x, mark.y - at.y, mark.z - at.z));
+                    want = clamp(wrap(Math.atan2(to.x, to.z) - t.restYaw), arc);
+                }
             }
         }
         boolean auto = BigGuns.auto(t.lead);
@@ -319,9 +352,10 @@ final class AirTurrets {
             unmanned++;
         }
         asked = Math.max(asked, Math.abs(rate));
-        really = Math.max(really, Math.abs(body.getAngularVelocity(new Vector3d()).y - ship.getAngularVelocity(new Vector3d()).y));
-        // Spun as its ship spins, and about the upright by its own turn; the joint holds it on its ship.
-        Vector3d spin = ship.getAngularVelocity(new Vector3d()).add(0, rate, 0);
+        Vector3d axis = restFrame == null ? new Vector3d(UP) : restFrame.transform(new Vector3d(UP));
+        really = Math.max(really, Math.abs(body.getAngularVelocity(new Vector3d()).sub(ship.getAngularVelocity(new Vector3d())).dot(axis)));
+        // Spun as its ship spins, and about its own up by its own turn; the joint holds it on its ship.
+        Vector3d spin = ship.getAngularVelocity(new Vector3d()).add(axis.mul(rate));
         body.addLinearAndAngularVelocity(new Vector3d(), spin.sub(body.getAngularVelocity(new Vector3d())));
         container.physicsSystem().getPipeline().wakeUp(self);
         return true;
@@ -352,7 +386,8 @@ final class AirTurrets {
         Vector3d onHull = local(hull.logicalPose(), min(hull).add(t.onHull));
         Vector3d onSelf = local(self.logicalPose(), min(self).add(t.onSelf));
         Vector3d joint = orientation.transform(onHull, new Vector3d()).add(position);
-        body.teleport(joint.sub(orientation.transform(onSelf, new Vector3d())), new Quaterniond(orientation));
+        Quaterniond rest = t.rest(orientation); // a Dorsal or Sponson turret turned onto its mount
+        body.teleport(joint.sub(rest.transform(onSelf, new Vector3d())), rest);
     }
 
     /** How far (blocks) past its ship's blocks a turret's or missile's joint point may lie and still be held on. */

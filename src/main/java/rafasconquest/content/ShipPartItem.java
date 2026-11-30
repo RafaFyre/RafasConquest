@@ -21,11 +21,23 @@ import java.util.function.Function;
  * its foot, its bottom middle) saying so in the hull file. Nothing is placed unless all its room is clear.
  */
 public final class ShipPartItem extends Item {
-    /** Its blocks for a facing, its marker at (0, 0, 0) standing on the block clicked. */
-    private final Function<Direction, List<ShipHulls.Part>> shape;
+    /**
+     * Where a part goes on the block clicked: standing on it; a Dorsal turret hung under it; a Sponson turret out of the
+     * side clicked (the user's, 2026-11-29).
+     */
+    public enum Mounting { DECK, DORSAL, SPONSON }
+
+    /** Its blocks for a facing and the way it stands out (up on a deck), its marker at (0, 0, 0) beside the block clicked. */
+    private final java.util.function.BiFunction<Direction, Direction, List<ShipHulls.Part>> shape;
+    private final Mounting mounting;
 
     public ShipPartItem(Properties properties, Function<Direction, List<ShipHulls.Part>> shape) {
+        this(properties, Mounting.DECK, (facing, up) -> shape.apply(facing));
+    }
+
+    public ShipPartItem(Properties properties, Mounting mounting, java.util.function.BiFunction<Direction, Direction, List<ShipHulls.Part>> shape) {
         super(properties);
+        this.mounting = mounting;
         this.shape = shape;
     }
 
@@ -35,8 +47,25 @@ public final class ShipPartItem extends Item {
         if (context.getPlayer() == null) {
             return InteractionResult.PASS;
         }
-        List<ShipHulls.Part> parts = shape.apply(context.getPlayer().getDirection());
-        BlockPos origin = context.getClickedPos().above();
+        Direction face = context.getClickedFace();
+        Direction up = switch (mounting) {
+            case DECK -> Direction.UP;
+            case DORSAL -> Direction.DOWN;
+            case SPONSON -> face.getAxis().isHorizontal() ? face : null;
+        };
+        if (up == null) {
+            if (!level.isClientSide) {
+                context.getPlayer().displayClientMessage(Component.literal("Put it on a hull's side"), true);
+            }
+            return InteractionResult.FAIL;
+        }
+        // Its guns the player's way, or (looking along a sponson's axis) clockwise of it.
+        Direction facing = context.getPlayer().getDirection();
+        if (facing.getAxis() == up.getAxis()) {
+            facing = up.getClockWise();
+        }
+        List<ShipHulls.Part> parts = shape.apply(facing, up);
+        BlockPos origin = context.getClickedPos().relative(up);
         for (ShipHulls.Part p : parts) {
             if (!level.getBlockState(origin.offset(p.x(), p.y(), p.z())).canBeReplaced()) {
                 if (!level.isClientSide) {
@@ -67,6 +96,30 @@ public final class ShipPartItem extends Item {
             out.add(new ShipHulls.Part(p.x(), p.y() - floor, p.z(), state));
         }
         return ShipHulls.turned(out, facing);
+    }
+
+    /**
+     * A turret as {@link #turret(boolean, Direction)}, standing out of its hull {@code up}: turned about its guns' bearing,
+     * its blocks, guns and marker with it, its Big Cannons mounts made Dorsal (hung) or Sponson (sideways) Cannon Mounts.
+     */
+    static List<ShipHulls.Part> turret(boolean auto, Direction facing, Direction up) {
+        List<ShipHulls.Part> upright = turret(auto, facing);
+        var q = ShipHulls.mounting(up, facing);
+        if (q == null) {
+            return upright;
+        }
+        List<ShipHulls.Part> out = new ArrayList<>();
+        for (ShipHulls.Part p : ShipHulls.turned(upright, q, 0, 0, 0)) {
+            var state = p.state();
+            if (ShipHulls.mount(state)) {
+                Direction gun = state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
+                state = up == Direction.DOWN
+                        ? ConquestContent.DORSAL_MOUNT.get().defaultBlockState().setValue(DorsalMountBlock.FACING, gun)
+                        : ConquestContent.SPONSON_MOUNT.get().defaultBlockState().setValue(SponsonMountBlock.FACING, up).setValue(SponsonMountBlock.GUN, gun);
+            }
+            out.add(new ShipHulls.Part(p.x(), p.y(), p.z(), state));
+        }
+        return out;
     }
 
     /** A Light Missile: its marker the foot, netherite up to its height (the real one is built there at spawn). */

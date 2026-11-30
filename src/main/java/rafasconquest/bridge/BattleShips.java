@@ -461,8 +461,10 @@ final class BattleShips {
         loose.addAll(missiles);
         loose.addAll(fighters);
         List<ServerSubLevel> looseBodies = new ArrayList<>();
-        List<ShipHulls.Part> hullParts = whole(h.id(), handBuilt ? parts : SableLink.refit(parts, calibre));
+        List<ShipHulls.Part> hullParts = ShipHulls.realMounts(whole(h.id(), handBuilt ? parts : SableLink.refit(parts, calibre)));
         loose.replaceAll(group -> whole(h.id(), group));
+        // Dorsal and Sponson turrets built upright and apart (after their losses are taken, as those are by where they stand).
+        int[] lifts = ShipHulls.uprightAll(builtTurrets, loose, hullParts);
         ServerSubLevel sub = SableShips.assemble(level, hull, TAG, hullParts, h.nation(), h.air(), loose, looseBodies);
         if (sub == null) {
             return false;
@@ -505,7 +507,8 @@ final class BattleShips {
             if (turret == null) {
                 continue;
             }
-            AirTurrets.Turret t = AirTurrets.add(level, sub, turret, battle + "/" + key(h) + "#" + i, restYaws.get(i), card.turretTurn);
+            AirTurrets.Turret t = AirTurrets.add(level, sub, turret, battle + "/" + key(h) + "#" + i, restYaws.get(i), card.turretTurn,
+                    i < builtTurrets.size() ? builtTurrets.get(i).mounting() : null, i < lifts.length ? lifts[i] : 0);
             if (CannonLink.available()) {
                 BoundingBox3ic tb = turret.getPlot().getBoundingBox();
                 List<net.minecraft.core.BlockPos> mounts = new ArrayList<>();

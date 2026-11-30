@@ -462,9 +462,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/ConquestContent.java": {
-    "mtime": 1795989136.979363,
-    "seen": 1795989371.876437,
-    "ast_hash": "0f9e876e73e46b145fd31b1c5ce0784c",
+    "mtime": 1796006214.038426,
+    "seen": 1796006621.659308,
+    "ast_hash": "31a7fd155487b046020a228e35a13ed2",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/QuestBoardBlock.java": {
@@ -1260,9 +1260,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/lang/en_us.json": {
-    "mtime": 1795989137.0299404,
-    "seen": 1795989371.8770819,
-    "ast_hash": "796ecccf2221b6a0e2bab7b99d6c7e85",
+    "mtime": 1796006347.2532992,
+    "seen": 1796006621.659961,
+    "ast_hash": "bedd1b66dbd36175584e0ba78a3275cc",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/block/character_marker.json": {
@@ -2268,9 +2268,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/DistantShips.java": {
-    "mtime": 1795989236.648939,
-    "seen": 1795989371.876279,
-    "ast_hash": "960cc50fce2a6c0bc4113c5117375d5f",
+    "mtime": 1796006298.0022361,
+    "seen": 1796006621.6591535,
+    "ast_hash": "af144bd520c04880481d7e2d2b915cf6",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/core/SeaLanes.java": {
@@ -2280,9 +2280,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/style/ShipHulls.java": {
-    "mtime": 1795839559.897712,
-    "seen": 1795839683.766041,
-    "ast_hash": "f9521e94763f9d93d565d5270395b0c6",
+    "mtime": 1796006284.58804,
+    "seen": 1796006621.6596448,
+    "ast_hash": "135ea428c3c12ab75efa6e99b4020a77",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/core/SeaLanesTest.java": {
@@ -2310,9 +2310,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/data/minecraft/tags/block/mineable/pickaxe.json": {
-    "mtime": 1795989137.2658277,
-    "seen": 1795989371.8780112,
-    "ast_hash": "5a413a1dee8fb1991b1f763aab9f60d1",
+    "mtime": 1796006347.2125783,
+    "seen": 1796006621.6608922,
+    "ast_hash": "f52eccfb2d80b0425492e7aa15f532ea",
     "semantic_hash": ""
   },
   "src/main/resources/data/minecraft/tags/block/needs_diamond_tool.json": {
@@ -2340,9 +2340,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/BattleShips.java": {
-    "mtime": 1795989799.5788033,
-    "seen": 1795990001.4659593,
-    "ast_hash": "54799800fcc41d84d892025399254d24",
+    "mtime": 1796006284.9405222,
+    "seen": 1796006621.6590166,
+    "ast_hash": "4cfbafb24557276359b2cdf98c3fe8b4",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/CitySlopeStructure.java": {
@@ -5328,9 +5328,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/SkyShips.java": {
-    "mtime": 1795839573.784555,
-    "seen": 1795839683.765507,
-    "ast_hash": "c4b2d739345240a71af3c859c48a1823",
+    "mtime": 1796006285.2107997,
+    "seen": 1796006621.6590724,
+    "ast_hash": "5dba4df343dc867b310ce09abdc7bf41",
     "semantic_hash": ""
   },
   "src/main/resources/rafasconquest_units/air/bomber.json": {
@@ -5436,9 +5436,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/AirTurrets.java": {
-    "mtime": 1795998967.2635927,
-    "seen": 1795999031.12858,
-    "ast_hash": "754f2b415f066985a9f20bb6d57b75a0",
+    "mtime": 1796006255.3467276,
+    "seen": 1796006621.6590059,
+    "ast_hash": "ab4bf439f0fcfffc8bea369f19ed123f",
     "semantic_hash": ""
   },
   "src/main/resources/rafasconquest_units/air/large_turreted.json": {
@@ -6684,9 +6684,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/TurretMarkerBlock.java": {
-    "mtime": 1795823008.7508378,
-    "seen": 1795823147.7005816,
-    "ast_hash": "a1ac40963124492af0dfb6eabb774ab9",
+    "mtime": 1796006049.8347154,
+    "seen": 1796006621.6593575,
+    "ast_hash": "988dda9cb209210b7da0e87cab609dde",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/blockstates/black_ship_armor_bars.json": {
@@ -11304,9 +11304,9 @@
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/style/HullTurretsTest.java": {
-    "mtime": 1795824223.1933541,
-    "seen": 1795838176.019918,
-    "ast_hash": "860cf09619dffb63a4f638f2f6925ad4",
+    "mtime": 1796006400.598553,
+    "seen": 1796006621.6617157,
+    "ast_hash": "994e081e4620884a7a7f499f373f5b83",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/RackMarkerBlock.java": {
@@ -11316,9 +11316,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/ShipPartItem.java": {
-    "mtime": 1795823424.6490276,
-    "seen": 1795823675.754027,
-    "ast_hash": "563fc3535b3371fd12df6ad48ee077a4",
+    "mtime": 1796006187.0966923,
+    "seen": 1796006621.6593459,
+    "ast_hash": "c2aeca722b6d824119ff358d7e1809a2",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/blockstates/jet_marker.json": {
@@ -11358,9 +11358,9 @@
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/content/ShipPartItemTest.java": {
-    "mtime": 1795823426.3935194,
-    "seen": 1795823675.7561507,
-    "ast_hash": "9a625f6a2834f6ff9b95bf00db3d3798",
+    "mtime": 1796006400.8060503,
+    "seen": 1796006621.6616268,
+    "ast_hash": "53044bb03e82f99e27ebc32037fe68bd",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/content/ShipPartItemTestAccess.java": {
@@ -11877,6 +11877,78 @@
     "mtime": 1795989794.1764574,
     "seen": 1795990001.465889,
     "ast_hash": "bc176988ca7db43049f7cd9a334227f5",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/content/DorsalMountBlock.java": {
+    "mtime": 1796006069.2069342,
+    "seen": 1796006621.6593132,
+    "ast_hash": "34a4ac5ae3ad8e62aadf92a9dad74263",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/content/SponsonMountBlock.java": {
+    "mtime": 1796006069.3398516,
+    "seen": 1796006621.6593475,
+    "ast_hash": "1b31165582c6e834526d84519ba40337",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/blockstates/dorsal_cannon_mount.json": {
+    "mtime": 1796006347.060297,
+    "seen": 1796006621.659766,
+    "ast_hash": "7f46bf61f551642c323254ec1a802405",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/blockstates/sponson_cannon_mount.json": {
+    "mtime": 1796006347.0912795,
+    "seen": 1796006621.6599276,
+    "ast_hash": "d456b8e5a8676ae9769b7a264dc8ca97",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/models/item/dorsal_autocannon_turret.json": {
+    "mtime": 1796006347.1103215,
+    "seen": 1796006621.660667,
+    "ast_hash": "b820f9d6fcf21a264656862860e76912",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/models/item/dorsal_cannon_mount.json": {
+    "mtime": 1796006347.109307,
+    "seen": 1796006621.6606684,
+    "ast_hash": "4c9e48fc7d1cfcead33a13839a92ba2a",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/models/item/dorsal_main_turret.json": {
+    "mtime": 1796006347.1103215,
+    "seen": 1796006621.6606698,
+    "ast_hash": "b820f9d6fcf21a264656862860e76912",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/models/item/sponson_autocannon_turret.json": {
+    "mtime": 1796006347.1113,
+    "seen": 1796006621.6608427,
+    "ast_hash": "b820f9d6fcf21a264656862860e76912",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/models/item/sponson_cannon_mount.json": {
+    "mtime": 1796006347.109307,
+    "seen": 1796006621.660844,
+    "ast_hash": "862d20f3ff70af3c4418420681b486e9",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/models/item/sponson_main_turret.json": {
+    "mtime": 1796006347.1103215,
+    "seen": 1796006621.6608455,
+    "ast_hash": "b820f9d6fcf21a264656862860e76912",
+    "semantic_hash": ""
+  },
+  "src/main/resources/data/rafasconquest/loot_table/blocks/dorsal_cannon_mount.json": {
+    "mtime": 1796006347.1292534,
+    "seen": 1796006621.6609728,
+    "ast_hash": "a1d8b0c969e574580b8a77ef0a6a9c7a",
+    "semantic_hash": ""
+  },
+  "src/main/resources/data/rafasconquest/loot_table/blocks/sponson_cannon_mount.json": {
+    "mtime": 1796006347.1552546,
+    "seen": 1796006621.661188,
+    "ast_hash": "86dabb8e352a5f31f815b985c6577c86",
     "semantic_hash": ""
   }
 }

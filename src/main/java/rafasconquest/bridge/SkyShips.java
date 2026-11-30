@@ -214,6 +214,9 @@ final class SkyShips {
         List<Double> restYaws = builtTurrets.isEmpty()
                 ? turrets.stream().map(t -> t.facing() == rafasconquest.battle.AirGuns.Facing.AFT ? Math.PI : 0.0).toList()
                 : builtTurrets.stream().map(ShipHulls.Turret::restYaw).toList();
+        parts = new java.util.ArrayList<>(ShipHulls.realMounts(parts));
+        turretParts = new java.util.ArrayList<>(turretParts);
+        int[] lifts = ShipHulls.uprightAll(builtTurrets, turretParts, parts); // Dorsal and Sponson turrets built upright and apart
         int gunCount = (int) java.util.stream.Stream.concat(parts.stream(), turretParts.stream().flatMap(List::stream))
                 .filter(p -> ShipHulls.mount(p.state())).count();
         List<List<ShipHulls.Part>> loose = new java.util.ArrayList<>(turretParts);
@@ -263,7 +266,8 @@ final class SkyShips {
                     fitted.add("Turret " + (i + 1) + " NOT built");
                     continue;
                 }
-                AirTurrets.Turret t = AirTurrets.add(level, sub, turret, ship.id() + "#" + i, restYaws.get(i), card.turretTurn);
+                AirTurrets.Turret t = AirTurrets.add(level, sub, turret, ship.id() + "#" + i, restYaws.get(i), card.turretTurn,
+                        i < builtTurrets.size() ? builtTurrets.get(i).mounting() : null, i < lifts.length ? lifts[i] : 0);
                 BoundingBox3ic tb = turret.getPlot().getBoundingBox();
                 List<net.minecraft.core.BlockPos> mounts = new java.util.ArrayList<>();
                 fitted.addAll(CannonLink.fit(level, new net.minecraft.core.BlockPos(tb.minX(), tb.minY(), tb.minZ()),

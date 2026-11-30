@@ -82,6 +82,26 @@ public final class ConquestContent {
             () -> new ShipPartItem(new Item.Properties(), f -> ShipPartItem.turret(false, f)));
     public static final DeferredHolder<Item, Item> AUTOCANNON_TURRET = ITEMS.register("autocannon_turret",
             () -> new ShipPartItem(new Item.Properties(), f -> ShipPartItem.turret(true, f)));
+    /**
+     * Big Cannons mounts hung under a hull (Dorsal) or on its side (Sponson), and turrets on them (the user's, 2026-11-29):
+     * each turret hung under the block clicked, or out of the side clicked, turning about that way.
+     */
+    public static final DeferredHolder<Block, Block> DORSAL_MOUNT = BLOCKS.register("dorsal_cannon_mount",
+            () -> new DorsalMountBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK)));
+    public static final DeferredHolder<Item, Item> DORSAL_MOUNT_ITEM = ITEMS.register("dorsal_cannon_mount",
+            () -> new BlockItem(DORSAL_MOUNT.get(), new Item.Properties()));
+    public static final DeferredHolder<Block, Block> SPONSON_MOUNT = BLOCKS.register("sponson_cannon_mount",
+            () -> new SponsonMountBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK)));
+    public static final DeferredHolder<Item, Item> SPONSON_MOUNT_ITEM = ITEMS.register("sponson_cannon_mount",
+            () -> new BlockItem(SPONSON_MOUNT.get(), new Item.Properties()));
+    public static final DeferredHolder<Item, Item> DORSAL_MAIN_TURRET = ITEMS.register("dorsal_main_turret",
+            () -> new ShipPartItem(new Item.Properties(), ShipPartItem.Mounting.DORSAL, (f, up) -> ShipPartItem.turret(false, f, up)));
+    public static final DeferredHolder<Item, Item> DORSAL_AUTOCANNON_TURRET = ITEMS.register("dorsal_autocannon_turret",
+            () -> new ShipPartItem(new Item.Properties(), ShipPartItem.Mounting.DORSAL, (f, up) -> ShipPartItem.turret(true, f, up)));
+    public static final DeferredHolder<Item, Item> SPONSON_MAIN_TURRET = ITEMS.register("sponson_main_turret",
+            () -> new ShipPartItem(new Item.Properties(), ShipPartItem.Mounting.SPONSON, (f, up) -> ShipPartItem.turret(false, f, up)));
+    public static final DeferredHolder<Item, Item> SPONSON_AUTOCANNON_TURRET = ITEMS.register("sponson_autocannon_turret",
+            () -> new ShipPartItem(new Item.Properties(), ShipPartItem.Mounting.SPONSON, (f, up) -> ShipPartItem.turret(true, f, up)));
     public static final DeferredHolder<Item, Item> MISSILE = ITEMS.register("light_missile",
             () -> new ShipPartItem(new Item.Properties(), ShipPartItem::missile));
     public static final DeferredHolder<Item, Item> JET = ITEMS.register("jet",
@@ -338,6 +358,12 @@ public final class ConquestContent {
                 SHIP_ARMOR_ITEMS.forEach(armor -> output.accept(armor.get()));
                 output.accept(MAIN_TURRET.get());
                 output.accept(AUTOCANNON_TURRET.get());
+                output.accept(DORSAL_MAIN_TURRET.get());
+                output.accept(DORSAL_AUTOCANNON_TURRET.get());
+                output.accept(SPONSON_MAIN_TURRET.get());
+                output.accept(SPONSON_AUTOCANNON_TURRET.get());
+                output.accept(DORSAL_MOUNT_ITEM.get());
+                output.accept(SPONSON_MOUNT_ITEM.get());
                 output.accept(MISSILE.get());
                 output.accept(JET.get());
                 output.accept(TREASURY_ITEM.get());

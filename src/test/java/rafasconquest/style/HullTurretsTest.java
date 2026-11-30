@@ -67,6 +67,33 @@ class HullTurretsTest {
         assertEquals(parts.size() - t.cells().size(), left.size());
     }
 
+    /**
+     * The same hull hung upside down, or turned onto either side, about its turret's marker: the turret is found standing
+     * out that way (a Dorsal or Sponson turret), none of the hull with it, and stood upright again it is the deck turret it
+     * was, block for block; raised for building, it shares no block with the hull.
+     */
+    @Test
+    void dorsalAndSponsonTurretsAreFoundAndStoodUpright() {
+        List<ShipHulls.Part> deck = hull(5, false);
+        ShipHulls.Turret upright = ShipHulls.turretsOf(deck, "test").get(0);
+        List<ShipHulls.Part> asBuilt = ShipHulls.cut(new ArrayList<>(deck), List.of(upright.cells())).get(0);
+        for (Direction up : new Direction[]{Direction.DOWN, Direction.NORTH, Direction.SOUTH}) {
+            List<ShipHulls.Part> hung = ShipHulls.turned(deck, ShipHulls.mounting(up, Direction.WEST), 0, 5, 0);
+            List<ShipHulls.Turret> found = ShipHulls.turretsOf(hung, "test");
+            assertEquals(1, found.size(), up.toString());
+            ShipHulls.Turret t = found.get(0);
+            assertEquals(up, t.up());
+            assertEquals(Direction.WEST, t.facing());
+            assertEquals(upright.cells().size(), t.cells().size(), up + ": the turret's blocks, none of the hull");
+            List<ShipHulls.Part> rest = new ArrayList<>(hung);
+            List<List<ShipHulls.Part>> groups = new ArrayList<>(ShipHulls.cut(rest, List.of(t.cells())));
+            assertEquals(new java.util.HashSet<>(asBuilt), new java.util.HashSet<>(ShipHulls.upright(t, groups.get(0), 0)), up + ": the deck turret it was");
+            int[] lifts = ShipHulls.uprightAll(List.of(t), groups, rest);
+            int hullTop = rest.stream().mapToInt(ShipHulls.Part::y).max().orElseThrow();
+            assertTrue(groups.get(0).stream().allMatch(p -> p.y() > hullTop), up + ": raised clear, by " + lifts[0]);
+        }
+    }
+
     @Test
     void aTurretTouchingTheHullStaysFixed() {
         assertTrue(ShipHulls.turretsOf(hull(5, true), "test").isEmpty());
@@ -113,8 +140,8 @@ class HullTurretsTest {
     /** Rest bearings as AirTurrets takes them: 0 over the bow (+z), pi aft, +x (its left) a quarter turn. */
     @Test
     void restYaws() {
-        assertEquals(0, new ShipHulls.Turret(0, 0, 0, Direction.SOUTH, false, java.util.Set.of()).restYaw(), 1e-9);
-        assertEquals(Math.PI, new ShipHulls.Turret(0, 0, 0, Direction.NORTH, false, java.util.Set.of()).restYaw(), 1e-9);
-        assertEquals(Math.PI / 2, new ShipHulls.Turret(0, 0, 0, Direction.EAST, false, java.util.Set.of()).restYaw(), 1e-9);
+        assertEquals(0, new ShipHulls.Turret(0, 0, 0, Direction.SOUTH, false, java.util.Set.of(), Direction.UP).restYaw(), 1e-9);
+        assertEquals(Math.PI, new ShipHulls.Turret(0, 0, 0, Direction.NORTH, false, java.util.Set.of(), Direction.UP).restYaw(), 1e-9);
+        assertEquals(Math.PI / 2, new ShipHulls.Turret(0, 0, 0, Direction.EAST, false, java.util.Set.of(), Direction.UP).restYaw(), 1e-9);
     }
 }

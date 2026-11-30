@@ -381,6 +381,9 @@ final class DistantShips {
             List<ShipHulls.Part> whole = List.copyOf(parts); // its side-on sprite (HullSprite) keeps guns and turrets
             if (handBuilt) { // a builder's turrets come out of the hull too, each turned whole about its marker to its aim
                 for (ShipHulls.Turret t : ShipHulls.turrets(size)) {
+                    if (t.mounting() != null) {
+                        continue; // shortcut: a Dorsal or Sponson turret is drawn far at rest, not turned about its own axis
+                    }
                     out.add(new Gun(t.x(), t.y(), t.z(), t.restYaw(), parts.stream().filter(p -> t.cells().contains(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z())))
                             .map(p -> new ShipHulls.Part(p.x() - t.x(), p.y() - t.y(), p.z() - t.z(), p.state())).toList(), true));
                     cannonCells.addAll(t.cells());

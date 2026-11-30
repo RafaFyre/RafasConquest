@@ -304,24 +304,40 @@ public final class ShipHulls {
         Map<Long, Part> at = new java.util.HashMap<>();
         hull.forEach(p -> at.put(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z()), p));
         for (Part p : hull) {
-            if (!mount(p.state())) {
+            if (!anyMount(p.state())) {
                 continue;
             }
-            Part above = at.get(net.minecraft.core.BlockPos.asLong(p.x(), p.y() + 2, p.z()));
+            Turret on = turrets.stream().filter(t -> t.cells().contains(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z()))).findFirst().orElse(null);
+            // Its gun lies two out from it the way it stands: up from a deck mount, down from a hung one, out of a sponson.
+            Direction up = on != null ? on.up() : p.state().getBlock() instanceof rafasconquest.content.DorsalMountBlock ? Direction.DOWN : Direction.UP;
+            Part above = at.get(net.minecraft.core.BlockPos.asLong(p.x() + 2 * up.getStepX(), p.y() + 2 * up.getStepY(), p.z() + 2 * up.getStepZ()));
             boolean auto = above != null && BuiltInRegistries.BLOCK.getKey(above.state().getBlock()).getPath().contains("autocannon");
             String engine = auto ? rafasconquest.battle.Machine.AUTOCANNON.id : gun;
-            Direction along = p.state().hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
+            Direction along = p.state().getBlock() instanceof rafasconquest.content.SponsonMountBlock ? p.state().getValue(rafasconquest.content.SponsonMountBlock.GUN)
+                    : p.state().hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)
                     ? p.state().getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING) : Direction.SOUTH;
-            Turret on = turrets.stream().filter(t -> t.cells().contains(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z()))).findFirst().orElse(null);
             if (on != null) {
                 right.add(engine);
                 left.add(engine);
                 // Two men to each of its guns, inside it (the user's, 2026-11-27): the gunner two behind the mount, the loader
                 // between (as BigGuns.turret holds them); a block lower than a deck gun's posts, as a turret's room is two high.
+                // A Dorsal or Sponson turret's as its upright body has them, turned onto its hull as it is.
                 String crew = auto ? "" : gun;
-                posts.add(new SeaLanes.Size.Post(p.x() - along.getStepX() * 2, p.y() - 3, p.z() - along.getStepZ() * 2, crew));
-                posts.add(new SeaLanes.Size.Post(p.x() - along.getStepX(), p.y() - 3, p.z() - along.getStepZ(), crew));
+                org.joml.Quaterniond q = on.mounting();
+                org.joml.Quaterniond back = q == null ? null : new org.joml.Quaterniond(q).conjugate();
+                Direction gunUp = back == null ? along : turn(back, along);
+                Part mountUp = back == null ? p : turned(List.of(p), back, on.x(), on.y(), on.z()).get(0);
+                for (int k = 1; k <= 2; k++) {
+                    Part post = new Part(mountUp.x() - gunUp.getStepX() * k, mountUp.y() - 3, mountUp.z() - gunUp.getStepZ() * k, p.state());
+                    if (q != null) {
+                        post = turned(List.of(post), q, on.x(), on.y(), on.z()).get(0);
+                    }
+                    posts.add(new SeaLanes.Size.Post(post.x(), post.y(), post.z(), crew));
+                }
                 continue;
+            }
+            if (p.state().getBlock() instanceof rafasconquest.content.SponsonMountBlock) {
+                continue; // out of a turret: no gun it can be (realMounts)
             }
             switch (along) {
                 case SOUTH -> bow.add(engine);
@@ -438,7 +454,7 @@ public final class ShipHulls {
         TURRETS.put(name, turrets);
         List<Rack> racks = racksOf(parts, name);
         RACKS.put(name, racks);
-        if (!turrets.isEmpty() || !racks.isEmpty() || parts.stream().anyMatch(p -> mount(p.state()))) {
+        if (!turrets.isEmpty() || !racks.isEmpty() || parts.stream().anyMatch(p -> anyMount(p.state()))) {
             HAND_BUILT.add(name);
         }
     }
@@ -448,11 +464,157 @@ public final class ShipHulls {
      * (x, y, z), the middle of its floor and the point it turns about; which way its guns point at rest; a main or an
      * autocannon turret; and its blocks' cells, every block joined to its marker at or above the marker's height.
      */
-    public record Turret(int x, int y, int z, Direction facing, boolean auto, Set<Long> cells) {
+    public record Turret(int x, int y, int z, Direction facing, boolean auto, Set<Long> cells, Direction up) {
         /** Its guns' rest bearing from its ship's bow, as {@code bridge.AirTurrets} takes it (0 forward, pi aft, +x its left). */
         public double restYaw() {
             return Math.atan2(facing.getStepX(), facing.getStepZ());
         }
+
+        /** How it stands on its hull, upright built ({@link #upright}); null for a deck turret. */
+        @org.jetbrains.annotations.Nullable
+        public org.joml.Quaterniond mounting() {
+            return ShipHulls.mounting(up, facing);
+        }
+    }
+
+    /**
+     * The turn standing an upright turret, its guns at rest {@code facing}, out of its hull {@code up} (the user's,
+     * 2026-11-29: Dorsal turrets hung under the hull, Sponson ones out of its side): about {@code facing}, so its guns' rest
+     * bearing holds. Null for a deck turret (or one whose guns would point along its axis).
+     */
+    @org.jetbrains.annotations.Nullable
+    public static org.joml.Quaterniond mounting(Direction up, Direction facing) {
+        if (up == Direction.UP || up.getAxis() == facing.getAxis()) {
+            return null;
+        }
+        return up == Direction.DOWN ? new org.joml.Quaterniond().rotationAxis(Math.PI, facing.getStepX(), facing.getStepY(), facing.getStepZ())
+                : new org.joml.Quaterniond().rotationTo(0, 1, 0, up.getStepX(), up.getStepY(), up.getStepZ());
+    }
+
+    /** {@code d} turned by {@code q} (a quarter-turn's multiple). */
+    public static Direction turn(org.joml.Quaterniondc q, Direction d) {
+        org.joml.Vector3d v = q.transform(new org.joml.Vector3d(d.getStepX(), d.getStepY(), d.getStepZ()));
+        return Direction.getNearest(v.x, v.y, v.z);
+    }
+
+    private static int[] turn(org.joml.Quaterniondc q, int x, int y, int z) {
+        org.joml.Vector3d v = q.transform(new org.joml.Vector3d(x, y, z));
+        return new int[]{(int) Math.round(v.x), (int) Math.round(v.y), (int) Math.round(v.z)};
+    }
+
+    /**
+     * Block state {@code s} turned by {@code q}: its directions and axis, and a half (stair, slab, trapdoor) flipped when
+     * it turns upside down. shortcut: a turn a property can't take keeps it (a slab or stair laid on its side, a sideways
+     * Big Cannons mount), and fences and walls keep the joins they had; turn those by hand if a turret's look needs them.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static BlockState turn(BlockState s, org.joml.Quaterniondc q) {
+        boolean flipped = turn(q, Direction.UP) == Direction.DOWN;
+        for (net.minecraft.world.level.block.state.properties.Property<?> p : s.getProperties()) {
+            if (p instanceof net.minecraft.world.level.block.state.properties.DirectionProperty dp) {
+                Direction d = turn(q, s.getValue(dp));
+                if (dp.getPossibleValues().contains(d)) {
+                    s = s.setValue(dp, d);
+                }
+            } else if (p.getValueClass() == Direction.Axis.class) {
+                var ap = (net.minecraft.world.level.block.state.properties.Property) p;
+                Direction.Axis a = turn(q, Direction.fromAxisAndDirection((Direction.Axis) s.getValue(ap), Direction.AxisDirection.POSITIVE)).getAxis();
+                if (ap.getPossibleValues().contains(a)) {
+                    s = (BlockState) s.setValue(ap, a);
+                }
+            } else if (flipped && p == net.minecraft.world.level.block.state.properties.BlockStateProperties.HALF) {
+                var half = s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HALF);
+                s = s.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HALF,
+                        half == net.minecraft.world.level.block.state.properties.Half.TOP ? net.minecraft.world.level.block.state.properties.Half.BOTTOM
+                                : net.minecraft.world.level.block.state.properties.Half.TOP);
+            } else if (flipped && p == net.minecraft.world.level.block.state.properties.BlockStateProperties.SLAB_TYPE) {
+                var type = s.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.SLAB_TYPE);
+                s = s.setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.SLAB_TYPE,
+                        type == net.minecraft.world.level.block.state.properties.SlabType.TOP ? net.minecraft.world.level.block.state.properties.SlabType.BOTTOM
+                                : type == net.minecraft.world.level.block.state.properties.SlabType.BOTTOM ? net.minecraft.world.level.block.state.properties.SlabType.TOP : type);
+            }
+        }
+        return s;
+    }
+
+    /** {@code parts} turned by {@code q} about the middle of block (x, y, z). */
+    public static List<Part> turned(List<Part> parts, org.joml.Quaterniondc q, int x, int y, int z) {
+        List<Part> out = new ArrayList<>();
+        for (Part p : parts) {
+            int[] at = turn(q, p.x() - x, p.y() - y, p.z() - z);
+            out.add(new Part(x + at[0], y + at[1], z + at[2], turn(p.state(), q)));
+        }
+        return out;
+    }
+
+    /**
+     * Turret {@code t}'s blocks ({@code group}, cut from its hull) stood upright about its marker and raised {@code lift}
+     * blocks, its Dorsal or Sponson Cannon Mounts made Big Cannons' own, upright: so its body is built as a deck turret is,
+     * and Big Cannons works in it, and only its body is turned onto the hull ({@code bridge.AirTurrets}). A deck turret's
+     * are as they are.
+     */
+    public static List<Part> upright(Turret t, List<Part> group, int lift) {
+        org.joml.Quaterniond q = t.mounting();
+        if (q == null) {
+            return group;
+        }
+        List<Part> out = new ArrayList<>();
+        for (Part p : turned(group, q.conjugate(), t.x(), t.y(), t.z())) {
+            BlockState s = p.state();
+            if (s.getBlock() instanceof rafasconquest.content.DorsalMountBlock) {
+                s = bigMount(s.getValue(rafasconquest.content.DorsalMountBlock.FACING), Direction.DOWN, s);
+            } else if (s.getBlock() instanceof rafasconquest.content.SponsonMountBlock) {
+                Direction gun = s.getValue(rafasconquest.content.SponsonMountBlock.GUN);
+                s = bigMount(gun.getAxis().isHorizontal() ? gun : t.facing(), Direction.DOWN, s);
+            }
+            out.add(new Part(p.x(), p.y() + lift, p.z(), s));
+        }
+        return out;
+    }
+
+    /**
+     * Each Dorsal or Sponson turret of {@code turrets} stood upright in {@code groups} (its blocks, in the same order:
+     * {@link #upright}), raised clear over {@code hull} and every group, each over the last raised: they are built in the
+     * world all at once, so none may share a block. The lift each was raised by (0 for a deck turret's, left as it is).
+     */
+    public static int[] uprightAll(List<Turret> turrets, List<List<Part>> groups, List<Part> hull) {
+        int[] lifts = new int[turrets.size()];
+        int top = hull.stream().mapToInt(Part::y).max().orElse(0);
+        for (List<Part> g : groups) {
+            top = Math.max(top, g.stream().mapToInt(Part::y).max().orElse(top));
+        }
+        for (int i = 0; i < turrets.size() && i < groups.size(); i++) {
+            if (turrets.get(i).mounting() == null) {
+                continue;
+            }
+            List<Part> stood = upright(turrets.get(i), groups.get(i), 0);
+            lifts[i] = top + 3 - stood.stream().mapToInt(Part::y).min().orElse(0);
+            List<Part> raised = upright(turrets.get(i), groups.get(i), lifts[i]);
+            groups.set(i, raised);
+            top = raised.stream().mapToInt(Part::y).max().orElse(top);
+        }
+        return lifts;
+    }
+
+    /**
+     * A hull's own Dorsal Cannon Mounts (not in a turret) made Big Cannons' mounts hung upside down, as Big Cannons can.
+     * A Sponson Cannon Mount out of a turret has no Big Cannons mount it can be: it stays a block, its gun unbuilt.
+     */
+    public static List<Part> realMounts(List<Part> parts) {
+        List<Part> out = new ArrayList<>(parts.size());
+        for (Part p : parts) {
+            out.add(p.state().getBlock() instanceof rafasconquest.content.DorsalMountBlock
+                    ? new Part(p.x(), p.y(), p.z(), bigMount(p.state().getValue(rafasconquest.content.DorsalMountBlock.FACING), Direction.UP, p.state())) : p);
+        }
+        return out;
+    }
+
+    /** Big Cannons' mount pointing {@code along}, standing ({@code vertical} DOWN) or hung (UP); {@code otherwise} without Big Cannons. */
+    private static BlockState bigMount(Direction along, Direction vertical, BlockState otherwise) {
+        BlockState m = BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("createbigcannons", "cannon_mount")).defaultBlockState();
+        var facing = net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING;
+        var updown = net.minecraft.world.level.block.state.properties.BlockStateProperties.VERTICAL_DIRECTION;
+        return m.hasProperty(facing) && m.hasProperty(updown) ? m.setValue(facing, along).setValue(updown, vertical) : otherwise;
     }
 
     /** Hull files' turrets, by file name; and the files built armed by hand (turrets, racks or Big Cannons of their own). */
@@ -468,10 +630,17 @@ public final class ShipHulls {
         for (Part marker : parts) {
             if (marker.state().getBlock() instanceof rafasconquest.content.TurretMarkerBlock) {
                 boolean auto = marker.state().getValue(rafasconquest.content.TurretMarkerBlock.AUTO);
-                Set<Long> cells = fill(at, marker, file, auto ? "an autocannon turret" : "a main turret", false);
+                Direction facing = marker.state().getValue(rafasconquest.content.TurretMarkerBlock.FACING);
+                Direction up = marker.state().getValue(rafasconquest.content.TurretMarkerBlock.UP);
+                if (up != Direction.UP && mounting(up, facing) == null) {
+                    rafasconquest.RafasConquest.LOGGER.warn("Hull {}: the turret at {},{},{} stands out {} but its guns point along that: taken as a deck turret",
+                            file, marker.x(), marker.y(), marker.z(), up);
+                    up = Direction.UP;
+                }
+                String what = (up == Direction.DOWN ? "a dorsal " : up != Direction.UP ? "a sponson " : "a ") + (auto ? "autocannon turret" : "main turret");
+                Set<Long> cells = fill(at, marker, file, what, false, up);
                 if (cells != null) {
-                    out.add(new Turret(marker.x(), marker.y(), marker.z(),
-                            marker.state().getValue(rafasconquest.content.TurretMarkerBlock.FACING), auto, cells));
+                    out.add(new Turret(marker.x(), marker.y(), marker.z(), facing, auto, cells, up));
                 }
             }
         }
@@ -492,7 +661,7 @@ public final class ShipHulls {
                         marker.state().getValue(rafasconquest.content.RackMarkerBlock.FACING), rack.jet, Set.of());
                 Set<Long> cells;
                 if (rack.jet) {
-                    cells = fill(at, marker, file, "a jet", true);
+                    cells = fill(at, marker, file, "a jet", true, Direction.UP);
                     if (cells == null) {
                         continue;
                     }
@@ -524,12 +693,13 @@ public final class ShipHulls {
 
     /**
      * The blocks a marker stands for (a turret, a jet): flood-filled from it (faces touching, or with {@code corners} edges
-     * and corners too) through every block at or above its height, so it is whatever its builder made it, of any size. One
-     * that runs into another marker, a helm, or past {@link #MOST_TURRET_BLOCKS} (it touches the hull: it needs a block of
-     * air round it) stays part of the hull: null, logged.
+     * and corners too) through every block level with it or past it {@code up} (above it; under it for a Dorsal turret, out
+     * past it for a Sponson one), so it is whatever its builder made it, of any size. One that runs into another marker, a
+     * helm, or past {@link #MOST_TURRET_BLOCKS} (it touches the hull: it needs a block of air round it) stays part of the
+     * hull: null, logged.
      */
     @org.jetbrains.annotations.Nullable
-    private static Set<Long> fill(Map<Long, Part> at, Part marker, String file, String what, boolean corners) {
+    private static Set<Long> fill(Map<Long, Part> at, Part marker, String file, String what, boolean corners, Direction up) {
         Set<Long> cells = new HashSet<>();
         java.util.ArrayDeque<Part> open = new java.util.ArrayDeque<>(List.of(marker));
         cells.add(net.minecraft.core.BlockPos.asLong(marker.x(), marker.y(), marker.z()));
@@ -539,7 +709,9 @@ public final class ShipHulls {
             for (int[] d : corners ? AROUND : FACES) {
                 long cell = net.minecraft.core.BlockPos.asLong(p.x() + d[0], p.y() + d[1], p.z() + d[2]);
                 Part next = at.get(cell);
-                if (next == null || next.y() < marker.y() || !cells.add(cell)) {
+                int past = (next == null ? 0 : (next.x() - marker.x()) * up.getStepX() + (next.y() - marker.y()) * up.getStepY()
+                        + (next.z() - marker.z()) * up.getStepZ());
+                if (next == null || past < 0 || !cells.add(cell)) {
                     continue;
                 }
                 var block = next.state().getBlock();
@@ -695,6 +867,12 @@ public final class ShipHulls {
     public static boolean mount(BlockState state) {
         var key = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         return "createbigcannons".equals(key.getNamespace()) && key.getPath().equals("cannon_mount");
+    }
+
+    /** A Big Cannons mount, or a Dorsal or Sponson Cannon Mount standing for one in a hull file. */
+    public static boolean anyMount(BlockState state) {
+        return mount(state) || state.getBlock() instanceof rafasconquest.content.DorsalMountBlock
+                || state.getBlock() instanceof rafasconquest.content.SponsonMountBlock;
     }
 
     /**
