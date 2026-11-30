@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/Terrain.java": {
-    "mtime": 1795664619.392239,
-    "seen": 1795669749.6264715,
-    "ast_hash": "9e4113cf367bf9807f406474011c8814",
+    "mtime": 1796004008.2472768,
+    "seen": 1796004422.5389395,
+    "ast_hash": "2688a1c5ef4bd159fcb177444f491158",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/WarCamp.java": {
@@ -5886,9 +5886,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/AutoRounds.java": {
-    "mtime": 1795988069.1362493,
-    "seen": 1795988295.5414178,
-    "ast_hash": "46d0e4fa087e721a50e29534ae385f8f",
+    "mtime": 1796004211.4641612,
+    "seen": 1796004422.538786,
+    "ast_hash": "91df5feefa88f46539dc6e9ef412be01",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/battle/RoundFlightTest.java": {
@@ -6030,9 +6030,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/mixin/SableStorageSyncMixin.java": {
-    "mtime": 1795726032.1198585,
-    "seen": 1795726109.1826916,
-    "ast_hash": "fcb079015909f7a4b07eddf7b5117c15",
+    "mtime": 1796004201.7790444,
+    "seen": 1796004422.539433,
+    "ast_hash": "e72c8a41690b518cf13b50295effddbd",
     "semantic_hash": ""
   },
   "src/main/resources/rafasconquest_units/engines/autocannon.json": {

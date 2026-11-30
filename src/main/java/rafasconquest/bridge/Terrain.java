@@ -87,7 +87,7 @@ final class Terrain implements GroundPlan.Ground {
     /** Reads every cell of an area not read yet, all here: the rest of a survey ({@link #surveyInBackground}). */
     @Override
     public void survey(double minX, double minZ, double maxX, double maxZ) {
-        List<long[]> unloaded = readLoaded(minX, minZ, maxX, maxZ);
+        List<long[]> unloaded = readLoaded(minX, minZ, maxX, maxZ, true);
         for (long[] c : unloaded) {
             cells.put(c[0], generated((int) c[1], (int) c[2]));
         }
@@ -101,40 +101,59 @@ final class Terrain implements GroundPlan.Ground {
      */
     CompletableFuture<Void> surveyInBackground(double[] area) {
         long started = System.nanoTime();
-        List<long[]> unloaded = area[0] <= area[2] ? readLoaded(area[0], area[1], area[2], area[3]) : List.of();
+        // Only the loaded chunks here: the map's cells (a biome noise sample each) go off the thread too; on it, an air
+        // battle's 331k cells froze the server 2.4 s (2026-11-29).
+        List<long[]> unloaded = area[0] <= area[2] ? readLoaded(area[0], area[1], area[2], area[3], false) : List.of();
         int loaded = cells.size();
-        // shortcut: shores are read on a grid twice as coarse (each 2 x 2 of cells shares one reading from the generator,
-        // still finer than the map's 16-block pixels); read every cell if shorelines need to be sharper.
-        Map<Long, int[]> coarse = new HashMap<>();
-        for (long[] c : unloaded) {
-            int x = Math.floorDiv((int) c[1], step * 2) * step * 2 + step;
-            int z = Math.floorDiv((int) c[2], step * 2) * step * 2 + step;
-            coarse.putIfAbsent(((long) x << 32) ^ (z & 0xffffffffL), new int[]{x, z});
-        }
-        List<Map.Entry<Long, int[]>> readings = new ArrayList<>(coarse.entrySet());
-        return CompletableFuture.supplyAsync(() -> readings.parallelStream().map(r -> generated(r.getValue()[0], r.getValue()[1]))
-                        .toArray(Cell[]::new))
-                .thenAcceptAsync(generated -> {
+        return CompletableFuture.supplyAsync(() -> {
+                    Cell[] mapped = unloaded.parallelStream().map(c -> fromMap((int) c[1], (int) c[2])).toArray(Cell[]::new);
+                    // shortcut: shores are read on a grid twice as coarse (each 2 x 2 of cells shares one reading from the generator,
+                    // still finer than the map's 16-block pixels); read every cell if shorelines need to be sharper.
+                    Map<Long, int[]> coarse = new HashMap<>();
+                    for (int i = 0; i < mapped.length; i++) {
+                        if (mapped[i] == null) {
+                            coarse.putIfAbsent(coarseKey(unloaded.get(i)), coarseAt(unloaded.get(i)));
+                        }
+                    }
                     Map<Long, Cell> byCoarse = new HashMap<>();
+                    List<Map.Entry<Long, int[]>> readings = new ArrayList<>(coarse.entrySet());
+                    Cell[] generated = readings.parallelStream().map(r -> generated(r.getValue()[0], r.getValue()[1])).toArray(Cell[]::new);
                     for (int i = 0; i < generated.length; i++) {
                         byCoarse.put(readings.get(i).getKey(), generated[i]);
                     }
-                    for (long[] c : unloaded) {
-                        int x = Math.floorDiv((int) c[1], step * 2) * step * 2 + step;
-                        int z = Math.floorDiv((int) c[2], step * 2) * step * 2 + step;
-                        cells.put(c[0], byCoarse.get(((long) x << 32) ^ (z & 0xffffffffL)));
+                    Cell[] out = new Cell[mapped.length];
+                    for (int i = 0; i < mapped.length; i++) {
+                        out[i] = mapped[i] != null ? mapped[i] : byCoarse.get(coarseKey(unloaded.get(i)));
                     }
+                    return new Object[]{out, generated.length, mapped.length - (int) java.util.Arrays.stream(mapped).filter(java.util.Objects::isNull).count()};
+                })
+                .thenAcceptAsync(done -> {
+                    Cell[] out = (Cell[]) done[0];
+                    for (int i = 0; i < out.length; i++) {
+                        cells.put(unloaded.get(i)[0], out[i]);
+                    }
+                    int fromMap = (Integer) done[2];
                     RafasConquest.LOGGER.info("[battle] surveyed the ground in the background: {} cells from the world and the map, {} "
-                                    + "shore cells from {} readings of the world generator, in {} ms", loaded, unloaded.size(), generated.length,
+                                    + "shore cells from {} readings of the world generator, in {} ms", loaded + fromMap, out.length - fromMap, done[1],
                             (System.nanoTime() - started) / 1_000_000);
                 }, level.getServer());
     }
 
+    /** The coarse shore grid's key and reading point for cell {key, x, z}: each 2 x 2 of cells shares one. */
+    private long coarseKey(long[] c) {
+        int[] at = coarseAt(c);
+        return ((long) at[0] << 32) ^ (at[1] & 0xffffffffL);
+    }
+
+    private int[] coarseAt(long[] c) {
+        return new int[]{Math.floorDiv((int) c[1], step * 2) * step * 2 + step, Math.floorDiv((int) c[2], step * 2) * step * 2 + step};
+    }
+
     /**
      * Reads an area's cells not read yet that are quick to read (the loaded ones from the world, and the ones the world
-     * map settles); returns the rest (key, x, z), the shores, for the world generator.
+     * map settles, if {@code mapToo}); returns the rest (key, x, z), for the map and the world generator.
      */
-    private List<long[]> readLoaded(double minX, double minZ, double maxX, double maxZ) {
+    private List<long[]> readLoaded(double minX, double minZ, double maxX, double maxZ, boolean mapToo) {
         int x0 = Mth.floor(minX / step);
         int z0 = Mth.floor(minZ / step);
         int x1 = Mth.floor(maxX / step);
@@ -148,7 +167,7 @@ final class Terrain implements GroundPlan.Ground {
                 if (cells.containsKey(key)) {
                     continue;
                 }
-                Cell quick = level.hasChunk(x >> 4, z >> 4) ? read(x, z) : fromMap(x, z);
+                Cell quick = level.hasChunk(x >> 4, z >> 4) ? read(x, z) : mapToo ? fromMap(x, z) : null;
                 if (quick != null) {
                     cells.put(key, quick);
                 } else {

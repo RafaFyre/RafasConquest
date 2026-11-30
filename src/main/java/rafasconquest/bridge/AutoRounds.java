@@ -410,7 +410,6 @@ public final class AutoRounds {
         return out;
     }
 
-    // shortcut: samples every 8 blocks, so a path just clipping a chunk corner can slip by; walk the chunk grid if a Spark still shows AutoRounds loading chunks.
     private static boolean loadedAlong(ServerLevel level, Vec3 a, Vec3 b) {
         // Every chunk under the path's box, not points along it: a point every 8 blocks skipped a corner it clipped, and
         // the clip loaded that chunk on the server thread (Spark 2026-11-28: a 24 s freeze in Captain Mode, rounds fired far).
