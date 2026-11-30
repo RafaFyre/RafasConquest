@@ -120,7 +120,7 @@ public final class AirGuns {
         double kind = switch (hull) {
             case "levitite_corvette" -> 0;
             case "levitite_cruiser" -> 40;
-            case "levitite_frigate" -> 75;
+            case "levitite_frigate", "levitite_borey", "levitite_tolstyak" -> 75;
             case "levitite_missile_boat" -> 90;
             case "levitite_carrier" -> 135;
             default -> -1;
@@ -144,6 +144,12 @@ public final class AirGuns {
             case "broadside" -> size + "_broadside";
             default -> size + "_airship";
         };
+    }
+
+    /** As above, for a fleet's ship {@code ship}: a Levitite medium flies as the Karvel or the Borey in turn (AirCard.levititeMedium). */
+    public static String styled(String id, String style, int ship) {
+        String styled = styled(id, style);
+        return styled.equals("levitite_frigate") ? AirCard.levititeMedium(ship).id : styled;
     }
 
     /** Card {@code card}'s turrets (none unless turreted). */

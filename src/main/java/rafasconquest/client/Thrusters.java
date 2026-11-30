@@ -97,18 +97,64 @@ public final class Thrusters {
         double yaw, yawRate, yawAccel;
         /** Afterburner (0 to 1, eased) and heat (0 to 1), the player's own ship only. */
         float burn, heat;
-        /** The tick its thrusters' sound is next played. */
-        long nextHum;
+        /** The tick its thrusters' next clip starts; where they're heard from, how loud, the last tick heard, and in the headset. */
+        long nextHum, humHeard = Long.MIN_VALUE / 2;
+        final Vector3d hum = new Vector3d();
+        float humLoud;
+        boolean humHeadset;
     }
 
     /**
-     * The thrusters' passive sound (the user's HighFleet heavy cannon cuts, 2026-11-29): one clip about each second at a
-     * ship's thrusters, louder as they throttle up, heard within {@link #HUM_RANGE} (sounds.json's attenuation).
+     * The thrusters' passive sound (the user's HighFleet heavy cannon cuts, 2026-11-29), as one unbroken jet stream (the
+     * user's, 2026-11-30: not a burst each second): overlapping clips, as {@link JetHum}, each faded in over its first half
+     * and out over its second, the next starting halfway, so two always play and their fades sum steady. Louder as the
+     * thrusters throttle up, heard within {@link #HUM_RANGE} (sounds.json's attenuation).
      */
     private static final net.minecraft.sounds.SoundEvent HUM = net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
             ResourceLocation.fromNamespaceAndPath(RafasConquest.MOD_ID, "levitite.thruster"));
+    /** The clips' length in ticks, as the files are (1.02 s and 1.06 s). */
     private static final int HUM_TICKS = 20;
     private static final double HUM_RANGE = 64;
+
+    /** One clip of a ship's thruster stream: rising then falling over its length, following the ship and its throttle. */
+    private static final class HumClip extends net.minecraft.client.resources.sounds.AbstractTickableSoundInstance {
+        private final Ship ship;
+        private final float length;
+        private float age;
+
+        HumClip(Ship ship, float pitch, float length) {
+            super(HUM, net.minecraft.sounds.SoundSource.NEUTRAL, RANDOM);
+            this.ship = ship;
+            this.length = length;
+            this.pitch = pitch;
+            this.volume = 0.001F; // a sound starting at 0 is never started
+            if (ship.humHeadset) { // as SimpleSoundInstance.forUI: in the captain's ears, wherever the camera is
+                relative = true;
+                attenuation = Attenuation.NONE;
+            }
+            follow();
+        }
+
+        private void follow() {
+            if (!relative) {
+                x = ship.hum.x;
+                y = ship.hum.y;
+                z = ship.hum.z;
+            }
+        }
+
+        @Override
+        public void tick() {
+            age++;
+            if (age >= length || tick - ship.humHeard > 2) { // ended, or its ship gone or out of hearing
+                stop();
+                return;
+            }
+            float u = age / length;
+            volume = Math.max(0.001F, ship.humLoud * Math.min(u, 1 - u) * 2);
+            follow();
+        }
+    }
 
     /** A nozzle: one thruster, or a grid of them side by side blowing the same way (the user's, 2026-11-29), burning as one. */
     private static final class Nozzle {
@@ -335,17 +381,24 @@ public final class Thrusters {
             loud = Math.max(loud, n.throttle);
         }
         hum.div(ship.nozzles.size());
-        if (own && CaptainMode.active()) { // the captain's own thrusters, in his headset: the camera is 500 blocks off
-            if (tick >= ship.nextHum) {
-                ship.nextHum = tick + HUM_TICKS;
-                Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(HUM,
-                        0.95F + RANDOM.nextFloat() * 0.1F, LevititeSounds.HEADSET * (0.6F + 0.4F * Math.min(1, loud))));
+        // The captain's own thrusters are in his headset: the camera is 500 blocks off.
+        boolean headset = own && CaptainMode.active();
+        if (headset || eye.distanceToSqr(hum.x, hum.y, hum.z) < HUM_RANGE * HUM_RANGE) {
+            if (headset != ship.humHeadset) {
+                ship.nextHum = 0; // the other kind of stream starts now; the old clips end within their length
             }
-        } else if (tick >= ship.nextHum && eye.distanceToSqr(hum.x, hum.y, hum.z) < HUM_RANGE * HUM_RANGE) {
-            ship.nextHum = tick + HUM_TICKS;
-            Minecraft.getInstance().getSoundManager().play(new net.minecraft.client.resources.sounds.SimpleSoundInstance(HUM,
-                    net.minecraft.sounds.SoundSource.NEUTRAL, 0.3F + 0.7F * Math.min(1, loud), 0.95F + RANDOM.nextFloat() * 0.1F, RANDOM,
-                    hum.x, hum.y, hum.z));
+            ship.humHeadset = headset;
+            ship.humHeard = tick;
+            ship.hum.set(hum);
+            loud = Math.min(1, loud);
+            float target = headset ? LevititeSounds.HEADSET * (0.6F + 0.4F * loud) : 0.3F + 0.7F * loud;
+            ship.humLoud += (target - ship.humLoud) * 0.2F;
+            if (tick >= ship.nextHum) {
+                float pitch = 0.95F + RANDOM.nextFloat() * 0.1F;
+                float length = HUM_TICKS / pitch; // played higher, it runs shorter
+                Minecraft.getInstance().getSoundManager().play(new HumClip(ship, pitch, length));
+                ship.nextHum = tick + Math.max(1, Math.round(length / 2));
+            }
         }
     }
 

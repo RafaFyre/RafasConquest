@@ -599,6 +599,17 @@ public final class AirshipLink {
         return c != null && c.pilot != null && c.aim != null;
     }
 
+    /** The heavy-cannon class (AirCard.heavyClass) of body {@code body}'s ship (a hull, or one of its turrets); 1 for none of ours. */
+    static int heavyClass(@org.jetbrains.annotations.Nullable UUID body) {
+        for (UUID each : shipBodies(body)) {
+            Craft c = craftOf(each);
+            if (c != null) {
+                return c.card.heavyClass;
+            }
+        }
+        return 1;
+    }
+
     /** Whether Sable body {@code body} (a hull, or one of its turrets) is of a ship a captain flies in Levitite Captain Mode. */
     static boolean captainedBody(@org.jetbrains.annotations.Nullable UUID body) {
         return captainAim(body) != null;

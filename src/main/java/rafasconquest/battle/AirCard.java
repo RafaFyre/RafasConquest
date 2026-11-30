@@ -33,6 +33,17 @@ public final class AirCard {
     /** Levitite Age gunships: levitite cores, no balloon; fast, with momentum, fighting from a foe's weaker side. */
     public static final AirCard LEVITITE_CORVETTE = builtIn("levitite_corvette");
     public static final AirCard LEVITITE_FRIGATE = builtIn("levitite_frigate");
+    /** The user's Borey V1 (2026-11-30): a second Levitite medium, sharing the medium slot with the Karvel V1 (frigate). */
+    public static final AirCard LEVITITE_BOREY = builtIn("levitite_borey");
+    /** The user's Tolstyak V1 (2026-11-30): a third Levitite medium in the same slot, two turrets of class 2 heavy cannons. */
+    public static final AirCard LEVITITE_TOLSTYAK = builtIn("levitite_tolstyak");
+    /** The Levitite mediums, flown in turn in the medium slot (the Karvel's, levitite_frigate, first). */
+    public static final List<AirCard> LEVITITE_MEDIUMS = List.of(LEVITITE_FRIGATE, LEVITITE_BOREY, LEVITITE_TOLSTYAK);
+
+    /** The Levitite medium ship {@code ship} (any number that tells a fleet's ships apart) flies as: Karvel, Borey and Tolstyak in turn. */
+    public static AirCard levititeMedium(int ship) {
+        return LEVITITE_MEDIUMS.get(Math.floorMod(ship, LEVITITE_MEDIUMS.size()));
+    }
     public static final AirCard LEVITITE_CRUISER = builtIn("levitite_cruiser");
     /** Light hull, two autocannon turrets, 20 Light Missiles it fires through a battle in support (the user's, 2026-11-25). */
     public static final AirCard LEVITITE_MISSILE_BOAT = builtIn("levitite_missile_boat");
@@ -96,6 +107,11 @@ public final class AirCard {
     public double armourTop = 1, armourBelly = 1, duelGap = 0;
     /** Its Big Cannons' calibre class ({@link Calibre}): medium unless the card says heavy or super_heavy. */
     public Calibre bigCalibre = Calibre.MEDIUM;
+    /**
+     * Its autocannons' and heavy (big) cannons' class, 1 to 3 (the user's, 2026-11-30): a class N heavy shell's blast
+     * reaches N times as far and pierces N times the armour. Autocannon classes are labels only so far.
+     */
+    public int autoClass = 1, heavyClass = 1;
     /** Heat-seeking (anti-ship) missiles, anti-air missiles and flares it carries into a fight. */
     public int missiles = 0, aaMissiles = 0, flares = 0;
     /**

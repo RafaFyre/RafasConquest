@@ -94,7 +94,8 @@ public final class SkyFigures {
         if ((kind & 32) != 0) { // a levitite gunship
             return switch (kind & 3) {
                 case 0 -> rafasconquest.battle.AirCard.LEVITITE_CRUISER;
-                case 1 -> rafasconquest.battle.AirCard.LEVITITE_FRIGATE;
+                case 1 -> (kind & 128) != 0 ? rafasconquest.battle.AirCard.LEVITITE_BOREY
+                        : (kind & 16) != 0 ? rafasconquest.battle.AirCard.LEVITITE_TOLSTYAK : rafasconquest.battle.AirCard.LEVITITE_FRIGATE;
                 default -> rafasconquest.battle.AirCard.LEVITITE_CORVETTE;
             };
         }

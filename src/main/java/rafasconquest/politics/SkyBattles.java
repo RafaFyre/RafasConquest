@@ -192,7 +192,7 @@ public final class SkyBattles {
             if (shipGuns && random.nextDouble() < Politics.SHIP_AA_DOWNS) {
                 sky.down(i);
                 for (int k = 0; k < AirFleet.KINDS; k++) {
-                    if (Politics.airCards()[k] == card && wing.fleet().has[k] > 0) {
+                    if (Politics.airCards()[k] == Politics.slotCard(card) && wing.fleet().has[k] > 0) {
                         wing.fleet().has[k]--;
                     }
                 }
@@ -325,7 +325,8 @@ public final class SkyBattles {
                 at[n * 3 + 1] = (float) sky.y(i);
                 at[n * 3 + 2] = (float) sky.z(i);
                 kind[n] = (byte) (kindOf(sky.card(i)) | sky.side(i) << 2 | (l.real().get(i) ? 8 : 0)
-                        | ("broadside".equals(sky.card(i).style) ? 16 : 0) | (sky.card(i).levitite() ? 32 : 0) | (special(sky.card(i)) ? 64 : 0));
+                        | ("broadside".equals(sky.card(i).style) ? 16 : 0) | (sky.card(i).levitite() ? 32 : 0) | (special(sky.card(i)) ? 64 : 0) | (sky.card(i) == AirCard.LEVITITE_BOREY ? 128 : 0)
+                        | (sky.card(i) == AirCard.LEVITITE_TOLSTYAK ? 16 : 0)); // 16 (broadside) is free on a levitite ship
                 row[n] = (short) i;
                 n++;
             }
@@ -347,7 +348,7 @@ public final class SkyBattles {
 
     static int kindOf(AirCard card) {
         if (card.levitite()) {
-            return card == AirCard.LEVITITE_CRUISER || card == AirCard.LEVITITE_CARRIER ? 0 : card == AirCard.LEVITITE_FRIGATE ? 1 : 2;
+            return card == AirCard.LEVITITE_CRUISER || card == AirCard.LEVITITE_CARRIER ? 0 : AirCard.LEVITITE_MEDIUMS.contains(card) ? 1 : 2;
         }
         return card.kind == AirCard.Kind.FIGHTER || card.kind == AirCard.Kind.BOMBER ? 3
                 : card == AirCard.LARGE || card == AirCard.LARGE_BROADSIDE ? 0 : card == AirCard.MEDIUM || card == AirCard.MEDIUM_BROADSIDE ? 1 : 2;

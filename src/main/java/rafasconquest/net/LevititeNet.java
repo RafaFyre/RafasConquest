@@ -69,6 +69,8 @@ public final class LevititeNet {
 
     /** Server â client: a gun of calibre {@code calibre} (Calibre's ordinal) fired at (x, y, z): heard near, or late as a rumble. */
     public record GunFired(float x, float y, float z, int calibre) {
+        /** Or'd into calibre: a far ship's Medium Band shot (RecruitsBattle.fireDueShots), not a real gun's. */
+        public static final int NUMBERS = 8;
     }
 
     /** Server → client: the nearest jet's roar, heard from (x, y, z), of tier {@code tier} (client.JetHum), at {@code volume}. */

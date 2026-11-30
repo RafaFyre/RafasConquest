@@ -529,9 +529,11 @@ public final class BattlePlan {
                 // An airship is restyled broadside or turreted after its platoon is formed (FieldBattle.restyleAirships):
                 // crewed for whichever of its styles has the most posts, so every gun of it is manned.
                 for (String style : new String[]{"broadside", "turreted", "levitite"}) {
-                    rafasconquest.core.SeaLanes.Size styled = rafasconquest.core.SeaLanes.Size.byId(AirGuns.styled(ship.id, style));
-                    if (styled != null) {
-                        crew = Math.max(crew, styled.crewCap(most * SOLDIERS_PER_FORMATION));
+                    for (int variant = 0; variant < AirCard.LEVITITE_MEDIUMS.size(); variant++) { // the Levitite medium is any of them
+                        rafasconquest.core.SeaLanes.Size styled = rafasconquest.core.SeaLanes.Size.byId(AirGuns.styled(ship.id, style, variant));
+                        if (styled != null) {
+                            crew = Math.max(crew, styled.crewCap(most * SOLDIERS_PER_FORMATION));
+                        }
                     }
                 }
             }

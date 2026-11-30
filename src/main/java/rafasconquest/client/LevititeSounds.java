@@ -72,6 +72,10 @@ public final class LevititeSounds {
     /** A gun of calibre {@code calibre} (Calibre's ordinal) fired at (x, y, z). */
     public static void fired(double x, double y, double z, int calibre) {
         Minecraft mc = Minecraft.getInstance();
+        if ((calibre & rafasconquest.net.LevititeNet.GunFired.NUMBERS) != 0) {
+            farShipFired(mc, x, y, z);
+            return;
+        }
         int c = Math.max(0, Math.min(3, calibre));
         long now = net.minecraft.Util.getMillis();
         ourGunAt = now;
@@ -103,6 +107,33 @@ public final class LevititeSounds {
                 DUE.add(new Due(at, RUMBLE, x, y, z, volume, 1.1f - c * 0.15f));
             }
         }
+    }
+
+    /**
+     * Fewest ms between two far ships' Medium Band shots heard, and their loudest: a fleet fires ~30 a second, each once
+     * played as a full medium gun 6 blocks off (the user found Captain Mode fights deafening, 2026-11-30).
+     * shortcut: the gap and volume are guesses, tune in game.
+     */
+    private static final long FAR_SHIP_GAP = 250;
+    private static final float FAR_SHIP_LOUDEST = 0.6f;
+    private static long lastFarShip;
+
+    /** A far ship's Medium Band shot at (x, y, z): never the near gun, a far sound fading with its true distance, a few a second. */
+    private static void farShipFired(Minecraft mc, double x, double y, double z) {
+        long now = net.minecraft.Util.getMillis();
+        if (mc.player == null || now - lastFarShip < FAR_SHIP_GAP) {
+            return;
+        }
+        double d = heardFrom(mc).distanceTo(new Vec3(x, y, z));
+        if (d > FAR) {
+            return;
+        }
+        lastFarShip = now;
+        float volume = (float) Math.max(0.05, (1 - d / FAR) * FAR_SHIP_LOUDEST);
+        int c = 1; // medium: what the server sends them as
+        long at = now + (long) (d / SPEED * 1000);
+        boolean ownFar = mc.getSoundManager().getSoundEvent(FAR_SHOT[c].getLocation()) != null;
+        DUE.add(new Due(at, ownFar ? FAR_SHOT[c] : RUMBLE, x, y, z, volume, ownFar ? 1 : 0.95f));
     }
 
     private static final SoundEvent HULL_HIT = event("levitite.hull.hit");
@@ -156,14 +187,20 @@ public final class LevititeSounds {
      */
     private static void loading(Minecraft mc) {
         LevititeNet.HelmState h = LevititeHud.helm;
-        loadingMain = loop(mc, loadingMain, LOAD_MAGAZINE, h.flying() && h.mainRounds() < h.mainCap());
-        loadingAuto = loop(mc, loadingAuto, LOAD_AUTO, h.flying() && h.autoRounds() < h.autoGuns() * rafasconquest.bridge.BigGuns.MAGAZINE);
+        boolean auto = h.flying() && h.autoRounds() < h.autoGuns() * rafasconquest.bridge.BigGuns.MAGAZINE;
+        // Headset sounds can't go past volume 1, so the heavy load (cuts twice as long, back to back) is turned down
+        // while the autocannons load too, or it buries their clicks (the user's, 2026-11-30).
+        loadingMain = loop(mc, loadingMain, LOAD_MAGAZINE, h.flying() && h.mainRounds() < h.mainCap(), auto ? MAIN_UNDER_AUTO : HEADSET);
+        loadingAuto = loop(mc, loadingAuto, LOAD_AUTO, auto, HEADSET);
     }
 
+    /** The heavy load's volume while the autocannons load as well. shortcut: a guess, tune in game. */
+    private static final float MAIN_UNDER_AUTO = 0.4f;
+
     private static net.minecraft.client.resources.sounds.SoundInstance loop(Minecraft mc, net.minecraft.client.resources.sounds.SoundInstance now,
-                                                                            SoundEvent sound, boolean on) {
+                                                                            SoundEvent sound, boolean on, float volume) {
         if (on && (now == null || !mc.getSoundManager().isActive(now))) {
-            now = SimpleSoundInstance.forUI(sound, 0.95f + RANDOM.nextFloat() * 0.1f, HEADSET);
+            now = SimpleSoundInstance.forUI(sound, 0.95f + RANDOM.nextFloat() * 0.1f, volume);
             mc.getSoundManager().play(now);
         }
         return now;

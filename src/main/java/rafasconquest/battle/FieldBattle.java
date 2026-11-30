@@ -1886,9 +1886,10 @@ public final class FieldBattle {
      * hulls, so the fleet keeps its places, with that style's guns and crew posts.
      */
     public void restyleAirships(int side, String style) {
+        int ship = 0;
         for (FieldBlock b : army(side).blocks) {
             if (AirCard.byId(b.hull.id) != null) {
-                rafasconquest.core.SeaLanes.Size styled = rafasconquest.core.SeaLanes.Size.byId(AirGuns.styled(b.hull.id, style));
+                rafasconquest.core.SeaLanes.Size styled = rafasconquest.core.SeaLanes.Size.byId(AirGuns.styled(b.hull.id, style, ship++));
                 b.hull = styled != null ? styled : b.hull;
             }
         }

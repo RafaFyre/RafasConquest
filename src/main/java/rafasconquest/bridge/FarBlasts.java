@@ -78,6 +78,11 @@ public final class FarBlasts {
         if (BuiltInRegistries.ENTITY_TYPE.getKey(by.getType()).getNamespace().equals("createbigcannons")
                 && !shell.contains("autocannon") && !shell.contains("flak") && !shell.contains("machine_gun") && !shell.contains("smoke")) {
             ShipBlasts.hullStruck(level, event.getAffectedBlocks(), event.getExplosion().center());
+            int heavyClass = from == null ? 1 : AirshipLink.heavyClass(from);
+            if (heavyClass > 1) { // a class 2-3 heavy shell (AirCard.heavyClass): our wider, piercing blast on top of Big Cannons' own
+                ShipBlasts.explode(level, event.getExplosion().center(), AutoRounds.SHELL_POWER * heavyClass, false,
+                        AirshipLink.shipBodies(from), heavyClass);
+            }
         }
     }
 

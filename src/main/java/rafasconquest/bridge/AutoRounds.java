@@ -58,6 +58,8 @@ public final class AutoRounds {
         double fieldDamage = -1;
         int life = RoundFlight.LIFE;
         boolean big;
+        /** A big shell's heavy-cannon class (AirCard.heavyClass): its blast reaches and pierces this many times a class 1's. */
+        int heavyClass = 1;
         /** Diagnostic, a captain's big shell: what was aimed at when fired and its motion (blocks a tick), its nearest pass, and how it ended. */
         @Nullable Vec3 aimAt;
         Vec3 aimMotion = Vec3.ZERO;
@@ -182,6 +184,7 @@ public final class AutoRounds {
         Round r = new Round(new double[]{at.x, at.y, at.z, v.x, v.y, v.z}, new double[]{CAPTAIN_SHELL_GRAVITY, 0, SHELL_HURT, 0, 0}, shooter, false);
         r.life = (int) Math.ceil(CAPTAIN_REACH / CAPTAIN_SHELL_SPEED);
         r.big = true;
+        r.heavyClass = AirshipLink.heavyClass(shooter);
         Vec3[] aim = AirshipLink.captainAim(shooter);
         if (aim != null) {
             r.aimAt = aim[0];
@@ -192,7 +195,7 @@ public final class AutoRounds {
     }
 
     /** A battle ship's shell's blast on what it strikes (a Big Cannons HE shell's, near enough), and its hurt to anyone hit square. */
-    private static final float SHELL_POWER = 2.5f;
+    static final float SHELL_POWER = 2.5f;
     private static final double SHELL_HURT = 20;
 
     /**
@@ -201,9 +204,10 @@ public final class AutoRounds {
      * sprite's crew it strikes, spent after {@code life} ticks. It flies over unloaded land as rounds do, and bursts on a
      * real ship ({@link ShipBlasts}), a sprite (carved: {@link RecruitsBattle#strikeFar}), anyone, or the loaded ground.
      */
-    static void shell(ServerLevel level, Vec3 at, Vec3 v, int fromShip, double fieldDamage, int life) {
+    static void shell(ServerLevel level, Vec3 at, Vec3 v, int fromShip, double fieldDamage, int life, int heavyClass) {
         Round r = new Round(new double[]{at.x, at.y, at.z, v.x, v.y, v.z},
                 new double[]{-RecruitsBattle.SHELL_GRAVITY, 0, SHELL_HURT, 0, 0}, null, false);
+        r.heavyClass = heavyClass;
         r.fromShip = fromShip;
         r.fieldDamage = fieldDamage;
         r.life = life;
@@ -337,7 +341,7 @@ public final class AutoRounds {
             if (farJet) {
                 CarrierWings.hurtFar(level, hitAt, r.damage);
             } else {
-                for (var sub : ShipBlasts.explode(level, hitAt, SHELL_POWER, true, AirshipLink.shipBodies(r.shooter))) { // a captain's shell spares the ship it was fired from
+                for (var sub : ShipBlasts.explode(level, hitAt, SHELL_POWER * r.heavyClass, true, AirshipLink.shipBodies(r.shooter), r.heavyClass)) { // a captain's shell spares the ship it was fired from
                     ShipBlasts.hullStruck(level, sub, hitAt);
                 }
             }

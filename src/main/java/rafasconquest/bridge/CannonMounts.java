@@ -154,13 +154,28 @@ final class CannonMounts {
         }
         var facing = net.minecraft.world.level.block.state.properties.BlockStateProperties.FACING;
         var filled = rbasamoyai.createbigcannons.munitions.big_cannon.propellant.BigCartridgeBlock.FILLED;
+        // The chamber its breech opens into, loaded away from the breech: chambers may be built facing either way (the
+        // Tolstyak's face their breech, 2026-11-30), so a chamber's own facing is only used with no breech by any.
+        BlockPos at = null;
+        net.minecraft.core.Direction along = null;
         for (java.util.Map.Entry<BlockPos, BlockEntity> e : cannon.presentBlockEntities.entrySet()) {
-            if (!(e.getValue() instanceof IBigCannonBlockEntity chamber)
+            if (!(e.getValue() instanceof IBigCannonBlockEntity)
                     || !net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(e.getValue().getBlockState().getBlock()).getPath().endsWith("cannon_chamber")) {
                 continue;
             }
-            net.minecraft.core.Direction along = e.getValue().getBlockState().getValue(facing);
-            BlockPos front = e.getKey().relative(along);
+            net.minecraft.core.Direction f = e.getValue().getBlockState().getValue(facing);
+            if (isBreech(cannon, e.getKey().relative(f)) || isBreech(cannon, e.getKey().relative(f.getOpposite()))) {
+                at = e.getKey();
+                along = isBreech(cannon, at.relative(f)) ? f.getOpposite() : f;
+                break;
+            }
+            if (at == null) {
+                at = e.getKey();
+                along = f;
+            }
+        }
+        if (at != null && cannon.presentBlockEntities.get(at) instanceof IBigCannonBlockEntity chamber) {
+            BlockPos front = at.relative(along);
             if (!(cannon.presentBlockEntities.get(front) instanceof IBigCannonBlockEntity barrel)) {
                 return false;
             }
@@ -174,7 +189,7 @@ final class CannonMounts {
             net.minecraft.nbt.CompoundTag power = new net.minecraft.nbt.CompoundTag();
             power.putInt("Power", CARTRIDGE_POWER);
             if (charge.block().state().isAir()) {
-                charge.tryLoadingBlock(new StructureTemplate.StructureBlockInfo(e.getKey(),
+                charge.tryLoadingBlock(new StructureTemplate.StructureBlockInfo(at,
                         block("big_cartridge").setValue(facing, along).setValue(filled, true), power));
             }
             if (slot.block().state().isAir()) {
@@ -190,6 +205,12 @@ final class CannonMounts {
             return now.hasProperty(filled) && now.getValue(filled) && !slot.block().state().isAir();
         }
         return false;
+    }
+
+    /** Whether the cannon's block at {@code pos} is a breech (quick-firing, sliding or screw). */
+    private static boolean isBreech(AbstractMountedCannonContraption cannon, BlockPos pos) {
+        BlockEntity be = cannon.presentBlockEntities.get(pos);
+        return be != null && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock()).getPath().contains("breech");
     }
 
     /** A shell's block by id (createbigcannons:he_shell); solid shot when it isn't one. */

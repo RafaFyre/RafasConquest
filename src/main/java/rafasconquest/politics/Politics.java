@@ -934,6 +934,7 @@ public final class Politics {
         boolean shipGuns = lands.steamAge() && (w.type == BattleType.OCEAN || w.type == BattleType.AMPHIBIOUS);
         double soldiers = 0;
         for (int k = 0; k < AirFleet.KINDS; k++) {
+            // shortcut: the Levitite medium slot strikes as all Karvels (Borey hits softer); count each card if it matters.
             rafasconquest.battle.AirCard card = airCards()[k];
             if (card.groundDamage <= 0) {
                 continue;
@@ -1331,6 +1332,28 @@ public final class Politics {
         return rafasconquest.core.WorldFeatures.ages().has(rafasconquest.core.Age.LEVITITE) ? LEVITITE_AIR_CARDS : AIR_CARDS;
     }
 
+    /** The slot's card (airCards) craft of {@code card} count in: a Borey V1 in the Levitite medium slot, the Karvel's. */
+    static rafasconquest.battle.AirCard slotCard(rafasconquest.battle.AirCard card) {
+        return rafasconquest.battle.AirCard.LEVITITE_MEDIUMS.contains(card) ? rafasconquest.battle.AirCard.LEVITITE_FRIGATE : card;
+    }
+
+    /** The card slot {@code card}'s craft {@code c} flies as: the Levitite mediums Karvel and Borey in turn. */
+    static rafasconquest.battle.AirCard flies(rafasconquest.battle.AirCard card, int c) {
+        return card == rafasconquest.battle.AirCard.LEVITITE_FRIGATE ? rafasconquest.battle.AirCard.levititeMedium(c) : card;
+    }
+
+    /** Side {@code s}'s craft of slot card {@code card} still flying in {@code sky}, Borey V1s in the Karvel's slot. */
+    static int alive(rafasconquest.battle.Sky sky, int s, rafasconquest.battle.AirCard card) {
+        if (card != rafasconquest.battle.AirCard.LEVITITE_FRIGATE) {
+            return sky.alive(s, card);
+        }
+        int n = 0;
+        for (rafasconquest.battle.AirCard medium : rafasconquest.battle.AirCard.LEVITITE_MEDIUMS) {
+            n += sky.alive(s, medium);
+        }
+        return n;
+    }
+
     /**
      * Two air wings fought it out in {@code sky}, craft by craft: the side left holding the sky (or the stronger, if both
      * hold on) wins, each keeps the craft it has left, and the beaten one flies home.
@@ -1338,8 +1361,8 @@ public final class Politics {
     void airBattle(War w, rafasconquest.battle.Sky sky, long day, Lands lands) {
         boolean attackerWon = sky.fighting(1) == 0 || sky.fighting(0) > 0 && sky.strength(0) >= sky.strength(1);
         for (int k = 0; k < AirFleet.KINDS; k++) {
-            w.attackerAir.fleet().has[k] = sky.alive(0, airCards()[k]);
-            w.defenderAir.fleet().has[k] = sky.alive(1, airCards()[k]);
+            w.attackerAir.fleet().has[k] = alive(sky, 0, airCards()[k]);
+            w.defenderAir.fleet().has[k] = alive(sky, 1, airCards()[k]);
         }
         w.attackerAir.fleet().berthFighters(); // a lost carrier's fighters home only as there is room on the rest
         w.defenderAir.fleet().berthFighters();
@@ -1408,7 +1431,7 @@ public final class Politics {
                     for (int c = 0; c < f.has[k]; c++) {
                         double[] at = DEEP[k];
                         double across = (c / 3 - (f.has[k] - 1) / 3 / 2.0) * DEEP_ACROSS, up = (c % 3) * DEEP_UP;
-                        int i = sky.add(s, cards[k], x + (s == 0 ? -1 : 1) * (400 + at[0]), altitude + at[1] + up, z + across, s == 0 ? 1 : -1, 0);
+                        int i = sky.add(s, flies(cards[k], c), x + (s == 0 ? -1 : 1) * (400 + at[0]), altitude + at[1] + up, z + across, s == 0 ? 1 : -1, 0);
                         if (k == AirFleet.CARRIERS) {
                             carrierRows.add(i);
                         }

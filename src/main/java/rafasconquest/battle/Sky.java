@@ -542,7 +542,7 @@ public final class Sky {
             }
         }
         if (hits > 0) {
-            hp[f] -= hits * Calibre.through(c.gunDamage, armour(card[f], dy));
+            hp[f] -= hits * Calibre.through(c.gunDamage, armour(card[f], dy) / c.heavyClass); // a class N heavy pierces N times the armour
             breakUntil[f] = time + BREAK_AWAY;
             if (fighter(i) && !fighter(f) && (job[i] == Job.STRIKE.ordinal() || job[i] == Job.BAIT.ordinal())) {
                 rattled[f] = time + RATTLE; // a rocket run: it overheats its engines dodging, a sitting duck for the next

@@ -2748,9 +2748,11 @@ public final class RecruitsBattle {
             if (l == null) {
                 return true; // out of its reach
             }
-            AutoRounds.shell(level, muzzle, new Vec3(l[0], l[1], l[2]), from.shipId(), due.shot().gun().damage, (int) Math.ceil(l[3] * 1.5) + 40);
+            rafasconquest.battle.AirCard fromCard = rafasconquest.battle.AirCard.byId(from.hull().id);
+            AutoRounds.shell(level, muzzle, new Vec3(l[0], l[1], l[2]), from.shipId(), due.shot().gun().damage, (int) Math.ceil(l[3] * 1.5) + 40,
+                    fromCard == null ? 1 : fromCard.heavyClass);
             rafasconquest.net.LevititeNet.GunFired boom = new rafasconquest.net.LevititeNet.GunFired((float) muzzle.x, (float) muzzle.y,
-                    (float) muzzle.z, rafasconquest.battle.Calibre.MEDIUM.ordinal());
+                    (float) muzzle.z, rafasconquest.battle.Calibre.MEDIUM.ordinal() | rafasconquest.net.LevititeNet.GunFired.NUMBERS);
             for (ServerPlayer p : level.players()) {
                 if (p.distanceToSqr(muzzle) <= MEDIUM_BAND * MEDIUM_BAND) {
                     rafasconquest.net.LevititeNet.gunFired(p, boom); // heard near, or late as a rumble

@@ -65,6 +65,11 @@ public final class ShipBlasts {
      * Returns the ships the blast struck (blocks broken, or bursting against the hull).
      */
     static List<ServerSubLevel> explode(ServerLevel level, Vec3 at, float power, boolean hurtLiving, Set<java.util.UUID> spare) {
+        return explode(level, at, power, hurtLiving, spare, 1);
+    }
+
+    /** As above, piercing {@code ap} times the armour: every block resists the blast {@code ap} times less (a class N heavy shell's, AirCard.heavyClass). */
+    static List<ServerSubLevel> explode(ServerLevel level, Vec3 at, float power, boolean hurtLiving, Set<java.util.UUID> spare, float ap) {
         blasts++;
         List<ServerSubLevel> struck = new ArrayList<>();
         try {
@@ -78,7 +83,7 @@ public final class ShipBlasts {
                     }
                 }
                 for (ServerSubLevel sub : ships) {
-                    if (!sub.isRemoved() && !spare.contains(sub.getUniqueId()) && blastIn(level, sub, at, power)) {
+                    if (!sub.isRemoved() && !spare.contains(sub.getUniqueId()) && blastIn(level, sub, at, power, ap)) {
                         struck.add(sub);
                     }
                 }
@@ -102,7 +107,7 @@ public final class ShipBlasts {
     private static final double AGAINST = 1.5;
 
     /** Whether the blast struck {@code sub}: broke any of its blocks, or burst against it. */
-    private static boolean blastIn(ServerLevel level, ServerSubLevel sub, Vec3 at, float power) {
+    private static boolean blastIn(ServerLevel level, ServerSubLevel sub, Vec3 at, float power, float ap) {
         Vec3 c = sub.logicalPose().transformPositionInverse(at);
         BoundingBox3ic b = sub.getPlot().getBoundingBox();
         double dx = Math.max(0, Math.max(b.minX() - c.x, c.x - (b.maxX() + 1)));
@@ -114,7 +119,7 @@ public final class ShipBlasts {
         }
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         Set<Long> hit = blown(c.x, c.y, c.z, power, b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
-                (x, y, z) -> resistance(level.getBlockState(m.set(x, y, z))), level.random::nextDouble);
+                (x, y, z) -> resistance(level.getBlockState(m.set(x, y, z))) / ap, level.random::nextDouble); // air's -1 stays below 0
         for (long p : hit) {
             BlockPos pos = BlockPos.of(p);
             if (!SableLink.hitDoor(level, pos, DOOR_BLOW)) {

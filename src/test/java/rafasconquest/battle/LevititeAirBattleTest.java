@@ -12,6 +12,15 @@ class LevititeAirBattleTest {
         assertEquals("levitite_cruiser", AirGuns.styled("large_airship", "levitite"));
         assertEquals("levitite_frigate", AirGuns.styled("medium_broadside", "levitite"));
         assertEquals("levitite_corvette", AirGuns.styled("light_turreted", "levitite"));
+        assertEquals("levitite_frigate", AirGuns.styled("medium_broadside", "levitite", 0));
+        assertEquals("levitite_borey", AirGuns.styled("medium_broadside", "levitite", 1));
+        assertEquals("levitite_tolstyak", AirGuns.styled("medium_broadside", "levitite", 2));
+        assertEquals("levitite_frigate", AirGuns.styled("medium_broadside", "levitite", 3));
+        assertEquals("levitite_corvette", AirGuns.styled("light_turreted", "levitite", 1));
+        // gun classes (2026-11-30): hand-built ships so far are class 1, the Tolstyak's heavies class 2
+        assertEquals(2, AirCard.byId("levitite_tolstyak").heavyClass);
+        assertEquals(1, AirCard.byId("levitite_frigate").heavyClass);
+        assertEquals(1, AirCard.byId("levitite_borey").autoClass);
     }
 
     /** Levitite cards are built from their own ship cards, not the airships', and keep their size class's turrets. */
@@ -62,10 +71,10 @@ class LevititeAirBattleTest {
             rafasconquest.core.WorldFeatures.setStage(rafasconquest.core.Age.LEVITITE);
             double front = FieldBattle.AIR_FLEETS_APART * (BattlePlan.DEPLOY_DISTANCE + FieldBattle.fleetBack() + FieldBattle.fleetsApart() / 2);
             shelves(WarPlan.NONE, front, java.util.List.of(java.util.List.of("levitite_corvette"),
-                    java.util.List.of("levitite_frigate", "levitite_missile_boat"), java.util.List.of("levitite_cruiser"),
+                    java.util.List.of("levitite_frigate", "levitite_borey", "levitite_tolstyak", "levitite_missile_boat"), java.util.List.of("levitite_cruiser"),
                     java.util.List.of("levitite_carrier", "levitite_corvette")));
             shelves(WarPlan.of(java.util.List.of(Doctrine.FRONTAL_ASSAULT)), front, java.util.List.of(
-                    java.util.List.of("levitite_corvette", "levitite_cruiser"), java.util.List.of("levitite_frigate", "levitite_missile_boat"),
+                    java.util.List.of("levitite_corvette", "levitite_cruiser"), java.util.List.of("levitite_frigate", "levitite_borey", "levitite_tolstyak", "levitite_missile_boat"),
                     java.util.List.of("levitite_carrier", "levitite_corvette")));
         } finally {
             rafasconquest.core.WorldFeatures.setStage(null);
