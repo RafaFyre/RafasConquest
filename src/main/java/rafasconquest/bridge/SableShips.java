@@ -249,13 +249,13 @@ final class SableShips {
             int top = all.stream().mapToInt(ShipHulls.Part::y).max().orElse(0);
             centre = new BlockPos(centre.getX(), Math.min(centre.getY(), level.getMaxBuildHeight() - 1 - top), centre.getZ());
         }
-        if (!level.hasChunkAt(centre) || afloat && !level.getFluidState(centre.below()).is(FluidTags.WATER)) {
+        if (!loaded(level, centre) || afloat && !level.getFluidState(centre.below()).is(FluidTags.WATER)) {
             return null; // not loaded yet, or the point lies over land at this block (a lane's smoothing cut a corner)
         }
         List<BlockPos> blocks = new ArrayList<>();
         for (ShipHulls.Part part : all) {
             BlockPos pos = centre.offset(part.x(), part.y(), part.z());
-            if (level.isOutsideBuildHeight(pos) || !level.hasChunkAt(pos) || !level.getBlockState(pos).isAir()) {
+            if (level.isOutsideBuildHeight(pos) || !loaded(level, pos) || !level.getBlockState(pos).isAir()) {
                 return null; // not loaded, or something stands there (a pier, an island): try again later
             }
             blocks.add(pos);
@@ -389,6 +389,11 @@ final class SableShips {
             }
         }
         return away;
+    }
+
+    /** Whether {@code pos}'s chunk is in, without waiting on one still loading as hasChunkAt does (Spark MwgaSpalwC). */
+    private static boolean loaded(ServerLevel level, BlockPos pos) {
+        return level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
     }
 
     /** Whether there is something solid at the waterline here: a shore, an island, a pier. */

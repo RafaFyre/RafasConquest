@@ -227,6 +227,14 @@ final class AirTurrets {
             if (t.jointHull == null) {
                 // Its first hold: set back where it was built on its ship. Jointless for a tick it touched its hull, which
                 // shoved it blocks aside, and a joint made there held it off its seat for good (the user, 2026-11-29).
+                // Since built, its guns made CBC cannons took their blocks out of its plot: a hand-built turret's barrels
+                // past its floor moved its least corner (by 4 for a north-facing one), so offsets kept from that corner
+                // seated it off by as much. Its points kept where they were in each plot.
+                t.onSelf.add(t.minSelf0).sub(min(self));
+                t.onHull.add(t.minHull0).sub(min(hull));
+                t.minSelf0 = min(self);
+                t.minHull0 = min(hull);
+                onSelf = min(self).add(t.onSelf);
                 onHull = min(hull).add(t.onHull);
                 Vector3d was = anchorOn(hull, self, onSelf);
                 RigidBodyHandle seat = RigidBodyHandle.of(self);

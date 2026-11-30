@@ -78,6 +78,16 @@ public final class BigCannonFigures {
         }
         // The cannon's own frame, as Create draws it: its place, then its turn and pitch about its anchor.
         Vec3 at = cannon.getPosition(partialTick);
+        BlockPos mount = mountOf(mc, cannon);
+        if (mount != null) {
+            // Its place is over its mount's middle: barrels showed off their mounts (the user, 2026-11-29), so drawn there.
+            Vec3 on = new Vec3(mount.getX() + 0.5, Math.round(at.y), mount.getZ() + 0.5);
+            if (TOLD.add(cannon.getId())) { // shortcut: diagnostic, take out once barrels sit right in game
+                RafasConquest.LOGGER.info("[figures] cannon {} entity at {}, its mount's middle {}: {} off", cannon.getId(), at, on,
+                        String.format("%.3f", at.distanceTo(on)));
+            }
+            at = on;
+        }
         com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
         pose.translate(at.x, at.y, at.z);
         cannon.applyLocalTransforms(pose, partialTick);
@@ -101,13 +111,12 @@ public final class BigCannonFigures {
             .standalone(ResourceLocation.fromNamespaceAndPath("createbigcannons", "block/cannon_carriage/carriage_axle"));
     /** Each cannon's mount block, once found (two blocks below it, or above for a hanging mount). */
     private static final Map<Entity, BlockPos> MOUNTS = new WeakHashMap<>();
+    /** Cannons whose place against their mount has been logged once. */
+    private static final java.util.Set<Integer> TOLD = new java.util.HashSet<>();
 
-    /**
-     * The mount's turning top under {@code cannon}, as Big Cannons' own mount renderer draws it: its rotating mount turned
-     * to the yaw a block over the mount, the axle turned to yaw and pitch at the cannon; carried by its ship.
-     * shortcut: the mount's yaw and pitch shafts aren't drawn, and a mount with no cannon on it shows no top; draw them if missed.
-     */
-    private static void mount(Minecraft mc, Entity cannon, float partialTick, Vec3 eye, int light) {
+    /** {@code cannon}'s mount block (two below it, or above for a hanging mount); null while there is none. */
+    @org.jetbrains.annotations.Nullable
+    private static BlockPos mountOf(Minecraft mc, Entity cannon) {
         BlockPos at = MOUNTS.get(cannon);
         if (at == null) {
             // Looked for again each frame until found: the ship's blocks can reach the client after its cannon does.
@@ -120,6 +129,16 @@ public final class BigCannonFigures {
                 }
             }
         }
+        return at;
+    }
+
+    /**
+     * The mount's turning top under {@code cannon}, as Big Cannons' own mount renderer draws it: its rotating mount turned
+     * to the yaw a block over the mount, the axle turned to yaw and pitch at the cannon; carried by its ship.
+     * shortcut: the mount's yaw and pitch shafts aren't drawn, and a mount with no cannon on it shows no top; draw them if missed.
+     */
+    private static void mount(Minecraft mc, Entity cannon, float partialTick, Vec3 eye, int light) {
+        BlockPos at = mountOf(mc, cannon);
         if (at == null || !(mc.level.getBlockEntity(at) instanceof rbasamoyai.createbigcannons.cannon_control.cannon_mount.CannonMountBlockEntity m)) {
             return; // none: a cannon off its ship, or on a carriage
         }

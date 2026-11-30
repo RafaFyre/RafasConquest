@@ -33,8 +33,14 @@ public final class Airborne {
 
     /** Whether (x, y, z) is clear above the land of its chunk. */
     public static boolean above(ServerLevel level, double x, double y, double z) {
-        return y > ground(level, Mth.floor(x) >> 4, Mth.floor(z) >> 4) + CLEARANCE;
+        return y > ground(level, Mth.floor(x) >> CELL, Mth.floor(z) >> CELL) + CLEARANCE;
     }
+
+    /**
+     * Ground is read per 32-block cell (2x2 chunks), five columns each: the generator's noise per column was 8% of an air
+     * battle's first minute (Spark MwgaSpalwC) at five a chunk, as ships and crews swept new land.
+     */
+    private static final int CELL = 5;
 
     private static int ground(ServerLevel level, int cx, int cz) {
         Long2IntOpenHashMap known = GROUND.computeIfAbsent(level.dimension(), k -> new Long2IntOpenHashMap());
@@ -46,16 +52,16 @@ public final class Airborne {
             known.clear();
         }
         var chunks = level.getChunkSource();
-        int top = highest(cx << 4, cz << 4, (x, z) -> chunks.getGenerator().getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, chunks.randomState()));
+        int top = highest(cx << CELL, cz << CELL, (1 << CELL) - 1, (x, z) -> chunks.getGenerator().getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level, chunks.randomState()));
         known.put(key, top);
         return top;
     }
 
-    /** The highest of a chunk's four corners and middle (from block x0, z0), by {@code height}. */
-    static int highest(int x0, int z0, IntBinaryOperator height) {
-        int top = height.applyAsInt(x0 + 8, z0 + 8);
-        for (int dx = 0; dx <= 15; dx += 15) {
-            for (int dz = 0; dz <= 15; dz += 15) {
+    /** The highest of a square's four corners and middle (from block x0, z0, {@code span} across), by {@code height}. */
+    static int highest(int x0, int z0, int span, IntBinaryOperator height) {
+        int top = height.applyAsInt(x0 + (span + 1) / 2, z0 + (span + 1) / 2);
+        for (int dx = 0; dx <= span; dx += span) {
+            for (int dz = 0; dz <= span; dz += span) {
                 top = Math.max(top, height.applyAsInt(x0 + dx, z0 + dz));
             }
         }

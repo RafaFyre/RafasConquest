@@ -154,10 +154,11 @@ public final class FarSmoke {
         for (int k = 0; k + 3 < ended.length; k += 4) {
             double x = ended[k], y = ended[k + 1], z = ended[k + 2];
             double[] nearest = null;
-            double best = ROUND_END_REACH * ROUND_END_REACH;
+            double best = Double.MAX_VALUE;
             for (double[] s : SHELLS) {
-                double d = sq(s[0] - x, s[1] - y, s[2] - z);
-                if (s[7] > 0 && d < best) {
+                // Within a tick and a half of its flight: a 20 b/t captain's round is a tick off the server's by 20 blocks.
+                double d = sq(s[0] - x, s[1] - y, s[2] - z), reach = Math.max(ROUND_END_REACH, 1.5 * Math.sqrt(sq(s[3], s[4], s[5])));
+                if (s[7] > 0 && d < best && d < reach * reach) {
                     best = d;
                     nearest = s;
                 }
@@ -166,9 +167,14 @@ public final class FarSmoke {
             if (ended[k + 3] == 1) {
                 blast(x, y, z, 1.5F, 1); // flak
             } else if (ended[k + 3] == 3) { // a big shell burst on what it struck
-                blast(x, y, z, 1.5F, 1);
+                if (nearest != null) { // none: its copy already burst on a far ship drawn in its way
+                    blast(x, y, z, 1.5F, 1);
+                }
                 LevititeSounds.shellHit(x, y, z);
             } else if (ended[k + 3] == 0) {
+                if (nearest != null) {
+                    blast(x, y, z, 1.5F, 1); // past Big Cannons' own sparks: the round bursts on what it struck
+                }
                 LevititeSounds.ricochet(x, y, z); // an autocannon round struck something
             }
         }
@@ -285,21 +291,32 @@ public final class FarSmoke {
             py[i] = py[i] * 0.9F + rise[i];
             pz[i] *= 0.9F;
         }
+        hulls(mc.gameRenderer.getMainCamera().getPosition());
+        List<Vec3> bursts = new ArrayList<>();
         SHELLS.removeIf(s -> {
             boolean tracer = s[7] > 0;
             s[4] += s[8];
             for (int k = 3; k < 6; k++) {
                 s[k] *= 1 - s[9];
             }
+            double x0 = s[0], y0 = s[1], z0 = s[2];
             s[0] += s[3];
             s[1] += s[4];
             s[2] += s[5];
             if (!tracer) {
                 trail(s[0], s[1], s[2]);
             }
+            // Bursts on a far ship drawn in its way (the user's, 2026-11-29: they passed straight through); its first tick
+            // clear of the ship that fired it, as the server's rounds are (AutoRounds.fly).
+            Vec3 struck = s[6] < 1 || hullCount == 0 ? null : farShipOnPath(x0, y0, z0, s[0], s[1], s[2]);
+            if (struck != null) {
+                bursts.add(struck); // burst after: blast takes shells out of this list
+                return true;
+            }
             return ++s[6] > s[10] || s[1] < mc.level.getMinBuildHeight()
                     || !mc.level.getBlockState(net.minecraft.core.BlockPos.containing(s[0], s[1], s[2])).isAir();
         });
+        bursts.forEach(b -> blast(b.x, b.y, b.z, 1.5F, 1));
         for (Entity e : mc.level.entitiesForRendering()) {
             if (e instanceof net.minecraft.world.entity.projectile.Projectile) {
                 ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
@@ -315,6 +332,76 @@ public final class FarSmoke {
                 }
             }
         }
+    }
+
+    /** Doubles a far ship's hull box takes in {@link #hulls}: x z reach bottom top sin cos halfLength halfWidth. */
+    private static final int HULL = 9;
+    /** This tick's far ships a round can burst on, flat, worked out once ({@link #hulls}) so each round tests only numbers. */
+    private static double[] hulls = new double[HULL * 64];
+    private static int hullCount;
+
+    /**
+     * Each tick, before the rounds fly: every ship drawn far off (its sprite's hull box, as the captain's cursor picks it:
+     * CaptainMode.eachShip) within the Medium Band; a real one's blocks end rounds by the server's news.
+     */
+    private static void hulls(Vec3 eye) {
+        hullCount = 0;
+        if (SHELLS.isEmpty()) {
+            return;
+        }
+        double band = DistantShips.MEDIUM_BAND * DistantShips.MEDIUM_BAND;
+        for (DistantShips.Far f : DistantArmyRenderer.shipsThisFrame) {
+            if (f.real() || f.want() == null && f.body() == null
+                    || f.want() != null && f.want().battle() != null && sq(f.x() - eye.x, 0, f.z() - eye.z) > band) {
+                continue;
+            }
+            double halfLength = f.length() / 2.0 + 2, halfWidth = (f.size() != null ? f.size().width : f.length() / 3.0) / 2 + 2;
+            double keel = f.keelY();
+            if (hullCount + HULL > hulls.length) {
+                hulls = java.util.Arrays.copyOf(hulls, hulls.length * 2);
+            }
+            double[] h = hulls;
+            int i = hullCount;
+            h[i] = f.x();
+            h[i + 1] = f.z();
+            h[i + 2] = halfLength + halfWidth; // past its corners' reach
+            h[i + 3] = keel - 2;
+            h[i + 4] = keel + (f.size() != null ? f.size().deck : 8) + 6;
+            h[i + 5] = Math.sin(f.yaw());
+            h[i + 6] = Math.cos(f.yaw());
+            h[i + 7] = halfLength;
+            h[i + 8] = halfWidth;
+            hullCount += HULL;
+        }
+    }
+
+    /** Where the path (x0 y0 z0)→(x1 y1 z1) first enters one of this tick's {@link #hulls}; null if none. */
+    @org.jetbrains.annotations.Nullable
+    private static Vec3 farShipOnPath(double x0, double y0, double z0, double x1, double y1, double z1) {
+        Vec3 best = null;
+        double nearest = Double.MAX_VALUE, step = Math.sqrt(sq(x1 - x0, y1 - y0, z1 - z0));
+        for (int i = 0; i < hullCount; i += HULL) {
+            double x = hulls[i], z = hulls[i + 1], r = hulls[i + 2] + step, bottom = hulls[i + 3], top = hulls[i + 4];
+            double dx = x1 - x, dz = z1 - z;
+            if (dx * dx + dz * dz > r * r || y1 < bottom - step || y1 > top + step) {
+                continue; // nowhere near: most ships, most rounds (no root taken)
+            }
+            double sn = hulls[i + 5], c = hulls[i + 6], halfLength = hulls[i + 7], halfWidth = hulls[i + 8];
+            // Into the sprite's frame (z along its bow, x across), clipped there, and back out.
+            double ax = x0 - x, az = z0 - z, bx = x1 - x, bz = z1 - z;
+            var hit = new net.minecraft.world.phys.AABB(-halfWidth, bottom, -halfLength, halfWidth, top, halfLength)
+                    .clip(new Vec3(ax * c - az * sn, y0, ax * sn + az * c), new Vec3(bx * c - bz * sn, y1, bx * sn + bz * c));
+            if (hit.isPresent()) {
+                Vec3 h = hit.get();
+                Vec3 at = new Vec3(x + h.x * c + h.z * sn, h.y, z - h.x * sn + h.z * c);
+                double d = sq(at.x - x0, at.y - y0, at.z - z0);
+                if (d < nearest) {
+                    nearest = d;
+                    best = at;
+                }
+            }
+        }
+        return best;
     }
 
     private static void swapOut(int i) {

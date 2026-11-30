@@ -686,10 +686,13 @@ final class CarrierWings {
     }
 
     private static double groundY(ServerLevel level, Jet j) {
-        if (!level.hasChunkAt(BlockPos.containing(j.x, 0, j.z))) {
+        // Not hasChunkAt or getHeight: both wait on a chunk still loading (Spark MwgaSpalwC: 3%).
+        int x = (int) Math.floor(j.x), z = (int) Math.floor(j.z);
+        var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        if (chunk == null) {
             return level.getSeaLevel(); // reading the height would load its chunk
         }
-        return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(j.x), (int) Math.floor(j.z));
+        return chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) + 1;
     }
 
     /** {@code from}'s direction turned toward {@code to} by at most {@code most} radians (straight on if it has none). */

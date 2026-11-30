@@ -3186,15 +3186,17 @@ public final class RecruitsBattle {
             s.setDeltaMovement(Vec3.ZERO);
             // Over land not loaded yet (or loading) both would wait for it on the server thread (Spark tcu9VTsz15: 2.6 s):
             // a pinned soldier is held where they are till it's in. Clear above the land nothing waits (Airborne).
-            if (level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(at[0]), SectionPos.blockToSectionCoord(at[2])) == null
-                    && !Airborne.above(level, at[0], at[1], at[2])) {
+            boolean loaded = level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(at[0]), SectionPos.blockToSectionCoord(at[2])) != null;
+            if (!loaded && !Airborne.above(level, at[0], at[1], at[2])) {
                 if (pinned.containsKey(s.getId())) {
                     held.add(s.getId());
                 }
                 continue;
             }
             s.setPos(at[0], at[1], at[2]);
-            s.setOnGround(true);
+            if (loaded) { // setOnGround looks for the block under them, and waits on a chunk still loading (Spark MwgaSpalwC: 11%)
+                s.setOnGround(true);
+            }
             s.fallDistance = 0;
             pinned.put(s.getId(), s);
             held.add(s.getId());
