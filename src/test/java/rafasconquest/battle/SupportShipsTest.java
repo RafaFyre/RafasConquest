@@ -9,7 +9,7 @@ class SupportShipsTest {
     @Test
     void aMissileBoatHoldsBackAndFires() {
         Sky sky = new Sky(4, 0, 0);
-        double y = Sky.altitude(64);
+        double y = Sky.altitude(64, true);
         sky.add(0, AirCard.LEVITITE_MISSILE_BOAT, -100, y, 0, 1, 0);
         sky.add(1, AirCard.LEVITITE_CORVETTE, 100, y, 0, -1, 0);
         sky.formUp();
@@ -27,7 +27,7 @@ class SupportShipsTest {
     @Test
     void aMissileAfterAFasterFighterBurnsOut() {
         Sky sky = new Sky(5, 0, 0);
-        double y = Sky.altitude(64);
+        double y = Sky.altitude(64, true);
         sky.add(0, AirCard.LEVITITE_MISSILE_BOAT, 0, y, 0, 1, 0);
         sky.add(1, AirCard.FIGHTER, 600, y, 0, 1, 0);
         sky.formUp();

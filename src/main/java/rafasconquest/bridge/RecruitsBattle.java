@@ -298,7 +298,9 @@ public final class RecruitsBattle {
         if (Double.isNaN(airLine)) {
             Point a = field.army(0).origin(), b = field.army(1).origin();
             int x = (int) Math.floor((a.x() + b.x()) / 2), z = (int) Math.floor((a.z() + b.z()) / 2);
-            airLine = Math.round(rafasconquest.battle.Sky.altitude(level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z)));
+            boolean levitite = rafasconquest.battle.AirStyle.of(field.army(0).blocks()) == rafasconquest.battle.AirStyle.THRUSTER
+                    || rafasconquest.battle.AirStyle.of(field.army(1).blocks()) == rafasconquest.battle.AirStyle.THRUSTER;
+            airLine = Math.round(rafasconquest.battle.Sky.altitude(level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z), levitite));
         }
         return airLine;
     }

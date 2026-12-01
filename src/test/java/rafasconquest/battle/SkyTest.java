@@ -9,7 +9,7 @@ class SkyTest {
     private static Sky battle(long seed, int[] side0, int[] side1) {
         Sky sky = new Sky(seed, 0, 0);
         AirCard[] kinds = {AirCard.LARGE, AirCard.MEDIUM, AirCard.LIGHT, AirCard.FIGHTER};
-        double y = Sky.altitude(64);
+        double y = Sky.altitude(64, false);
         for (int s = 0; s < 2; s++) {
             int[] counts = s == 0 ? side0 : side1;
             int row = 0;
@@ -32,7 +32,7 @@ class SkyTest {
 
     private static Sky levitite(long seed, int cruisers, int corvettes, int fighters, int foeCorvettes, int foeFighters) {
         Sky sky = new Sky(seed, 0, 0);
-        double y = Sky.altitude(64);
+        double y = Sky.altitude(64, false);
         int row = 0;
         for (int c = 0; c < cruisers; c++, row++) {
             sky.add(0, AirCard.LEVITITE_CRUISER, -400, y, row * 30, 1, 0);
@@ -88,7 +88,7 @@ class SkyTest {
 
     @Test
     void airBattlesStartTwoHundredAboveTheGround() {
-        assertEquals(270, Sky.altitude(70), 1e-9);
+        assertEquals(270, Sky.altitude(70, false), 1e-9);
     }
 
     @Test

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ParkedFightersTest {
     private static Sky carrierWithFighter(double launch) {
         Sky sky = new Sky(6, 0, 0);
-        double y = Sky.altitude(64);
+        double y = Sky.altitude(64, true);
         int carrier = sky.add(0, AirCard.LEVITITE_CARRIER, -900, y, 0, 1, 0);
         int fighter = sky.add(0, AirCard.FIGHTER, -900, y + 7, 6, 1, 0);
         sky.add(1, AirCard.LEVITITE_CORVETTE, 900, y, 0, -1, 0);

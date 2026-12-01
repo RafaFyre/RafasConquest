@@ -41,6 +41,14 @@ final class AirTurrets {
      * times {@link #AUTO_TURN}, closing on its mark {@link #AUTO_GAIN} times a second.
      */
     private static final double AUTO_TURN = 4, AUTO_GAIN = 10;
+    /**
+     * A turret's own joint motor (Rapier's PD controller on its {@link RotaryConstraintHandle}, 2026-12-01): holds its
+     * bearing without a Java velocity nudge every tick. Starting guess, untuned: raise {@code SERVO_STIFFNESS} if a
+     * turret lags its mark, raise {@code SERVO_DAMPING} if it overshoots or wobbles.
+     */
+    private static final double SERVO_STIFFNESS = 50_000, SERVO_DAMPING = 5_000;
+    /** Below this (radians) a turret's wanted bearing counts as unchanged: no point waking it for float noise. */
+    private static final double WANT_EPSILON = 1e-4;
 
     static final class Turret {
         final UUID hull;
@@ -60,6 +68,8 @@ final class AirTurrets {
         /** Diagnostic (2026-11-29): the joint's points in each plot, and each plot's least corner when it was built. */
         Vector3d seatSelf, seatHull, minSelf0, minHull0;
         boolean cornersTold;
+        /** Its last bearing set on its joint's motor, so it's only woken when that step actually moves it. */
+        double lastTarget = Double.NaN;
         /**
          * A Dorsal or Sponson turret's (the user's, 2026-11-29): how its upright-built body stands on its hull, hung under
          * it or out of its side ({@code ShipHulls.mounting}); it turns about its own up, that way out. Null on a deck.
@@ -286,6 +296,7 @@ final class AirTurrets {
             t.jointHull = hull.getUniqueId();
             t.seatSelf = new Vector3d(onSelf);
             t.seatHull = new Vector3d(onHull);
+            t.lastTarget = Double.NaN; // a fresh joint: always set its motor and wake it below, stale target or not
         }
         // Diagnostic: how far its marker stands from its seat on its ship (the joint's two points, in the world), and
         // whether either body's plot corner has moved since it was built (offsets are kept from those corners).
@@ -354,10 +365,15 @@ final class AirTurrets {
         asked = Math.max(asked, Math.abs(rate));
         Vector3d axis = restFrame == null ? new Vector3d(UP) : restFrame.transform(new Vector3d(UP));
         really = Math.max(really, Math.abs(body.getAngularVelocity(new Vector3d()).sub(ship.getAngularVelocity(new Vector3d())).dot(axis)));
-        // Spun as its ship spins, and about its own up by its own turn; the joint holds it on its ship.
-        Vector3d spin = ship.getAngularVelocity(new Vector3d()).add(axis.mul(rate));
-        body.addLinearAndAngularVelocity(new Vector3d(), spin.sub(body.getAngularVelocity(new Vector3d())));
-        container.physicsSystem().getPipeline().wakeUp(self);
+        // Its joint's own motor (Rapier's PD controller) now closes this tick's step of the turn, at the same rate as
+        // before (clamped by its card's turret_turn), instead of a Java velocity nudge fighting the joint every tick;
+        // only woken when that step is non-zero, so an idle turret (rate 0, already on its mark) can sleep.
+        double target = rel + rate / 20.0;
+        t.joint.setMotor(RotaryConstraintHandle.DEFAULT_AXIS, target, SERVO_STIFFNESS, SERVO_DAMPING, false, 0);
+        if (Double.isNaN(t.lastTarget) || Math.abs(wrap(target - t.lastTarget)) > WANT_EPSILON) {
+            container.physicsSystem().getPipeline().wakeUp(self);
+            t.lastTarget = target;
+        }
         return true;
     }
 

@@ -1900,7 +1900,8 @@ public final class FieldBattle {
      * columns' middles (the user's, 2026-11-26: tripled from 30, across as up).
      */
     static final int SHELVES = 6;
-    static final double SHELF = 90;
+    /** Raised from 90 to 100 (the user's, 2026-12-01): the Anterres' 112-block hull sat two inside each other at 90. */
+    static final double SHELF = 100;
     /** Air fleets deploy this many times as far apart as sea fleets do (the user's, 2026-11-26). */
     static final double AIR_FLEETS_APART = 3;
 

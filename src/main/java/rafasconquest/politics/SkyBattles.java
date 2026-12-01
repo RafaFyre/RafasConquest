@@ -143,7 +143,7 @@ public final class SkyBattles {
             }
             if (l == null) {
                 AirFleet none = new AirFleet();
-                double altitude = Sky.altitude(ground(server.overworld(), w.siteX(), w.siteZ()));
+                double altitude = Sky.altitude(ground(server.overworld(), w.siteX(), w.siteZ()), AirFleet.levitite());
                 Sky sky = Politics.sky(attacking ? wing.fleet() : none, attacking ? none : wing.fleet(),
                         altitude, w.id() ^ side, w.siteX(), w.siteZ());
                 double[] strikeAt = new double[sky.size()];

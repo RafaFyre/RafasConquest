@@ -13,8 +13,9 @@ import java.util.Random;
  * Positions in blocks, speeds in blocks a second, time in seconds; side 0 or 1.
  */
 public final class Sky {
-    /** An air battle starts this far above the ground under its site (the lord's rule). */
-    public static final double ABOVE_GROUND = 200;
+    /** An air battle starts this far above the ground under its site (the lord's rule); a Levitite one much higher,
+     * clear of the land it fights in 3D over (the user's, 2026-12-01). */
+    public static final double ABOVE_GROUND = 200, LEVITITE_ABOVE_GROUND = 1500;
     /** Squadrons: fighters and airships both fly in threes. */
     static final int FIGHTER_FLIGHT = 3, AIRSHIP_FLIGHT = 3; // fighters in threes: the user's, 2026-11-26
     /** Seconds a fighter flies straight on after it is hit, before it comes round again. */
@@ -56,9 +57,9 @@ public final class Sky {
         this.centreZ = centreZ;
     }
 
-    /** The height an air battle starts at over ground at {@code groundY}. */
-    public static double altitude(double groundY) {
-        return groundY + ABOVE_GROUND;
+    /** The height an air battle starts at over ground at {@code groundY}; {@code levitite} its own, much higher. */
+    public static double altitude(double groundY, boolean levitite) {
+        return groundY + (levitite ? LEVITITE_ABOVE_GROUND : ABOVE_GROUND);
     }
 
     /** A craft of {@code card} for {@code side}, at (x, y, z), heading along (dx, dz); its row. */

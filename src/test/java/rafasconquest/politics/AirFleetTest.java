@@ -65,7 +65,7 @@ class AirFleetTest {
     @Test
     void aLevititeSkyBattleFightsWithCarriersAndBoats() {
         AirFleet a = AirFleet.raise(new Random(11), true), d = AirFleet.raise(new Random(12), true);
-        rafasconquest.battle.Sky sky = Politics.sky(a, d, rafasconquest.battle.Sky.altitude(64), 3, 0, 0, Politics.LEVITITE_AIR_CARDS);
+        rafasconquest.battle.Sky sky = Politics.sky(a, d, rafasconquest.battle.Sky.altitude(64, true), 3, 0, 0, Politics.LEVITITE_AIR_CARDS);
         int launched = 0;
         for (int t = 0; t < 240 && !sky.over(); t++) {
             sky.step(0.5);
@@ -95,7 +95,7 @@ class AirFleetTest {
     @Test
     void aLevititeFleetDeploysInThreeDimensions() {
         AirFleet a = AirFleet.raise(new Random(21), true), d = AirFleet.raise(new Random(22), true);
-        double base = rafasconquest.battle.Sky.altitude(64);
+        double base = rafasconquest.battle.Sky.altitude(64, true);
         rafasconquest.battle.Sky sky = Politics.sky(a, d, base, 1, 0, 0, Politics.LEVITITE_AIR_CARDS);
         java.util.Set<Long> heights = new java.util.HashSet<>();
         double carrierX = 0, cruiserX = 0, carrierY = 0, cruiserY = 0;
@@ -121,7 +121,7 @@ class AirFleetTest {
     @Test
     void fightersStartOnTheirCarriers() {
         AirFleet a = AirFleet.raise(new Random(31), true), d = AirFleet.raise(new Random(32), true);
-        rafasconquest.battle.Sky sky = Politics.sky(a, d, rafasconquest.battle.Sky.altitude(64), 1, 0, 0, Politics.LEVITITE_AIR_CARDS);
+        rafasconquest.battle.Sky sky = Politics.sky(a, d, rafasconquest.battle.Sky.altitude(64, true), 1, 0, 0, Politics.LEVITITE_AIR_CARDS);
         java.util.List<double[]> carriers = new java.util.ArrayList<>();
         for (int i = 0; i < sky.size(); i++) {
             if (sky.side(i) == 0 && sky.card(i) == rafasconquest.battle.AirCard.LEVITITE_CARRIER) {

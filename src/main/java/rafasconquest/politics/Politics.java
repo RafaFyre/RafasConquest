@@ -1263,7 +1263,7 @@ public final class Politics {
         }
         War.Wing a = w.attackerAir, d = w.defenderAir;
         if (a != null && d != null && a.x == w.siteX && a.z == w.siteZ && d.x == w.siteX && d.z == w.siteZ) {
-            rafasconquest.battle.Sky sky = sky(a.fleet(), d.fleet(), rafasconquest.battle.Sky.altitude(front.ground(w.siteX, w.siteZ)),
+            rafasconquest.battle.Sky sky = sky(a.fleet(), d.fleet(), rafasconquest.battle.Sky.altitude(front.ground(w.siteX, w.siteZ), AirFleet.levitite()),
                     random.nextLong(), w.siteX, w.siteZ);
             if (front.airForReal(w, sky)) {
                 w.airLive = true;
