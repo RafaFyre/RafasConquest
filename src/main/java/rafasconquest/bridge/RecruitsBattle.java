@@ -3088,9 +3088,11 @@ public final class RecruitsBattle {
     /**
      * A real shot (formation {@code fromShip}'s shell, else Sable body {@code shooter}'s) struck ship {@code ship}'s sprite
      * ({@link #farShipOnPath}) at {@code at}: its hull carved there, and {@code damage} to its crew (negative: as its
-     * shooter's own guns' average, else the struck ship's; an autocannon round's a share of that).
+     * shooter's own guns' average, else the struck ship's; an autocannon round's a share of that). {@code heavyClass}
+     * (1 with none, an autocannon round's) widens a big shell's carve as its real blast would (ShipBlasts.explode's REACH
+     * scales with its power the same way), so a far ship takes the same hole a real one would (the user's, 2026-11-30).
      */
-    static void strikeFar(int ship, @Nullable UUID shooter, int fromShip, double damage, boolean auto, Vec3 at) {
+    static void strikeFar(int ship, @Nullable UUID shooter, int fromShip, double damage, boolean auto, int heavyClass, Vec3 at) {
         RecruitsBattle battle = current;
         if (battle == null || battle.field == null) {
             return;
@@ -3107,7 +3109,7 @@ public final class RecruitsBattle {
         fz /= len;
         double dx = at.x - target.pos().x() - off[0], dz = at.z - target.pos().z() - off[2];
         if (!battle.field.damage.carve(ship, dx * fz - dz * fx, at.y - (battle.seaLine(target) - 1 + off[1]), dx * fx + dz * fz,
-                auto ? ROUND_CARVE : SHELL_CARVE).isEmpty()) {
+                (auto ? ROUND_CARVE : SHELL_CARVE) * Math.max(1, heavyClass)).isEmpty()) {
             battle.sendDamage(ship);
         }
         if (damage < 0) {

@@ -1,1 +1,1 @@
-{"name": "Levitite Cruiser", "type": "gunship", "propulsion": "steam", "length": 93, "width": 27, "deck": 4, "speed": 4, "lanes": 0, "battle": "", "hull": "", "merchant": ""}
+{"name": "Anterres", "type": "gunship", "propulsion": "steam", "length": 112, "width": 50, "deck": 4, "speed": 4, "lanes": 0, "battle": "", "hull": "anterres.nbt", "merchant": ""}

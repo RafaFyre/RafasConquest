@@ -44,6 +44,7 @@ public final class AirCard {
     public static AirCard levititeMedium(int ship) {
         return LEVITITE_MEDIUMS.get(Math.floorMod(ship, LEVITITE_MEDIUMS.size()));
     }
+    /** The user's Anterres (2026-11-30): the Levitite Age's heavy ship, large hull, turreted. */
     public static final AirCard LEVITITE_CRUISER = builtIn("levitite_cruiser");
     /** Light hull, two autocannon turrets, 20 Light Missiles it fires through a battle in support (the user's, 2026-11-25). */
     public static final AirCard LEVITITE_MISSILE_BOAT = builtIn("levitite_missile_boat");

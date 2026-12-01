@@ -43,20 +43,11 @@ final class CarrierWings {
     /** Blocks over a numbers carrier's deck a fighter launched from it starts at, clear of its hull if it is built. */
     private static final double LIFT_OFF = 14;
     /**
-     * Passes (blocks, at its card's 360 b/s): at a ship, dive-bombing runs ({@link #DIVE_ANGLE}); in a dogfight, guns in
-     * {@link #GUN_REACH} (tripled, the user's, 2026-11-26), flying on {@link #OUT} after a run; with no foe, circling its
+     * Passes (blocks, at its card's 360 b/s): turning away inside {@link #BREAK} of the foe, flying on {@link #OUT}
+     * before coming round, guns in {@link #GUN_REACH} (tripled, the user's, 2026-11-26); with no foe, circling its
      * carrier {@link #ORBIT} off (no tighter than its turn allows at its speed).
      */
-    private static final double OUT = 400, GUN_REACH = 180, GUN_CONE = 0.35, ORBIT = 400; // cone 0.25 -> 0.35 (2026-11-27: jets were never seen firing)
-    /**
-     * A dive-bombing run at a ship (the user's, 2026-11-27): it climbs to a point {@link #DIVE_START} from the ship up its
-     * dive, {@link #DIVE_ANGLE} below level (very steep, never straight down), on the side it comes from; dives at the
-     * ship, its guns from {@link #FIRE_FROM} to {@link #FIRE_TO} off; pulls out at {@link #BREAK_AT}, climbing away at
-     * {@link #PULL_UP} for {@link #OUT}, then round and up again. In the dive once within {@link #ENTRY_NEAR} of its point.
-     */
-    private static final double DIVE_ANGLE = Math.toRadians(70), DIVE_START = 1500, FIRE_FROM = 1200, FIRE_TO = 800,
-            BREAK_AT = 400, PULL_UP = Math.toRadians(30), ENTRY_NEAR = 150;
-    static final int CLIMBING = 1, DIVING = 2;
+    private static final double BREAK = 60, OUT = 400, GUN_REACH = 180, GUN_CONE = 0.35, ORBIT = 400; // cone 0.25 -> 0.35 (2026-11-27: jets were never seen firing)
     /** In a dogfight, how near (blocks) an enemy fighter may come before it breaks off a moment so as not to ram it. */
     private static final double RAM = 25;
     /** A wingman's place off its leader: this far out to its side and back, a place further each. */
@@ -73,8 +64,6 @@ final class CarrierWings {
         final UUID carrier;
         UUID body;
         double x, y, z, vx, vy, vz, age, out;
-        /** Its run at a ship: {@link #CLIMBING} to its dive, {@link #DIVING}, else none (a dogfight, or circling). */
-        int run;
         /** Its squad (by launch) and place in it: 0 its leader, 1 and 2 its wingmen, left and right. */
         int squad, slot;
         /** Its hits left (its card's), and seconds since it was shot down (below 0: flying). */
@@ -617,10 +606,8 @@ final class CarrierWings {
                 speed = Math.min(card.speed * 1.15, speed + card.speed * dt); // a little faster, to keep up
                 j.mark = lead.mark; // its guns on its leader's mark
                 j.onNumbers = lead.onNumbers;
-                j.run = lead.run; // diving with it
             } else if ((enemy = enemyJet(j.carrier, new Vector3d(j.x, j.y, j.z), DOGFIGHT_REACH)) != null) {
                 // A dogfight: after the nearest enemy fighter, aimed where it will be; breaking off only short of ramming it.
-                j.run = 0;
                 double lead2 = Math.min(1, new Vector3d(enemy.x, enemy.y, enemy.z).distance(j.x, j.y, j.z) / Math.max(1, speed));
                 aim = new Vector3d(enemy.x + enemy.vx * lead2, enemy.y + enemy.vy * lead2, enemy.z + enemy.vz * lead2);
                 j.mark = new Vector3d(aim);
@@ -631,29 +618,18 @@ final class CarrierWings {
                     j.out = 0.5;
                 }
             } else if (foe != null) {
-                // A dive-bombing run (DIVE_ANGLE): up to its point over the ship, down at it, out and round again.
-                Vector3d ship = new Vector3d(foe.x, foe.y + 6, foe.z);
-                j.mark = new Vector3d(ship);
+                // An attack pass, horizontal: in at the ship, guns firing when it lies ahead, past it and away, then round again.
+                aim = new Vector3d(foe.x, foe.y + 6, foe.z);
+                j.mark = new Vector3d(aim);
                 j.onNumbers = foe == deckFoes.get(carrier.id);
-                if (j.out > 0) { // pulled out: climbing away along its way, before coming round for the next
-                    j.out -= dt;
-                    j.run = CLIMBING;
-                    double h = Math.max(1e-6, Math.hypot(j.vx, j.vz));
-                    aim = new Vector3d(j.x + j.vx / h * 100 * Math.cos(PULL_UP), j.y + 100 * Math.sin(PULL_UP), j.z + j.vz / h * 100 * Math.cos(PULL_UP));
-                } else if (j.run == DIVING) {
-                    aim = ship;
-                    if (ship.distance(j.x, j.y, j.z) < BREAK_AT) {
-                        j.out = OUT / Math.max(1, speed); // its break-away, as far whatever its speed
-                    }
-                } else {
-                    j.run = CLIMBING;
-                    aim = diveEntry(ship, j, card);
-                    if (aim.distance(j.x, j.y, j.z) < ENTRY_NEAR) {
-                        j.run = DIVING;
-                    }
+                double d = aim.distance(j.x, j.y, j.z);
+                if (j.out > 0) {
+                    j.out -= dt; // past it: flying on before coming round
+                    aim = new Vector3d(j.x + j.vx, j.y + 2, j.z + j.vz);
+                } else if (d < BREAK) {
+                    j.out = OUT / Math.max(1, speed); // its break-away, as far whatever its speed
                 }
             } else { // no foe: circling its carrier
-                j.run = 0;
                 j.mark = null;
                 double t = j.age * card.speed / ORBIT + j.squad * Math.PI; // the two squads on opposite sides
                 aim = new Vector3d(carrier.last.x + Math.cos(t) * ORBIT, carrier.last.y + 40, carrier.last.z + Math.sin(t) * ORBIT);
@@ -665,12 +641,10 @@ final class CarrierWings {
             if (level.getGameTime() % BURST_EVERY == 0) {
                 if (j.mark == null) {
                     tally[0]++;
-                } else if ((lead != null ? lead.out > 0 : j.out > 0) || j.run == CLIMBING) {
-                    tally[1]++; // breaking away, or climbing for its dive: no shot
-                } else if (j.run == DIVING) {
-                    guns(level, j, sub, heading, j.mark, FIRE_TO, FIRE_FROM);
+                } else if (lead != null ? lead.out > 0 : j.out > 0) {
+                    tally[1]++; // breaking away: no shot
                 } else {
-                    guns(level, j, sub, heading, j.mark, 0, GUN_REACH + 40);
+                    guns(level, j, sub, heading, j.mark);
                 }
             }
         }
@@ -733,33 +707,10 @@ final class CarrierWings {
         level.sendParticles(ParticleTypes.SMALL_FLAME, tail.x, tail.y, tail.z, 2, 0.1, 0.1, 0.1, 0.01);
     }
 
-    /**
-     * Where a fighter's dive at {@code ship} starts: {@link #DIVE_START} back up its dive from the ship, {@link #DIVE_ANGLE}
-     * over level, on the side the fighter is (it comes round and climbs to it), never over its card's ceiling.
-     */
-    private static Vector3d diveEntry(Vector3d ship, Jet j, AirCard card) {
-        return diveEntry(ship, j.x, j.z, j.vx, j.vz, card.ceiling);
-    }
-
-    /** {@link #diveEntry} for a fighter at (x, z) flying (vx, vz), under {@code ceiling}. */
-    static Vector3d diveEntry(Vector3d ship, double x, double z, double vx, double vz, double ceiling) {
-        double bx = x - ship.x, bz = z - ship.z, b = Math.hypot(bx, bz);
-        if (b < 1) { // right over it: the side it is flying to
-            bx = vx;
-            bz = vz;
-            b = Math.max(1e-6, Math.hypot(bx, bz));
-        }
-        double out = DIVE_START * Math.cos(DIVE_ANGLE);
-        return new Vector3d(ship.x + bx / b * out, Math.min(ceiling, ship.y + DIVE_START * Math.sin(DIVE_ANGLE)), ship.z + bz / b * out);
-    }
-
-    /**
-     * A burst, if its mark lies ahead between {@code from} and {@code to} blocks off: a Big Cannons AP autocannon round
-     * from each of its guns (fire).
-     */
-    private static void guns(ServerLevel level, Jet j, @Nullable ServerSubLevel sub, Vector3d heading, Vector3d mark, double near, double far) {
+    /** A burst, if its foe lies ahead within reach: a Big Cannons AP autocannon round from each of its guns (fire). */
+    private static void guns(ServerLevel level, Jet j, @Nullable ServerSubLevel sub, Vector3d heading, Vector3d mark) {
         Vector3d to = new Vector3d(mark).sub(j.x, j.y, j.z);
-        if (to.length() > far || to.length() < near) {
+        if (to.length() > GUN_REACH + 40) {
             tally[2]++;
             return;
         }

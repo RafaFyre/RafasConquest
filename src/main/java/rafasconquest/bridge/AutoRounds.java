@@ -325,7 +325,7 @@ public final class AutoRounds {
         if (farShip != null && ((Vec3) farShip[0]).distanceToSqr(from) < best) {
             hitAt = (Vec3) farShip[0];
             r.how = "STRUCK a far ship (sprite " + farShip[1] + ")";
-            RecruitsBattle.strikeFar((Integer) farShip[1], r.shooter, r.fromShip, r.big ? r.fieldDamage : -1, !r.big, hitAt);
+            RecruitsBattle.strikeFar((Integer) farShip[1], r.shooter, r.fromShip, r.big ? r.fieldDamage : -1, !r.big, r.heavyClass, hitAt);
             if (r.flak) {
                 burst(level, r, hitAt);
             } else {

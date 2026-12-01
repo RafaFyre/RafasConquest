@@ -179,7 +179,7 @@ public final class FarBlasts {
             if (far == null) {
                 return false;
             }
-            RecruitsBattle.strikeFar((Integer) far[1], s.shooter, -1, -1, false, (Vec3) far[0]);
+            RecruitsBattle.strikeFar((Integer) far[1], s.shooter, -1, -1, false, 1, (Vec3) far[0]);
             Vec3 at = (Vec3) far[0];
             ConquestNetwork.FarBlast msg = new ConquestNetwork.FarBlast(at.x, at.y, at.z, 3, 0);
             for (ServerPlayer p : near(level, at, 0)) {

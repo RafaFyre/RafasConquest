@@ -207,6 +207,9 @@ public final class LevititeSounds {
     }
 
     private static final SoundEvent SHELL_HIT = net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value();
+    /** A burst's share of volume when it's not the player's own ship struck or striking: a battle's many other blasts
+     * drowned out his own (the user's, 2026-11-30). */
+    private static final float OTHERS_SHARE = 0.2f;
 
     /** A big shell burst on what it struck at (x, y, z): a blast heard as far as a gun ({@link #FAR}), loud near, late far. */
     public static void shellHit(double x, double y, double z) {
@@ -218,8 +221,10 @@ public final class LevititeSounds {
         if (d > FAR) {
             return;
         }
+        boolean ownShip = mc.player.distanceToSqr(x, y, z) < OWN_SHIP * OWN_SHIP;
+        float volume = (float) Math.max(0.5, 4 * (1 - d / FAR)) * (ownShip ? 1 : OTHERS_SHARE);
         DUE.add(new Due(net.minecraft.Util.getMillis() + (long) (d / SPEED * 1000), SHELL_HIT, x, y, z,
-                (float) Math.max(0.5, 4 * (1 - d / FAR)), 0.8f + RANDOM.nextFloat() * 0.15f));
+                volume, 0.8f + RANDOM.nextFloat() * 0.15f));
     }
     /** A round striking within this of the captain (blocks; he stands at the helm) struck his own ship. */
     private static final double OWN_SHIP = 48;

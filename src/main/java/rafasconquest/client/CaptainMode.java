@@ -294,6 +294,8 @@ public final class CaptainMode extends Screen {
     private static final double LOCK_REGAIN = 40;
     /** The lock's square on the screen, gui pixels across. */
     private static final int LOCK_BOX = 20;
+    /** The pointer's slack on a far ship's hull box either way, gui pixels (as wide as {@link #LOCK_BOX}). */
+    private static final int PICK_SLACK_PX = LOCK_BOX;
 
     /** A ship the cursor found: where to lay on (its middle), and which it is (a Sable body's id, or a drawn ship's key). */
     private record Pick(Vec3 at, Object key) {
@@ -325,7 +327,11 @@ public final class CaptainMode extends Screen {
             if (f.want() != null && f.want().battle() != null && Math.hypot(f.x() - eye.x, f.z() - eye.z) > DistantShips.MEDIUM_BAND) {
                 continue; // past the Medium Band: not drawn, so not picked
             }
-            double halfLength = f.length() / 2.0 + 2, halfWidth = (f.size() != null ? f.size().width : f.length() / 3.0) / 2 + 2;
+            // A far ship's sprite is a sliver on screen at any real range: the pointer gets PICK_SLACK_PX of slack either
+            // way, as wide as the lock's own square, so it can be pointed at without locking on first (the user's, 2026-11-30).
+            double slack = PICK_SLACK_PX * 2 * Math.tan(Math.toRadians(minecraft.options.fov().get() / 2.0)) / minecraft.getWindow().getHeight()
+                    * Math.hypot(f.x() - eye.x, f.z() - eye.z);
+            double halfLength = f.length() / 2.0 + 2 + slack, halfWidth = (f.size() != null ? f.size().width : f.length() / 3.0) / 2 + 2 + slack;
             double keel = f.keelY(), top = keel + (f.size() != null ? f.size().deck : 8) + 6;
             seen.ship(new Pick(new Vec3(f.x(), (keel + top) / 2, f.z()), f.want() != null ? f.want().key() : f.body().id()),
                     new AABB(-halfWidth, keel - 2, -halfLength, halfWidth, top, halfLength), f.yaw());

@@ -322,14 +322,14 @@ public final class ConquestNetwork {
                     for (String[] f : m.files()) {
                         b.writeUtf(f[0]);
                         b.writeUtf(f[1]);
-                        b.writeUtf(f[2], UnitCardFiles.MAX);
+                        writeBig(b, f[2]);
                     }
                 })
                 .decoder(b -> {
                     int n = b.readVarInt();
                     java.util.List<String[]> files = new java.util.ArrayList<>(n);
                     for (int i = 0; i < n; i++) {
-                        files.add(new String[]{b.readUtf(), b.readUtf(), b.readUtf(UnitCardFiles.MAX)});
+                        files.add(new String[]{b.readUtf(), b.readUtf(), readBig(b)});
                     }
                     return new UnitCardFiles(files);
                 })
@@ -1011,8 +1011,26 @@ public final class ConquestNetwork {
     /** Server → client: whether the sea swells (the seaSwell game rule), for the water drawn. */
     /** Server → client: its unit card and engine files ({@link rafasconquest.battle.UnitCards}), so the client numbers them alike. */
     public record UnitCardFiles(java.util.List<String[]> files) {
-        /** A file's characters at most: a hull .nbt goes as base64. shortcut: all files go in one message; very many big hulls could pass the packet limit, then split it. */
+        /** A chunk's characters at most: a hull .nbt goes as base64, in {@link #writeBig} chunks since a big one (the Anterres, 2026-12-01) passes this alone. */
         static final int MAX = 262144;
+    }
+
+    /** A string of any length, in {@link UnitCardFiles#MAX}-character chunks (one {@code writeUtf} can't hold a big hull's base64). */
+    private static void writeBig(FriendlyByteBuf b, String s) {
+        int chunks = (s.length() + UnitCardFiles.MAX - 1) / UnitCardFiles.MAX;
+        b.writeVarInt(chunks);
+        for (int i = 0; i < chunks; i++) {
+            b.writeUtf(s.substring(i * UnitCardFiles.MAX, Math.min(s.length(), (i + 1) * UnitCardFiles.MAX)), UnitCardFiles.MAX);
+        }
+    }
+
+    private static String readBig(FriendlyByteBuf b) {
+        int chunks = b.readVarInt();
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < chunks; i++) {
+            out.append(b.readUtf(UnitCardFiles.MAX));
+        }
+        return out.toString();
     }
 
     public static void sendUnitCards(ServerPlayer player) {
