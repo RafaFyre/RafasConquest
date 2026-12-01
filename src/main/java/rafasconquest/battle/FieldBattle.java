@@ -1902,6 +1902,9 @@ public final class FieldBattle {
     static final int SHELVES = 6;
     /** Raised from 90 to 100 (the user's, 2026-12-01): the Anterres' 112-block hull sat two inside each other at 90. */
     static final double SHELF = 100;
+    /** Heavy ships (the battleships band) sit twice as far apart side to side as other bands (the user's, 2026-12-01):
+     * their long hulls (the Anterres' 112 blocks) still crowded each other at one {@link #SHELF}. */
+    static final double HEAVY_SHELF = SHELF * 2;
     /** Air fleets deploy this many times as far apart as sea fleets do (the user's, 2026-11-26). */
     static final double AIR_FLEETS_APART = 3;
 
@@ -1974,6 +1977,9 @@ public final class FieldBattle {
             double half = halfDeep(columns);
             back += r == 0 ? 0 : deep + SHELF + half;
             deep = half;
+            // Its whole row's columns side to side at HEAVY_SHELF once it carries any heavy ship (battleships, a Frontal
+            // Assault's interleaved with lights too): kept one width across the row, so columns never land on each other.
+            double shelf = columns.stream().flatMap(List::stream).anyMatch(b -> band(b) == BATTLESHIPS) ? HEAVY_SHELF : SHELF;
             for (int c = 0; c < columns.size(); c++) {
                 // Each column off the line by its bottom ship's layer (AirGuns.layer): else a small fleet, one shelf a
                 // band, deployed flat on the line, every ship at one height (the user's, 2026-11-26: fight in 3D).
@@ -1981,7 +1987,7 @@ public final class FieldBattle {
                 double base = AirGuns.layer(bottom.hull.id, bottom.shipId);
                 for (int s = 0; s < columns.get(c).size(); s++) {
                     FieldBlock b = columns.get(c).get(s);
-                    place(army, b, (c - (columns.size() - 1) / 2.0) * SHELF + (side == 1 ? SHELF / 2 : 0), back);
+                    place(army, b, (c - (columns.size() - 1) / 2.0) * shelf + (side == 1 ? shelf / 2 : 0), back);
                     b.shelfY = base + s * SHELF;
                     shelves.put(b.shipId, b.shelfY);
                 }

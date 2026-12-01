@@ -43,10 +43,14 @@ final class AirTurrets {
     private static final double AUTO_TURN = 4, AUTO_GAIN = 10;
     /**
      * A turret's own joint motor (Rapier's PD controller on its {@link RotaryConstraintHandle}, 2026-12-01): holds its
-     * bearing without a Java velocity nudge every tick. Starting guess, untuned: raise {@code SERVO_STIFFNESS} if a
-     * turret lags its mark, raise {@code SERVO_DAMPING} if it overshoots or wobbles.
+     * bearing without a Java velocity nudge every tick. Calibrated (2026-12-01) off {@link GateDoors}' own
+     * {@code setMotor} call, the only other joint motor in this codebase: its STIFFNESS/DAMPING of 60/16 is near
+     * critically damped (damping ≈ 2√stiffness); the first guess here was 1000x too stiff, which fought the solver
+     * every tick instead of turning smoothly and threw turrets off their mark. Kept near-critical but stiffer, for a
+     * turret's faster tracking: raise {@code SERVO_STIFFNESS} (keeping {@code SERVO_DAMPING} near 2√it) if a turret
+     * still lags its mark, lower it if it overshoots or wobbles.
      */
-    private static final double SERVO_STIFFNESS = 50_000, SERVO_DAMPING = 5_000;
+    private static final double SERVO_STIFFNESS = 400, SERVO_DAMPING = 40;
     /** Below this (radians) a turret's wanted bearing counts as unchanged: no point waking it for float noise. */
     private static final double WANT_EPSILON = 1e-4;
 
