@@ -95,8 +95,8 @@ public final class SkyFigures {
             return switch (kind & 3) {
                 case 0 -> rafasconquest.battle.AirCard.LEVITITE_CRUISER;
                 case 1 -> (kind & 128) != 0 ? rafasconquest.battle.AirCard.LEVITITE_BOREY
-                        : (kind & 16) != 0 ? rafasconquest.battle.AirCard.LEVITITE_TOLSTYAK : rafasconquest.battle.AirCard.LEVITITE_FRIGATE;
-                default -> rafasconquest.battle.AirCard.LEVITITE_CORVETTE;
+                        : (kind & 16) != 0 ? rafasconquest.battle.AirCard.LEVITITE_TOLSTYAK : rafasconquest.battle.AirCard.LEVITITE_KARVEL;
+                default -> rafasconquest.battle.AirCard.LEVITITE_LIGHTNING;
             };
         }
         return switch (kind & 3) {

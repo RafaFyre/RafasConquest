@@ -38,13 +38,13 @@ class SkyTest {
             sky.add(0, AirCard.LEVITITE_CRUISER, -400, y, row * 30, 1, 0);
         }
         for (int c = 0; c < corvettes; c++, row++) {
-            sky.add(0, AirCard.LEVITITE_CORVETTE, -400, y, row * 30, 1, 0);
+            sky.add(0, AirCard.LEVITITE_LIGHTNING, -400, y, row * 30, 1, 0);
         }
         for (int c = 0; c < fighters; c++, row++) {
             sky.add(0, AirCard.FIGHTER, -420, y + 10, row * 6, 1, 0);
         }
         for (int c = 0; c < foeCorvettes; c++) {
-            sky.add(1, AirCard.LEVITITE_CORVETTE, 400, y, c * 30, -1, 0);
+            sky.add(1, AirCard.LEVITITE_LIGHTNING, 400, y, c * 30, -1, 0);
         }
         for (int c = 0; c < foeFighters; c++) {
             sky.add(1, AirCard.FIGHTER, 420, y + 10, c * 6, -1, 0);

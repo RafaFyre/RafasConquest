@@ -103,10 +103,10 @@ public final class SeaLanes {
         public static final Size FIGHTER = builtIn("fighter");
         /** A Levitite air battle's ships (the user's, 2026-11-26): its airships restyled as these, and its missile boats and carriers. */
         public static final Size LEVITITE_CRUISER = builtIn("levitite_cruiser");
-        public static final Size LEVITITE_FRIGATE = builtIn("levitite_frigate");
+        public static final Size LEVITITE_KARVEL = builtIn("levitite_karvel");
         public static final Size LEVITITE_BOREY = builtIn("levitite_borey");
         public static final Size LEVITITE_TOLSTYAK = builtIn("levitite_tolstyak");
-        public static final Size LEVITITE_CORVETTE = builtIn("levitite_corvette");
+        public static final Size LEVITITE_LIGHTNING = builtIn("levitite_lightning");
         public static final Size LEVITITE_MISSILE_BOAT = builtIn("levitite_missile_boat");
         public static final Size LEVITITE_CARRIER = builtIn("levitite_carrier");
 

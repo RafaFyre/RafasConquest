@@ -11,7 +11,7 @@ class ParkedFightersTest {
         double y = Sky.altitude(64, true);
         int carrier = sky.add(0, AirCard.LEVITITE_CARRIER, -900, y, 0, 1, 0);
         int fighter = sky.add(0, AirCard.FIGHTER, -900, y + 7, 6, 1, 0);
-        sky.add(1, AirCard.LEVITITE_CORVETTE, 900, y, 0, -1, 0);
+        sky.add(1, AirCard.LEVITITE_LIGHTNING, 900, y, 0, -1, 0);
         sky.park(fighter, carrier, launch);
         sky.formUp();
         return sky;

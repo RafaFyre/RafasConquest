@@ -254,7 +254,7 @@ public final class ShipHulls {
         List<SeaLanes.Size.Post> posts = new ArrayList<>();
         SeaLanes.Size built = SeaLanes.Size.byId(card.hull);
         if (built != null && handBuilt(card.hull)) {
-            fitHandBuilt(hull(built, false), turrets(built), gun, right, left, bow, posts);
+            fitHandBuilt(hull(built, false), turrets(built), consoles(built), gun, right, left, bow, posts);
             size.gunsRight = List.copyOf(right);
             size.gunsLeft = List.copyOf(left);
             size.gunsBow = List.copyOf(bow);
@@ -299,7 +299,7 @@ public final class ShipHulls {
      * (over the bow, or aft or abeam on both sides), a turret's on both sides as it turns; an autocannon (its gun two over
      * its mount is one) as an Autocannon. Two posts behind each deck gun, and two inside a turret behind each of its guns.
      */
-    static void fitHandBuilt(List<Part> hull, List<Turret> turrets, String gun, List<String> right, List<String> left,
+    static void fitHandBuilt(List<Part> hull, List<Turret> turrets, List<Part> consoles, String gun, List<String> right, List<String> left,
                              List<String> bow, List<SeaLanes.Size.Post> posts) {
         Map<Long, Part> at = new java.util.HashMap<>();
         hull.forEach(p -> at.put(net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z()), p));
@@ -319,6 +319,9 @@ public final class ShipHulls {
             if (on != null) {
                 right.add(engine);
                 left.add(engine);
+                if (turrets.indexOf(on) < consoles.size()) {
+                    continue; // worked from its Weapons Console: its posts are there (below)
+                }
                 // Two men to each of its guns, inside it (the user's, 2026-11-27): the gunner two behind the mount, the loader
                 // between (as BigGuns.turret holds them); a block lower than a deck gun's posts, as a turret's room is two high.
                 // A Dorsal or Sponson turret's as its upright body has them, turned onto its hull as it is.
@@ -349,6 +352,13 @@ public final class ShipHulls {
                 }
             }
             airPosts(posts, p.x(), p.y(), p.z(), along, auto ? "" : gun);
+        }
+        // A turret with a Weapons Console: its two men there, the gunner behind it and his loader beside him (BigGuns.console).
+        for (int i = 0; i < Math.min(consoles.size(), turrets.size()); i++) {
+            String crew = turrets.get(i).auto() ? "" : gun;
+            for (Part spot : List.of(crew(consoles.get(i), false), crew(consoles.get(i), true))) {
+                posts.add(new SeaLanes.Size.Post(spot.x(), spot.y() - 2, spot.z(), crew));
+            }
         }
     }
 
@@ -441,6 +451,7 @@ public final class ShipHulls {
         BATTLE.clear();
         TURRETS.clear();
         RACKS.clear();
+        CONSOLES.clear();
         HAND_BUILT.clear();
     }
 
@@ -454,6 +465,8 @@ public final class ShipHulls {
         TURRETS.put(name, turrets);
         List<Rack> racks = racksOf(parts, name);
         RACKS.put(name, racks);
+        parts = consoles(parts, turrets, racks, name);
+        FILES.put(name, parts);
         if (!turrets.isEmpty() || !racks.isEmpty() || parts.stream().anyMatch(p -> anyMount(p.state()))) {
             HAND_BUILT.add(name);
         }
@@ -731,6 +744,132 @@ public final class ShipHulls {
         }
         rafasconquest.RafasConquest.LOGGER.info("Hull {}: {} at {},{},{}, {} blocks", file, what, marker.x(), marker.y(), marker.z(), cells.size());
         return Set.copyOf(cells);
+    }
+
+    /** Weapons Consoles' order, in a hull file and its ship's plot alike (a plot is the file moved, not turned). */
+    public static final java.util.Comparator<net.minecraft.core.Vec3i> CONSOLE_ORDER = java.util.Comparator
+            .comparingInt(net.minecraft.core.Vec3i::getX).thenComparingInt(net.minecraft.core.Vec3i::getZ).thenComparingInt(net.minecraft.core.Vec3i::getY);
+    /** How far from its Levitite helm a hull's Weapons Consoles go. */
+    static final int BRIDGE = 10;
+
+    /**
+     * A Levitite hull file with turrets given a Weapons Console for each (the user's, 2026-12-02): its bridge's lecterns
+     * (within {@link #BRIDGE} of its green helm) made consoles nearest the helm first; then, for turrets still without one,
+     * a console on the nearest floor to the helm, a block of air from any other console and room behind it for its two
+     * men, under a roof if the bridge has lecterns, else ahead of the helm if it can. Console i (in {@link #CONSOLE_ORDER})
+     * works turret i. Others are left as they are.
+     */
+    static List<Part> consoles(List<Part> parts, List<Turret> turrets, List<Rack> racks, String file) {
+        Part helm = parts.stream().filter(p -> p.state().is(rafasconquest.content.ConquestContent.LEVITITE_HELM.get())).findFirst().orElse(null);
+        if (helm == null || turrets.isEmpty()) {
+            return parts;
+        }
+        Map<Long, Part> at = cells(parts);
+        Set<Long> busy = new java.util.HashSet<>();
+        turrets.forEach(t -> busy.addAll(t.cells()));
+        racks.forEach(r -> busy.addAll(r.cells()));
+        Direction front = HelmBlock.front(helm.state());
+        java.util.function.ToIntFunction<Part> away = p -> (p.x() - helm.x()) * (p.x() - helm.x()) + (p.y() - helm.y()) * (p.y() - helm.y()) + (p.z() - helm.z()) * (p.z() - helm.z());
+        List<Part> placed = new ArrayList<>();
+        Set<Long> held = new java.util.HashSet<>(); // the helmsman's spot and each console's crew spots
+        held.add(net.minecraft.core.BlockPos.asLong(helm.x() - front.getStepX(), helm.y(), helm.z() - front.getStepZ()));
+        List<Part> lecterns = parts.stream().filter(p -> p.state().is(Blocks.LECTERN) && !busy.contains(key(p)) && away.applyAsInt(p) <= BRIDGE * BRIDGE)
+                .sorted(java.util.Comparator.comparingInt(away)).toList();
+        for (Part l : lecterns.subList(0, Math.min(lecterns.size(), turrets.size()))) {
+            // A lectern faces its reader; a console faces the way its crewman looks.
+            placed.add(new Part(l.x(), l.y(), l.z(), console(l.state().getValue(net.minecraft.world.level.block.LecternBlock.FACING).getOpposite())));
+        }
+        placed.forEach(c -> crewSpots(c, held));
+        if (placed.size() < turrets.size()) {
+            List<Part> spots = new ArrayList<>();
+            for (int dx = -BRIDGE; dx <= BRIDGE; dx++) {
+                for (int dy = -2; dy <= 2; dy++) {
+                    for (int dz = -BRIDGE; dz <= BRIDGE; dz++) {
+                        Part c = new Part(helm.x() + dx, helm.y() + dy, helm.z() + dz, console(front));
+                        if (away.applyAsInt(c) <= BRIDGE * BRIDGE && standable(at, busy, c) && standable(at, busy, crew(c, false)) && standable(at, busy, crew(c, true))
+                                && (lecterns.isEmpty() || roofed(at, c))) {
+                            spots.add(c);
+                        }
+                    }
+                }
+            }
+            // With no bridge, ahead of the helm first.
+            java.util.Comparator<Part> order = java.util.Comparator.comparingInt(away);
+            if (lecterns.isEmpty()) {
+                order = java.util.Comparator.<Part>comparingInt(c -> (c.x() - helm.x()) * front.getStepX() + (c.z() - helm.z()) * front.getStepZ() > 0 ? 0 : 1).thenComparing(order);
+            }
+            spots.sort(order);
+            for (Part c : spots) {
+                if (placed.size() == turrets.size()) {
+                    break;
+                }
+                boolean clear = !held.contains(key(c)) && !held.contains(key(crew(c, false))) && !held.contains(key(crew(c, true)))
+                        && Math.max(Math.abs(c.x() - helm.x()), Math.abs(c.z() - helm.z())) >= 2
+                        && placed.stream().allMatch(o -> Math.max(Math.abs(c.x() - o.x()), Math.abs(c.z() - o.z())) >= 2 || Math.abs(c.y() - o.y()) >= 2);
+                if (clear) {
+                    placed.add(c);
+                    crewSpots(c, held);
+                }
+            }
+        }
+        if (placed.size() < turrets.size()) {
+            rafasconquest.RafasConquest.LOGGER.warn("Hull {}: room near its helm for {} Weapons Consoles of {}; the rest of its turrets are crewed inside", file, placed.size(), turrets.size());
+        }
+        Map<Long, Part> swap = new java.util.HashMap<>();
+        placed.forEach(c -> swap.put(key(c), c));
+        List<Part> out = new ArrayList<>(parts.size() + placed.size());
+        parts.forEach(p -> out.add(swap.getOrDefault(key(p), p))); // its lecterns made consoles, in its order
+        placed.stream().filter(c -> !at.containsKey(key(c))).forEach(out::add);
+        placed.sort((a, b) -> CONSOLE_ORDER.compare(new net.minecraft.core.Vec3i(a.x(), a.y(), a.z()), new net.minecraft.core.Vec3i(b.x(), b.y(), b.z())));
+        CONSOLES.put(file, List.copyOf(placed));
+        return List.copyOf(out);
+    }
+
+    /** Hull files' Weapons Consoles, by file name, in {@link #CONSOLE_ORDER}. */
+    private static final Map<String, List<Part>> CONSOLES = new ConcurrentHashMap<>();
+
+    /** Ship card {@code size}'s Weapons Consoles: the i-th works its i-th turret. */
+    public static List<Part> consoles(SeaLanes.Size size) {
+        return size.hull.isBlank() ? List.of() : CONSOLES.getOrDefault(size.hull, List.of());
+    }
+
+    private static BlockState console(Direction looks) {
+        return rafasconquest.content.ConquestContent.WEAPONS_CONSOLE.get().defaultBlockState().setValue(rafasconquest.content.WeaponsConsoleBlock.FACING, looks);
+    }
+
+    /** Where console {@code c}'s gunner stands (behind it), or ({@code loader}) his loader, beside him clockwise, as BigGuns.console. */
+    private static Part crew(Part c, boolean loader) {
+        Direction looks = c.state().getValue(rafasconquest.content.WeaponsConsoleBlock.FACING);
+        Direction side = loader ? looks.getClockWise() : looks;
+        return new Part(c.x() - looks.getStepX() + (loader ? side.getStepX() : 0), c.y(), c.z() - looks.getStepZ() + (loader ? side.getStepZ() : 0), c.state());
+    }
+
+    private static void crewSpots(Part c, Set<Long> held) {
+        held.add(key(c));
+        held.add(key(crew(c, false)));
+        held.add(key(crew(c, true)));
+    }
+
+    /** Whether a block and the one over it are air, on a floor of the hull's own (not a turret's or rack's). */
+    private static boolean standable(Map<Long, Part> at, Set<Long> busy, Part p) {
+        long below = net.minecraft.core.BlockPos.asLong(p.x(), p.y() - 1, p.z());
+        Part floor = at.get(below);
+        return !at.containsKey(key(p)) && !at.containsKey(net.minecraft.core.BlockPos.asLong(p.x(), p.y() + 1, p.z()))
+                && floor != null && !busy.contains(below) && floor.state().isSolid();
+    }
+
+    /** Whether a hull block hangs over {@code p} within a few blocks: it is inside a room. */
+    private static boolean roofed(Map<Long, Part> at, Part p) {
+        for (int up = 2; up <= 5; up++) {
+            if (at.containsKey(net.minecraft.core.BlockPos.asLong(p.x(), p.y() + up, p.z()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static long key(Part p) {
+        return net.minecraft.core.BlockPos.asLong(p.x(), p.y(), p.z());
     }
 
     /** Ship card {@code size}'s hand-built turrets (none for a made hull, or a file without Turret Markers). */

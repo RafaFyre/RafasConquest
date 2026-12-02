@@ -502,6 +502,9 @@ final class BattleShips {
         sub.setUserDataTag(tag);
         SubLevelContainer.getContainer(level).addForceLoadTicket(sub, SubLevelLoadingTicketType.COMMAND_FORCED, net.minecraft.util.Unit.INSTANCE);
         ships.put(key(h), sub);
+        BoundingBox3ic hb = sub.getPlot().getBoundingBox();
+        List<net.minecraft.core.BlockPos> consoles = handBuilt ? BigGuns.consoles(level, new net.minecraft.core.BlockPos(hb.minX(), hb.minY(), hb.minZ()),
+                new net.minecraft.core.BlockPos(hb.maxX(), hb.maxY(), hb.maxZ())) : List.of();
         for (int i = 0; i < turretParts.size(); i++) {
             ServerSubLevel turret = turretBodies.get(i);
             if (turret == null) {
@@ -518,6 +521,10 @@ final class BattleShips {
                     BigGuns.addCrewed(level, sub.getUniqueId(), mount, SkyShips.facing(level, mount), card);
                 }
                 t.lead = SkyShips.lead(level, mounts);
+                if (i < consoles.size()) {
+                    BigGuns.console(level, t.lead, mounts, consoles.get(i)); // two men, the battle's, at its Weapons Console
+                    continue;
+                }
                 for (net.minecraft.core.BlockPos mount : mounts) {
                     if (handBuilt) {
                         BigGuns.turret(mount); // a builder's: two men to each gun, at its own posts inside the turret

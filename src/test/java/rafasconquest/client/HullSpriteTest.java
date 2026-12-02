@@ -15,7 +15,7 @@ class HullSpriteTest {
     /** A corvette's sprite is its hull side on at true size: bow to stern across, keel to its top up, every corner a block's edge. */
     @Test
     void aCorvettesSpriteSpansItsHull() {
-        List<ShipHulls.Part> parts = SableLink.skyCraft(AirCard.byId("levitite_corvette"), DyeColor.WHITE, DyeColor.RED);
+        List<ShipHulls.Part> parts = SableLink.skyCraft(AirCard.byId("levitite_lightning"), DyeColor.WHITE, DyeColor.RED);
         int bottom = parts.stream().mapToInt(ShipHulls.Part::y).min().orElseThrow();
         int top = parts.stream().mapToInt(ShipHulls.Part::y).max().orElseThrow();
         int[] model = HullSprite.of(parts, bottom).model();

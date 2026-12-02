@@ -10,43 +10,51 @@ class LevititeAirBattleTest {
     @Test
     void airshipsRestyleAsLevititeShips() {
         assertEquals("levitite_cruiser", AirGuns.styled("large_airship", "levitite"));
-        assertEquals("levitite_frigate", AirGuns.styled("medium_broadside", "levitite"));
-        assertEquals("levitite_corvette", AirGuns.styled("light_turreted", "levitite"));
-        assertEquals("levitite_frigate", AirGuns.styled("medium_broadside", "levitite", 0));
+        assertEquals("levitite_karvel", AirGuns.styled("medium_broadside", "levitite"));
+        assertEquals("levitite_lightning", AirGuns.styled("light_turreted", "levitite"));
+        assertEquals("levitite_karvel", AirGuns.styled("medium_broadside", "levitite", 0));
         assertEquals("levitite_borey", AirGuns.styled("medium_broadside", "levitite", 1));
         assertEquals("levitite_tolstyak", AirGuns.styled("medium_broadside", "levitite", 2));
-        assertEquals("levitite_frigate", AirGuns.styled("medium_broadside", "levitite", 3));
-        assertEquals("levitite_corvette", AirGuns.styled("light_turreted", "levitite", 1));
+        assertEquals("levitite_karvel", AirGuns.styled("medium_broadside", "levitite", 3));
+        assertEquals("levitite_lightning", AirGuns.styled("light_turreted", "levitite", 1));
         // gun classes (2026-11-30): hand-built ships so far are class 1, the Tolstyak's heavies class 2
         assertEquals(2, AirCard.byId("levitite_tolstyak").heavyClass);
-        assertEquals(1, AirCard.byId("levitite_frigate").heavyClass);
+        assertEquals(1, AirCard.byId("levitite_karvel").heavyClass);
         assertEquals(1, AirCard.byId("levitite_borey").autoClass);
     }
 
     /** Levitite cards are built from their own ship cards, not the airships', and keep their size class's turrets. */
     @Test
     void levititeCardsHaveTheirOwnHulls() {
-        for (String id : new String[]{"levitite_cruiser", "levitite_frigate", "levitite_corvette", "levitite_missile_boat", "levitite_carrier"}) {
+        for (String id : new String[]{"levitite_cruiser", "levitite_karvel", "levitite_lightning", "levitite_missile_boat", "levitite_carrier"}) {
             assertEquals(id, AirCard.byId(id).hull, id);
         }
-        assertEquals(5, AirGuns.turrets(AirCard.byId("levitite_cruiser")).size());
-        // The frigate is the hand-built Karvel V1 (2026-11-29): its nine turrets are its own markers too.
-        assertTrue(rafasconquest.style.ShipHulls.handBuilt("levitite_frigate"));
-        assertEquals(0, AirGuns.turrets(AirCard.byId("levitite_frigate")).size());
+        // The cruiser is the hand-built Anterres (2026-12-01): its turrets are its own markers, none laid out.
+        assertTrue(rafasconquest.style.ShipHulls.handBuilt("levitite_cruiser"));
+        assertEquals(0, AirGuns.turrets(AirCard.byId("levitite_cruiser")).size());
+        assertTrue(rafasconquest.style.ShipHulls.turrets(rafasconquest.core.SeaLanes.Size.byId("levitite_cruiser")).size() > 0);
+        // The Karvel V1 is hand-built (2026-11-29): its nine turrets are its own markers too.
+        assertTrue(rafasconquest.style.ShipHulls.handBuilt("levitite_karvel"));
+        assertEquals(0, AirGuns.turrets(AirCard.byId("levitite_karvel")).size());
         // The corvette is the hand-built Lightning (2026-11-27): its two turrets are its builder's Turret Markers, none laid out.
-        AirCard corvette = AirCard.byId("levitite_corvette");
+        AirCard corvette = AirCard.byId("levitite_lightning");
         assertTrue(rafasconquest.style.ShipHulls.handBuilt(corvette.hull));
         assertEquals(0, AirGuns.turrets(corvette).size());
         assertEquals(2, rafasconquest.style.ShipHulls.turrets(rafasconquest.core.SeaLanes.Size.byId(corvette.hull)).size());
+        // Each hand-built turret is worked from a Weapons Console near its helm (2026-12-02).
+        for (String id : new String[]{"levitite_lightning", "levitite_karvel", "levitite_borey", "levitite_tolstyak", "levitite_cruiser"}) {
+            rafasconquest.core.SeaLanes.Size size = rafasconquest.core.SeaLanes.Size.byId(id);
+            assertEquals(rafasconquest.style.ShipHulls.turrets(size).size(), rafasconquest.style.ShipHulls.consoles(size).size(), id);
+        }
     }
 
     /** Light ships, whose guns go for missiles first: light airships and corvettes, never a missile boat on a light hull. */
     @Test
     void lightShipsAreTheLightGunshipsOnly() {
-        for (String id : new String[]{"levitite_corvette", "light_turreted", "light_broadside", "light_airship"}) {
+        for (String id : new String[]{"levitite_lightning", "light_turreted", "light_broadside", "light_airship"}) {
             org.junit.jupiter.api.Assertions.assertTrue(AirCard.byId(id).light(), id);
         }
-        for (String id : new String[]{"levitite_missile_boat", "levitite_frigate", "levitite_cruiser", "levitite_carrier", "medium_turreted", "fighter"}) {
+        for (String id : new String[]{"levitite_missile_boat", "levitite_karvel", "levitite_cruiser", "levitite_carrier", "medium_turreted", "fighter"}) {
             org.junit.jupiter.api.Assertions.assertFalse(AirCard.byId(id).light(), id);
         }
     }
@@ -54,7 +62,7 @@ class LevititeAirBattleTest {
     /** A Levitite fleet in layers by kind, three deep within one; anything else on the battle's line. */
     @Test
     void levititeShipsFlyInLayers() {
-        assertEquals(0, AirGuns.layer("levitite_corvette", 3));
+        assertEquals(0, AirGuns.layer("levitite_lightning", 3));
         assertEquals(40 + 16, AirGuns.layer("levitite_cruiser", 4));
         assertEquals(135 + 32, AirGuns.layer("levitite_carrier", -1), "a negative id still lands in one of the three");
         assertEquals(0, AirGuns.layer("large_turreted", 7));
@@ -70,12 +78,12 @@ class LevititeAirBattleTest {
         try {
             rafasconquest.core.WorldFeatures.setStage(rafasconquest.core.Age.LEVITITE);
             double front = FieldBattle.AIR_FLEETS_APART * (BattlePlan.DEPLOY_DISTANCE + FieldBattle.fleetBack() + FieldBattle.fleetsApart() / 2);
-            shelves(WarPlan.NONE, front, java.util.List.of(java.util.List.of("levitite_corvette"),
-                    java.util.List.of("levitite_frigate", "levitite_borey", "levitite_tolstyak", "levitite_missile_boat"), java.util.List.of("levitite_cruiser"),
-                    java.util.List.of("levitite_carrier", "levitite_corvette")));
+            shelves(WarPlan.NONE, front, java.util.List.of(java.util.List.of("levitite_lightning"),
+                    java.util.List.of("levitite_karvel", "levitite_borey", "levitite_tolstyak", "levitite_missile_boat"), java.util.List.of("levitite_cruiser"),
+                    java.util.List.of("levitite_carrier", "levitite_lightning")));
             shelves(WarPlan.of(java.util.List.of(Doctrine.FRONTAL_ASSAULT)), front, java.util.List.of(
-                    java.util.List.of("levitite_corvette", "levitite_cruiser"), java.util.List.of("levitite_frigate", "levitite_borey", "levitite_tolstyak", "levitite_missile_boat"),
-                    java.util.List.of("levitite_carrier", "levitite_corvette")));
+                    java.util.List.of("levitite_lightning", "levitite_cruiser"), java.util.List.of("levitite_karvel", "levitite_borey", "levitite_tolstyak", "levitite_missile_boat"),
+                    java.util.List.of("levitite_carrier", "levitite_lightning")));
         } finally {
             rafasconquest.core.WorldFeatures.setStage(null);
         }
@@ -113,7 +121,7 @@ class LevititeAirBattleTest {
                     columns.computeIfAbsent(Math.round(b.pos().x()) + "," + Math.round(b.pos().z()), k -> new java.util.ArrayList<>()).add(b);
                     double d = Math.abs(b.pos().x());
                     carriers += b.hull.id.equals("levitite_carrier") ? 1 : 0;
-                    if (b.hull.id.equals("levitite_corvette") && Math.abs(d - escorts) < 1e-6) {
+                    if (b.hull.id.equals("levitite_lightning") && Math.abs(d - escorts) < 1e-6) {
                         escorting++;
                     } else {
                         assertEquals(at.get(b.hull.id), d, 1e-6, "a " + b.hull.id + "'s band, " + plan);

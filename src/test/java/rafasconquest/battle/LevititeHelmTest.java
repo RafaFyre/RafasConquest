@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static rafasconquest.battle.LevititeHelm.*;
 
 class LevititeHelmTest {
-    private static final AirCard SHIP = AirCard.LEVITITE_CORVETTE;
+    private static final AirCard SHIP = AirCard.LEVITITE_LIGHTNING;
 
     @Test
     void forwardFliesAlongTheBowAndTheBurnerIsFaster() {

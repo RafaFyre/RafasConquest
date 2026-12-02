@@ -1321,7 +1321,7 @@ public final class Politics {
             rafasconquest.battle.AirCard.LEVITITE_MISSILE_BOAT, rafasconquest.battle.AirCard.LEVITITE_CARRIER}; // none of the last two outside a Levitite world (AirFleet.raise)
     /** In the Levitite Age an air fleet's airships are levitite gunships: cruiser, frigate, corvette. */
     static final rafasconquest.battle.AirCard[] LEVITITE_AIR_CARDS = {rafasconquest.battle.AirCard.LEVITITE_CRUISER,
-            rafasconquest.battle.AirCard.LEVITITE_FRIGATE, rafasconquest.battle.AirCard.LEVITITE_CORVETTE, rafasconquest.battle.AirCard.FIGHTER,
+            rafasconquest.battle.AirCard.LEVITITE_KARVEL, rafasconquest.battle.AirCard.LEVITITE_LIGHTNING, rafasconquest.battle.AirCard.FIGHTER,
             rafasconquest.battle.AirCard.BOMBER, rafasconquest.battle.AirCard.LEVITITE_MISSILE_BOAT, rafasconquest.battle.AirCard.LEVITITE_CARRIER};
 
     /**
@@ -1334,17 +1334,17 @@ public final class Politics {
 
     /** The slot's card (airCards) craft of {@code card} count in: a Borey V1 in the Levitite medium slot, the Karvel's. */
     static rafasconquest.battle.AirCard slotCard(rafasconquest.battle.AirCard card) {
-        return rafasconquest.battle.AirCard.LEVITITE_MEDIUMS.contains(card) ? rafasconquest.battle.AirCard.LEVITITE_FRIGATE : card;
+        return rafasconquest.battle.AirCard.LEVITITE_MEDIUMS.contains(card) ? rafasconquest.battle.AirCard.LEVITITE_KARVEL : card;
     }
 
     /** The card slot {@code card}'s craft {@code c} flies as: the Levitite mediums Karvel and Borey in turn. */
     static rafasconquest.battle.AirCard flies(rafasconquest.battle.AirCard card, int c) {
-        return card == rafasconquest.battle.AirCard.LEVITITE_FRIGATE ? rafasconquest.battle.AirCard.levititeMedium(c) : card;
+        return card == rafasconquest.battle.AirCard.LEVITITE_KARVEL ? rafasconquest.battle.AirCard.levititeMedium(c) : card;
     }
 
     /** Side {@code s}'s craft of slot card {@code card} still flying in {@code sky}, Borey V1s in the Karvel's slot. */
     static int alive(rafasconquest.battle.Sky sky, int s, rafasconquest.battle.AirCard card) {
-        if (card != rafasconquest.battle.AirCard.LEVITITE_FRIGATE) {
+        if (card != rafasconquest.battle.AirCard.LEVITITE_KARVEL) {
             return sky.alive(s, card);
         }
         int n = 0;

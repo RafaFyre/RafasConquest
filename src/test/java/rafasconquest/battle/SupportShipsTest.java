@@ -11,7 +11,7 @@ class SupportShipsTest {
         Sky sky = new Sky(4, 0, 0);
         double y = Sky.altitude(64, true);
         sky.add(0, AirCard.LEVITITE_MISSILE_BOAT, -100, y, 0, 1, 0);
-        sky.add(1, AirCard.LEVITITE_CORVETTE, 100, y, 0, -1, 0);
+        sky.add(1, AirCard.LEVITITE_LIGHTNING, 100, y, 0, -1, 0);
         sky.formUp();
         int fired = 0;
         for (int t = 0; t < 240 && !sky.over(); t++) {

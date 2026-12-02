@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:block/lectern",
+  "textures": {
+    "particle": "rafasconquest:block/weapons_console_sides",
+    "bottom": "rafasconquest:block/weapons_console_base",
+    "base": "rafasconquest:block/weapons_console_base",
+    "front": "rafasconquest:block/weapons_console_front",
+    "sides": "rafasconquest:block/weapons_console_sides",
+    "top": "rafasconquest:block/weapons_console_top"
+  }
+}

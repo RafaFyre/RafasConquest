@@ -329,7 +329,7 @@ final class Airships {
         }
         if (c == null) {
             net.minecraft.core.Direction front = rafasconquest.content.HelmBlock.front(state);
-            c = new AirshipLink.Craft(sub.getUniqueId(), AirCard.LEVITITE_CORVETTE, Math.atan2(front.getStepX(), front.getStepZ()));
+            c = new AirshipLink.Craft(sub.getUniqueId(), AirCard.LEVITITE_LIGHTNING, Math.atan2(front.getStepX(), front.getStepZ()));
             AirshipLink.crafts.put(sub.getUniqueId(), c);
             SubLevelContainer.getContainer(level).addForceLoadTicket(sub, SubLevelLoadingTicketType.COMMAND_FORCED, net.minecraft.util.Unit.INSTANCE);
         }

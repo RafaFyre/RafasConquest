@@ -56,7 +56,8 @@ public final class BigGuns {
      */
     static final class Gun {
         final UUID ship;
-        final BlockPos mount, gunnerPost;
+        final BlockPos mount;
+        BlockPos gunnerPost;
         BlockPos loaderPost;
         final AirCard card;
         final float restYaw;
@@ -165,6 +166,34 @@ public final class BigGuns {
             g.turret = true;
             g.loaderPost = new BlockPos((mount.getX() + g.gunnerPost.getX()) / 2, mount.getY(), (mount.getZ() + g.gunnerPost.getZ()) / 2);
         }
+    }
+
+    /**
+     * A Levitite turret worked from afar (the user's, 2026-12-02): its guns are its lead gun's two men's, who stand at the
+     * Weapons Console {@code console} (in its hull's plot), not in the turning turret.
+     */
+    static void console(ServerLevel level, BlockPos lead, java.util.Collection<BlockPos> mounts, BlockPos console) {
+        Gun g = guns.get(lead);
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(console);
+        if (g == null || !(state.getBlock() instanceof rafasconquest.content.WeaponsConsoleBlock)) {
+            return;
+        }
+        mounts.forEach(m -> share(lead, m));
+        g.turret = true;
+        g.gunnerPost = rafasconquest.content.WeaponsConsoleBlock.post(console, state);
+        g.loaderPost = g.gunnerPost.relative(state.getValue(rafasconquest.content.WeaponsConsoleBlock.FACING).getClockWise());
+    }
+
+    /** The Weapons Consoles in a hull's plot box, in {@link rafasconquest.style.ShipHulls#CONSOLE_ORDER}: the i-th works its i-th turret. */
+    static List<BlockPos> consoles(ServerLevel level, BlockPos min, BlockPos max) {
+        List<BlockPos> out = new java.util.ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(min, max)) {
+            if (level.getBlockState(p).getBlock() instanceof rafasconquest.content.WeaponsConsoleBlock) {
+                out.add(p.immutable());
+            }
+        }
+        out.sort(rafasconquest.style.ShipHulls.CONSOLE_ORDER);
+        return out;
     }
 
     /**

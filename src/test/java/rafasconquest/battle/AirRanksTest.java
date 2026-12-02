@@ -10,10 +10,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AirRanksTest {
     @Test
     void biggerShipsNeedHigherRanks() {
-        assertFalse(AirRanks.mayCaptain(Rank.SOLDIER, AirCard.LEVITITE_CORVETTE), "a soldier serves a gun");
-        assertTrue(AirRanks.mayCaptain(Rank.CORPORAL, AirCard.LEVITITE_CORVETTE));
-        assertFalse(AirRanks.mayCaptain(Rank.CORPORAL, AirCard.LEVITITE_FRIGATE));
-        assertTrue(AirRanks.mayCaptain(Rank.SERJEANT, AirCard.LEVITITE_FRIGATE));
+        assertFalse(AirRanks.mayCaptain(Rank.SOLDIER, AirCard.LEVITITE_LIGHTNING), "a soldier serves a gun");
+        assertTrue(AirRanks.mayCaptain(Rank.CORPORAL, AirCard.LEVITITE_LIGHTNING));
+        assertFalse(AirRanks.mayCaptain(Rank.CORPORAL, AirCard.LEVITITE_KARVEL));
+        assertTrue(AirRanks.mayCaptain(Rank.SERJEANT, AirCard.LEVITITE_KARVEL));
         assertFalse(AirRanks.mayCaptain(Rank.SERJEANT, AirCard.LEVITITE_CRUISER));
         assertTrue(AirRanks.mayCaptain(Rank.CAPTAIN, AirCard.LEVITITE_CRUISER));
     }

@@ -260,6 +260,8 @@ final class SkyShips {
                         : net.minecraft.core.Direction.SOUTH;
                 BigGuns.add(level, sub.getUniqueId(), mount, along, card);
             }
+            List<net.minecraft.core.BlockPos> consoles = handBuilt ? BigGuns.consoles(level, new net.minecraft.core.BlockPos(box.minX(), box.minY(), box.minZ()),
+                    new net.minecraft.core.BlockPos(box.maxX(), box.maxY(), box.maxZ())) : List.of();
             for (int i = 0; i < turretBodies.size(); i++) {
                 ServerSubLevel turret = turretBodies.get(i);
                 if (turret == null) {
@@ -276,7 +278,10 @@ final class SkyShips {
                     BigGuns.add(level, sub.getUniqueId(), mount, facing(level, mount), card);
                 }
                 t.lead = lead(level, mounts);
-                for (net.minecraft.core.BlockPos mount : mounts) {
+                if (i < consoles.size()) {
+                    BigGuns.console(level, t.lead, mounts, consoles.get(i)); // two men at its Weapons Console
+                }
+                for (net.minecraft.core.BlockPos mount : i < consoles.size() ? List.<net.minecraft.core.BlockPos>of() : mounts) {
                     if (handBuilt) {
                         BigGuns.turret(mount); // a builder's: two men to each gun
                     } else {

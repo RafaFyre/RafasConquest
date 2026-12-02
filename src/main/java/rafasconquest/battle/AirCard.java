@@ -31,14 +31,14 @@ public final class AirCard {
     public static final AirCard MEDIUM_TURRETED = builtIn("medium_turreted");
     public static final AirCard LIGHT_TURRETED = builtIn("light_turreted");
     /** Levitite Age gunships: levitite cores, no balloon; fast, with momentum, fighting from a foe's weaker side. */
-    public static final AirCard LEVITITE_CORVETTE = builtIn("levitite_corvette");
-    public static final AirCard LEVITITE_FRIGATE = builtIn("levitite_frigate");
-    /** The user's Borey V1 (2026-11-30): a second Levitite medium, sharing the medium slot with the Karvel V1 (frigate). */
+    public static final AirCard LEVITITE_LIGHTNING = builtIn("levitite_lightning");
+    public static final AirCard LEVITITE_KARVEL = builtIn("levitite_karvel");
+    /** The user's Borey V1 (2026-11-30): a second Levitite medium, sharing the medium slot with the Karvel V1. */
     public static final AirCard LEVITITE_BOREY = builtIn("levitite_borey");
     /** The user's Tolstyak V1 (2026-11-30): a third Levitite medium in the same slot, two turrets of class 2 heavy cannons. */
     public static final AirCard LEVITITE_TOLSTYAK = builtIn("levitite_tolstyak");
-    /** The Levitite mediums, flown in turn in the medium slot (the Karvel's, levitite_frigate, first). */
-    public static final List<AirCard> LEVITITE_MEDIUMS = List.of(LEVITITE_FRIGATE, LEVITITE_BOREY, LEVITITE_TOLSTYAK);
+    /** The Levitite mediums, flown in turn in the medium slot (the Karvel's, levitite_karvel, first). */
+    public static final List<AirCard> LEVITITE_MEDIUMS = List.of(LEVITITE_KARVEL, LEVITITE_BOREY, LEVITITE_TOLSTYAK);
 
     /** The Levitite medium ship {@code ship} (any number that tells a fleet's ships apart) flies as: Karvel, Borey and Tolstyak in turn. */
     public static AirCard levititeMedium(int ship) {

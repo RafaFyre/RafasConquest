@@ -118,9 +118,9 @@ public final class AirGuns {
      */
     public static double layer(String hull, int ship) {
         double kind = switch (hull) {
-            case "levitite_corvette" -> 0;
+            case "levitite_lightning" -> 0;
             case "levitite_cruiser" -> 40;
-            case "levitite_frigate", "levitite_borey", "levitite_tolstyak" -> 75;
+            case "levitite_karvel", "levitite_borey", "levitite_tolstyak" -> 75;
             case "levitite_missile_boat" -> 90;
             case "levitite_carrier" -> 135;
             default -> -1;
@@ -139,7 +139,7 @@ public final class AirGuns {
         }
         return switch (style) {
             // The Levitite Age's (the user's, 2026-11-26): iron, turreted, balloonless.
-            case "levitite" -> size.equals("large") ? "levitite_cruiser" : size.equals("medium") ? "levitite_frigate" : "levitite_corvette";
+            case "levitite" -> size.equals("large") ? "levitite_cruiser" : size.equals("medium") ? "levitite_karvel" : "levitite_lightning";
             case "turreted" -> size + "_turreted";
             case "broadside" -> size + "_broadside";
             default -> size + "_airship";
@@ -149,7 +149,7 @@ public final class AirGuns {
     /** As above, for a fleet's ship {@code ship}: a Levitite medium flies as the Karvel or the Borey in turn (AirCard.levititeMedium). */
     public static String styled(String id, String style, int ship) {
         String styled = styled(id, style);
-        return styled.equals("levitite_frigate") ? AirCard.levititeMedium(ship).id : styled;
+        return styled.equals("levitite_karvel") ? AirCard.levititeMedium(ship).id : styled;
     }
 
     /** Card {@code card}'s turrets (none unless turreted). */

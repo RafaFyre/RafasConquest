@@ -214,6 +214,11 @@ public final class ConquestContent {
             () -> new HelmBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).mapColor(net.minecraft.world.level.material.MapColor.COLOR_GREEN)));
     public static final DeferredHolder<Item, Item> LEVITITE_HELM_ITEM = ITEMS.register("levitite_helm",
             () -> new BlockItem(LEVITITE_HELM.get(), new Item.Properties()));
+    /** The Weapons Console: a blue lectern from which one turret is worked ({@link WeaponsConsoleBlock}). */
+    public static final DeferredHolder<Block, Block> WEAPONS_CONSOLE = BLOCKS.register("weapons_console",
+            () -> new WeaponsConsoleBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LECTERN).mapColor(net.minecraft.world.level.material.MapColor.COLOR_BLUE)));
+    public static final DeferredHolder<Item, Item> WEAPONS_CONSOLE_ITEM = ITEMS.register("weapons_console",
+            () -> new BlockItem(WEAPONS_CONSOLE.get(), new Item.Properties()));
     /** The Throne Seat: where court is held ({@link ThroneBlock}). */
     public static final DeferredHolder<Block, Block> THRONE = BLOCKS.register("throne",
             () -> new ThroneBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS).noOcclusion()));
@@ -379,6 +384,7 @@ public final class ConquestContent {
                 output.accept(OAR_RIGHT_ITEM.get());
                 output.accept(HELM_ITEM.get());
                 output.accept(LEVITITE_HELM_ITEM.get());
+                output.accept(WEAPONS_CONSOLE_ITEM.get());
                 output.accept(THRONE_ITEM.get());
                 output.accept(MEDIUM_CANNON_ITEM.get());
                 SHIP_ENGINE_ITEMS.values().forEach(i -> output.accept(i.get()));

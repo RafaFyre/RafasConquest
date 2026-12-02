@@ -67,7 +67,7 @@ class AirHelmTest {
 
     @Test
     void aLevititeHullCarriesItsMomentumButABalloonShipDoesNot() {
-        AirCard corvette = AirCard.LEVITITE_CORVETTE;
+        AirCard corvette = AirCard.LEVITITE_LIGHTNING;
         assertTrue(corvette.levitite() && corvette.accel > 0);
         double[] took = AirHelm.steer(corvette, new double[]{0, 0, 0}, new double[]{30, 0, 0}, 1 / 20.0);
         assertEquals(corvette.accel / 20, took[0], 1e-9, "only accel × dt faster in one tick");
@@ -77,9 +77,9 @@ class AirHelmTest {
 
     @Test
     void itFightsFromTheFoesWeakerSide() {
-        AirCard corvette = AirCard.LEVITITE_CORVETTE;
+        AirCard corvette = AirCard.LEVITITE_LIGHTNING;
         // The frigate's top is thin: come over it. The cruiser's belly is thin: come under it.
-        assertEquals(200 + corvette.duelGap, AirHelm.duelHeight(corvette, AirCard.LEVITITE_FRIGATE, 200), 1e-9);
+        assertEquals(200 + corvette.duelGap, AirHelm.duelHeight(corvette, AirCard.LEVITITE_KARVEL, 200), 1e-9);
         assertEquals(200 - corvette.duelGap, AirHelm.duelHeight(corvette, AirCard.LEVITITE_CRUISER, 200), 1e-9);
         assertEquals(200, AirHelm.duelHeight(SHIP, AirCard.LEVITITE_CRUISER, 200), 1e-9, "a balloon ship keeps its foe's height");
     }
