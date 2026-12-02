@@ -67,6 +67,7 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onLogin(ClientPlayerNetworkEvent.LoggingIn event) {
         rafasconquest.net.ConquestNetwork.requestBaseMap();
+        rafasconquest.net.ConquestNetwork.setBand(rafasconquest.MediumBand.mine());
     }
 
     @SubscribeEvent

@@ -521,7 +521,7 @@ public final class DistantArmyRenderer {
             if (ship.shownReal(flat, distance)) {
                 continue; // Sable draws it
             }
-            if (flat > DistantShips.MEDIUM_BAND && ship.want() != null && ship.want().battle() != null) {
+            if (flat > DistantShips.band() && ship.want() != null && ship.want().battle() != null) {
                 continue; // past the Medium Band a battle's ship is only numbers
             }
             float scale = (float) DistantOcclusion.scale(distance, renderBlocks);

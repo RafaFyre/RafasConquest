@@ -324,7 +324,7 @@ public final class CaptainMode extends Screen {
             if (f.real() || f.want() == null && f.body() == null) {
                 continue; // a real one is seen by its body below
             }
-            if (f.want() != null && f.want().battle() != null && Math.hypot(f.x() - eye.x, f.z() - eye.z) > DistantShips.MEDIUM_BAND) {
+            if (f.want() != null && f.want().battle() != null && Math.hypot(f.x() - eye.x, f.z() - eye.z) > DistantShips.band()) {
                 continue; // past the Medium Band: not drawn, so not picked
             }
             // A far ship's sprite is a sliver on screen at any real range: the pointer gets PICK_SLACK_PX of slack either

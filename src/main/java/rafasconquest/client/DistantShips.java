@@ -35,7 +35,7 @@ final class DistantShips {
      * The Medium Band (the user's, 2026-11-28): a battle's ships are drawn as their sprites out to this (blocks, across)
      * from the camera; past it they are only numbers, not drawn.
      */
-    static final double MEDIUM_BAND = 2000;
+    static double band() { return rafasconquest.MediumBand.mine(); }
     /** A real ship this close to where a ship should be, centre to centre, is that ship. */
     private static final double OWN_SHIP = 16;
     /** Within this many blocks (flat) a ship the client has is always the real Sable ship, drawn in full. */

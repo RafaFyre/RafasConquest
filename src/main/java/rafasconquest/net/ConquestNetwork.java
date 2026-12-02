@@ -159,6 +159,11 @@ public final class ConquestNetwork {
                 .decoder(SetSetting::read)
                 .consumerMainThread(ConquestNetwork::handleSetSetting)
                 .add();
+        CHANNEL.messageBuilder(SetBand.class, 144, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(SetBand::write)
+                .decoder(SetBand::read)
+                .consumerMainThread(ConquestNetwork::handleSetBand)
+                .add();
         CHANNEL.messageBuilder(MarkerView.class, 23, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(MarkerView::write)
                 .decoder(MarkerView::read)
@@ -1729,6 +1734,28 @@ public final class ConquestNetwork {
             return;
         }
         rafasconquest.peerage.PlayerStats.set(player, msg.key(), msg.value());
+    }
+
+    /** Client → server: my Medium Band (blocks), on joining and whenever I change it. */
+    public record SetBand(int blocks) {
+        void write(FriendlyByteBuf buf) {
+            buf.writeVarInt(blocks);
+        }
+
+        static SetBand read(FriendlyByteBuf buf) {
+            return new SetBand(buf.readVarInt());
+        }
+    }
+
+    public static void setBand(int blocks) {
+        CHANNEL.sendToServer(new SetBand(blocks));
+    }
+
+    private static void handleSetBand(SetBand msg, IPayloadContext context) {
+        ServerPlayer player = SimpleChannel.sender(context);
+        if (player != null) {
+            rafasconquest.MediumBand.told(player, msg.blocks());
+        }
     }
 
     /** Client → server: teleport me to the ground at (x, z), from the world map's menu. Creative mode only. */

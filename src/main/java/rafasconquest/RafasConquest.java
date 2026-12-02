@@ -24,6 +24,7 @@ public class RafasConquest {
         modBus.addListener(ConquestNetwork::register);
         modBus.addListener(this::commonSetup);
         container.registerConfig(ModConfig.Type.COMMON, ConquestConfig.SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, MediumBand.CLIENT_SPEC);
         LOGGER.info("RafasConquest loaded");
     }
 

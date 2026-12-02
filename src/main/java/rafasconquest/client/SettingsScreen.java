@@ -43,6 +43,35 @@ public class SettingsScreen extends Screen {
                 ? "Waves on the open sea, which ships rise, fall and roll on. For everyone in this world."
                 : "Waves on the open sea. Only the world's host or an operator can change this.")));
         addRenderableWidget(swell);
+        int span = rafasconquest.MediumBand.MAX - rafasconquest.MediumBand.MIN;
+        net.minecraft.client.gui.components.AbstractSliderButton band = new net.minecraft.client.gui.components.AbstractSliderButton(
+                width / 2 - WIDTH / 2, height / 2 + 38, WIDTH, 20, Component.empty(),
+                (rafasconquest.MediumBand.mine() - rafasconquest.MediumBand.MIN) / (double) span) {
+            {
+                updateMessage();
+            }
+
+            private int blocks() {
+                int step = rafasconquest.MediumBand.STEP;
+                return rafasconquest.MediumBand.MIN + (int) Math.round(value * span / step) * step;
+            }
+
+            @Override
+            protected void updateMessage() {
+                setMessage(Component.literal("Medium Band: " + blocks() + " blocks"));
+            }
+
+            @Override
+            protected void applyValue() {
+                if (blocks() != rafasconquest.MediumBand.mine()) {
+                    rafasconquest.MediumBand.setMine(blocks());
+                    ConquestNetwork.setBand(blocks());
+                }
+            }
+        };
+        band.setTooltip(Tooltip.create(Component.literal(
+                "How far out a battle's ships are drawn and fire real shells. Wider looks further but costs more.")));
+        addRenderableWidget(band);
     }
 
     @Override

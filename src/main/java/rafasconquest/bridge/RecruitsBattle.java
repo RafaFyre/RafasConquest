@@ -2676,11 +2676,6 @@ public final class RecruitsBattle {
                 flag.layers().isEmpty() ? flag.base() : flag.layers().get(0).color());
     }
 
-    /**
-     * The Medium Band (the user's, 2026-11-28): within this (blocks, across) of a player a battle's ships are drawn as
-     * their sprites and their guns fire real shells; past it, from every player, they are only numbers.
-     */
-    static final double MEDIUM_BAND = 2000;
     /** A ship's shell lands this far (blocks, and a share of the range) off the middle of the ship it is aimed at. */
     private static final double SHELL_SPREAD = 3, SHELL_SPREAD_PER_BLOCK = 0.008;
     /** A ship's shell's fall (blocks a tick, a tick) and least muzzle speed; it is fired fast enough to reach its mark flat. */
@@ -2697,8 +2692,8 @@ public final class RecruitsBattle {
             return false;
         }
         for (ServerPlayer p : battle.level.players()) {
-            if (Math.hypot(p.getX() - from.pos().x(), p.getZ() - from.pos().z()) <= MEDIUM_BAND
-                    || Math.hypot(p.getX() - at.pos().x(), p.getZ() - at.pos().z()) <= MEDIUM_BAND) {
+            if (Math.hypot(p.getX() - from.pos().x(), p.getZ() - from.pos().z()) <= rafasconquest.MediumBand.of(p)
+                    || Math.hypot(p.getX() - at.pos().x(), p.getZ() - at.pos().z()) <= rafasconquest.MediumBand.of(p)) {
                 return true;
             }
         }
@@ -2756,7 +2751,7 @@ public final class RecruitsBattle {
             rafasconquest.net.LevititeNet.GunFired boom = new rafasconquest.net.LevititeNet.GunFired((float) muzzle.x, (float) muzzle.y,
                     (float) muzzle.z, rafasconquest.battle.Calibre.MEDIUM.ordinal() | rafasconquest.net.LevititeNet.GunFired.NUMBERS);
             for (ServerPlayer p : level.players()) {
-                if (p.distanceToSqr(muzzle) <= MEDIUM_BAND * MEDIUM_BAND) {
+                if (p.distanceToSqr(muzzle) <= (double) rafasconquest.MediumBand.of(p) * rafasconquest.MediumBand.of(p)) {
                     rafasconquest.net.LevititeNet.gunFired(p, boom); // heard near, or late as a rumble
                 }
             }

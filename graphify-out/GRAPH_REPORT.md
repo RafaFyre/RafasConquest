@@ -1,17 +1,17 @@
-# Graph Report - levitite-age  (2026-12-01)
+# Graph Report - levitite-age  (2026-12-02)
 
 ## Corpus Check
-- 1804 files · ~868,584 words
+- 1805 files · ~869,001 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 147 file(s) not represented in the graph (top: .nbt 89, .toml 39, (none) 4)
 
 ## Summary
-- 11972 nodes · 39740 edges · 605 communities (218 shown, 387 thin omitted)
-- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 4422 edges (avg confidence: 0.86)
+- 11994 nodes · 39795 edges · 567 communities (204 shown, 363 thin omitted)
+- Extraction: 89% EXTRACTED · 11% INFERRED · 0% AMBIGUOUS · INFERRED: 4423 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f86419d1`
+- Built from commit: `3fb65f5a`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,25 +20,25 @@
 - AirStyle
 - net.minecraft.nbt.CompoundTag
 - org.junit.jupiter.api.Test
-- net.minecraft.world.level.Level
-- Lands
-- CityHud
 - net.minecraft.core.BlockPos
+- Lands
+- CityHud.java
+- .say
 - .state
 - SableShips
 - ConquestSavedData
 - Server-side performance techniques for a large NeoForge 1.21.1 content mod (RafasConquest)
 - Point
-- net.minecraft.world.level.block.state.BlockState
+- CityHud
 - AirFleet
-- list
+- BattleMap.java
 - CityLayout
 - RafasConquest Project Site
 - com.mojang.blaze3d.vertex.PoseStack
 - org.joml.Vector3d
 - Stock
 - Profiling, measuring and benchmarking a NeoForge 1.21.1 mod (RafasConquest)
-- Land
+- Roads
 - net.minecraft.world.level.block.state.BlockState
 - PveCommands.java
 - Tier
@@ -48,29 +48,30 @@
 - .plan
 - Realm
 - CityOutline
-- NationScreen
+- NationInformationView
 - PveCommands
 - GateBlockEntity
 - WarCamp
 - RafasConquest client-side performance audit (rendering, screens, client tick, sound)
 - ClothRenderer
 - DialogueScreen
+- org.jetbrains.annotations.Nullable
 - MediumCannonEntity
 - CameraView
-- blocks
+- BaseMap
 - CannonMounts
 - ConquestWorldScreen
 - Corners
 - Personality
-- AirHelmTest
+- SiegeWorks
 - CityStock
-- .rightClick
+- PoliticalStyle
 - CharacterCreatorScreen
 - rafasconquest.battle.FormationSnapshot
-- net.minecraft.server.level.ServerLevel
+- net.minecraft.core.Direction
 - CarrierWings
 - CityStyles
-- BattleRole
+- Job
 - Escorts
 - CityTerrain
 - org.jetbrains.annotations.Nullable
@@ -97,15 +98,16 @@
 - .view
 - Ballistics
 - BattleBannerBlock
-- .deployment
+- Work
 - Machine
-- BattlePlan
+- PosterFigure
 - net.minecraft.client.Minecraft
+- EpicKnightsCloaks
 - FirstStone
-- net.minecraft.world.level.block.HorizontalDirectionalBlock
+- SailBlock
 - CityTerrainPiece
 - com.electronwill.nightconfig.core.Config
-- BattleBannerBlockEntity
+- net.minecraft.world.level.block.entity.BlockEntity
 - WaterSwell
 - FactionInfoScreen
 - Person
@@ -129,8 +131,8 @@
 - TechTreeScreen
 - Cloth
 - .build
-- City
-- TitleLayer
+- .tick
+- Retinues
 - GrappleHooks.java
 - Steam age: airships, carriers, dogfights, mechs — implementation plan
 - CityManagerScreen
@@ -139,29 +141,29 @@
 - FormationSnapshot
 - SableLink
 - Court
-- Roads
-- Ride
+- .findGenerationPoint
+- ClothTest
 - UnitMode
 - StatsScreen
 - ClientScreens
 - WeaponSkills
 - .generate
-- FactionPoster
+- net.minecraft.client.gui.Font
 - RecruitFigures
-- Missiles
+- LevititeMissiles
 - CLAUDE.md
 - LevititeHud
-- LoadingSpawnScreen
+- rafasconquest.character.Rank
 - IdeaTreeScreen
 - CourtViewScreen
 - CaptainMode
-- .roadStart
+- DistantHorizonsLink
 - Kit
 - WorldSettings
-- ThrownFigures
-- DockBlockEntity
+- .use
+- EyesLayer
 - com.electronwill.nightconfig.core.Config
-- net.minecraft.core.Vec3i
+- ConquestWorldgen
 - com.google.gson.JsonObject
 - RoadLayer
 - Pops
@@ -170,12 +172,12 @@
 - Barracks
 - .say
 - .problem
-- BuiltInFiles
+- Coins
 - Recruiter
 - GameSpeed
 - .noble
 - Recruits PvE Addon — Design Doc (Oct 26, 2026)
-- SeaCalm
+- net.minecraft.core.Vec3i
 - org.spongepowered.asm.mixin.Mixin
 - ArmySpawnScreen
 - RafasConquest server/common code audit: CPU, memory, disk and bandwidth hotspots
@@ -184,9 +186,9 @@
 - Calibration
 - Call
 - ShipHulls
-- Size
+- .turn
 - TreasuryScreen
-- GrappleHook
+- BaseMapStore
 - .boundsAt
 - TitleOwnersScreen
 - UnitOrder
@@ -197,47 +199,48 @@
 - DayClockTest
 - ClientPolitics
 - Wind
-- StrategyRelief
+- LabelLayer
 - .postChunk
 - rafasconquest.battle.BattlePlan.Arm
 - WorldFeatures
-- BodiesTest
+- ClothItemRenderer
 - .measure
 - LevititeScreens
 - SpawnHold
-- BattleSounds
+- net.minecraft.world.entity.Mob
 - Garrison
 - Profiling run sheet (baseline)
-- .findGenerationPoint
-- .hash
+- org.joml.Matrix4d
+- Vein
 - FigureBatches
 - .wallSegments
-- SimpleChannel
-- net.minecraft.nbt.CompoundTag
-- GoodsScreen
-- com.mojang.blaze3d.vertex.PoseStack
+- Morale
+- WallTemplates
+- Resource
+- BannerArt
 - KnownWorld
 - BigGuns
 - RecruitsBattle
-- net.minecraft.network.FriendlyByteBuf
+- BattleSnapshot
 - DistantGeneration
 - Doctrine
-- HorizontalStretch.java
+- Range
 - .turretsOf
-- .onLevelTick
+- MediumBand
 - Kind
 - .step
-- .overlap
+- Placed
 - BattleScreen
 - Bodies
-- Swell
+- .offTheBack
 - FieldBattle
-- Grade
+- GatePlanksBlock
 - .draw
-- Trait
+- Realm
+- RankKits
 - .choose
-- RealmPlannerTest.java
-- .moraleOf
+- RecruitsArrowCleanerMixin.java
+- ShipEngineBlock
 - AirPassing
 - .render
 - Race
@@ -245,54 +248,43 @@
 - RafasConquest (PvE addon for Villager Recruits)
 - Plan
 - DistantOcclusion
-- CalibreTest
-- assertequals
+- NobleDistrictTest
 - com.talhanation.recruits.entities.AbstractRecruitEntity
 - .load
 - ConquestGameRules
 - WalkerLink
-- MarkerBlock
+- Cited Findings
 - Army
 - NightSeaNoiseMixin.java
 - CityVegetationMixin.java
-- net.minecraft.world.phys.Vec3
-- .aNewCardsFileAddsACardThatDeploysByItsKind
+- AutoRounds
+- Kind
 - .item
 - CityPlan
 - rafasconquest.faction.Faction
-- .of
+- Temperament
 - ShareLiveTest.java
-- Wars (daily nation decisions)
+- State
 - DistantArmyRenderer
-- Enlisted players
+- BattleRole
 - EntityTrackedAloftMixin.java
-- .onLogout
-- Ranks (Soldier to Grand Marshal)
+- net.minecraft.world.entity.Entity
+- GrandStrategyDateTest.java
 - GateDoors.java
 - Feud
-- .order
-- DecreeBookScreen
 - Engine
 - OrganizationScreen
 - RecruitsBattle.java
-- .titleName
+- FactionMapScreen
 - MarkerBlock.java
-- .plan
-- 3. GUI and map screens (strategy map, faction map, battle overlays)
-- ShipHullsTest
-- CountryPiece
+- Build
 - .spawn
-- Role
 - .inCity
-- BattleType
-- PoliticsTest
+- Politics
 - BoardScreen
 - Method
-- NationInformationView
 - Client rendering and frame-time techniques for a NeoForge 1.21.1 mod (RafasConquest)
-- .cellMax
 - Brief: Character Creator (Deepwoken-style) for Rafa's Conquest
-- .at
 - Kind
 - rafasconquest.core.CityOutline.Ground
 - Task
@@ -300,57 +292,33 @@
 - ShellOwnShipMixin.java
 - .processBlock
 - JetHum
-- Far
 - Silhouette
 - How Total War calculates battles between units
 - HorizontalStretch
-- .available
-- DataFiles
 - SwingModes
-- .postProcess
-- CharacterCreation
-- dev.ryanhcode.sable.sublevel.ClientSubLevel
+- School
 - SableStorageSyncMixin.java
 - DistantHorizonsArmies
-- ThroneSeat
-- .fighters
+- .of
 - ShipKind
 - BlockGrid
 - Thrusters
 - net.neoforged.bus.api.SubscribeEvent
-- .coast
 - DockScreen
 - .nationOf
-- TitleStyle
-- PoliticsData
-- PoiType
-- FarBodiesTest
-- .inStreets
-- 2. Rendering hundreds of mobs (Recruits soldiers, ships): culling, LOD, impostors, animation throttling
 - net.minecraft.world.entity.LivingEntity
 - 5. Water/ocean waves (sea swell, foam, boats on waves)
-- 7. Client tick, stutter and sound
 - Shape
-- .hinge
-- ShipBlastsTest
 - Override
-- DistantOcclusionTest.java
 - SablePhysics
-- .groundCoversEveryTent
-- .theFoamNoiseRepeatsWithoutASeamAndHasPhysicsModsSpread
-- IdeaTreeTest
-- .theGalleryStandsOnAWallWithStairsUp
 - Characters (holders, skills, prowess, traits)
-- .levititeHullsCarryTheirThrusters
-- SwingModesTest
-- Doctrines (Spear and Shield, Charge and Decapitate, Bait and Pincer)
 - Countryside
 
 ## God Nodes (most connected - your core abstractions)
 1. `RecruitsBattle` - 355 edges
 2. `FieldBattle` - 286 edges
 3. `FieldBlock` - 274 edges
-4. `ConquestNetwork` - 215 edges
+4. `ConquestNetwork` - 219 edges
 5. `FieldArmy` - 143 edges
 6. `Point` - 122 edges
 7. `BaseMap` - 110 edges
@@ -359,16 +327,16 @@
 10. `City` - 94 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Inferences` --references--> `BaseMap`  [INFERRED]
-  research_notes/RafasConquest performance gameplan/code_audit_server.md → src/main/java/rafasconquest/map/BaseMap.java
-- `Takeaway` --references--> `RoadLayer`  [INFERRED]
-  research_notes/RafasConquest performance gameplan/code_audit_client.md → src/main/java/rafasconquest/client/map/RoadLayer.java
 - `Stage 6 — air battles (dogfights and airship lines)` --references--> `BodiesTest`  [INFERRED]
   steam-air-mechs-plan.md → src/test/java/rafasconquest/battle/BodiesTest.java
-- `What was built, stage by stage` --references--> `Politics`  [INFERRED]
-  steam-age-handoff.md → src/main/java/rafasconquest/politics/Politics.java
-- `A tick budget and staggered schedules make the fixes stick` --references--> `BaseMap`  [INFERRED]
-  reports/RafasConquest performance gameplan.md → src/main/java/rafasconquest/map/BaseMap.java
+- `Inferences` --references--> `BaseMap`  [INFERRED]
+  research_notes/RafasConquest performance gameplan/code_audit_server.md → src/main/java/rafasconquest/map/BaseMap.java
+- `Stage 3: client frame time (2–3 jars, only where stage 0 showed a cost)` --references--> `BaseMapLayer`  [INFERRED]
+  reports/RafasConquest optimization plan 2026-11-18.md → src/main/java/rafasconquest/client/map/BaseMapLayer.java
+- `Cited Findings` --references--> `MapView`  [INFERRED]
+  research_notes/RafasConquest performance gameplan/code_audit_client.md → src/main/java/rafasconquest/client/map/MapView.java
+- `Stage 3: client frame time (2–3 jars, only where stage 0 showed a cost)` --references--> `TitleLayer`  [INFERRED]
+  reports/RafasConquest optimization plan 2026-11-18.md → src/main/java/rafasconquest/client/map/TitleLayer.java
 
 ## Import Cycles
 - None detected.
@@ -384,43 +352,39 @@
 - **Hybrid live/numeric battle with distant rendering** — readme_battles_as_numbers, readme_live_area, readme_calibration, readme_distant_figures, readme_arrow_volleys, readme_battle_sounds [INFERRED 0.85]
 - **Player military career: recruitment, ranks, peerage, battle roles** — readme_recruitment_posts, readme_ranks, readme_peerage, readme_enlisted_players, readme_jobs, readme_roles, readme_land_grants [INFERRED 0.85]
 
-## Communities (605 total, 387 thin omitted)
+## Communities (567 total, 363 thin omitted)
 
 ### Community 0 - "net.minecraft.client.gui.GuiGraphics"
 Cohesion: 0.04
-Nodes (5): Character page, Court 3D scene (CourtView), Nation page, GateScreen, InventoryStatsButton
+Nodes (6): Character page, Court 3D scene (CourtView), Nation page, GateScreen, InventoryStatsButton, Banner
 
 ### Community 1 - "AirStyle"
 Cohesion: 0.29
 Nodes (3): AirStyle, LINE, THRUSTER
 
 ### Community 2 - "net.minecraft.nbt.CompoundTag"
-Cohesion: 0.07
-Nodes (7): FactionHallPiece, FarmPiece, GoldChurchPiece, HarbourCutPiece, HarbourPiece, NoblePathPiece, PlaceholderPiece
+Cohesion: 0.05
+Nodes (10): BarracksPiece, CityRoadPiece, CountryPiece, FactionHallPiece, FarmPiece, GoldChurchPiece, HarbourCutPiece, HarbourPiece (+2 more)
 
 ### Community 3 - "org.junit.jupiter.api.Test"
-Cohesion: 0.06
-Nodes (4): DoctrineTest, FieldBattleBodiesTest, FieldBattleTest, SiegeTest
+Cohesion: 0.04
+Nodes (17): Point, CalibreTest, DoctrineTest, FieldBattleBodiesTest, FieldBattleTest, LineTrailTest, SiegeTest, TemperamentTest (+9 more)
 
-### Community 4 - "net.minecraft.world.level.Level"
-Cohesion: 0.10
-Nodes (5): Sea, FirstStoneBlock, GrandStrategyBlock, StrategyBoardBlock, TreasuryBlock
+### Community 4 - "net.minecraft.core.BlockPos"
+Cohesion: 0.05
+Nodes (9): CannonControl, AirfieldBlock, CommandTableBlock, QuestBoardBlock, StrategyBoardBlock, ThroneBlock, TreasuryBlock, WorldMapItem (+1 more)
 
 ### Community 5 - "Lands"
-Cohesion: 0.06
-Nodes (11): Gaps, How do the simulation and daily-decision systems schedule work? Do they spike?, Inferences, Takeaway, Lands, Stronghold, Claim, Muster (+3 more)
+Cohesion: 0.07
+Nodes (5): Cited Findings, Fort, Lands, Stronghold, Claim
 
-### Community 6 - "CityHud"
-Cohesion: 0.06
-Nodes (12): CityHud, Spot, FactionEmblem, Resource, FOOD, GOLD, HIGH_GRADE, HOUSING (+4 more)
-
-### Community 7 - "net.minecraft.core.BlockPos"
-Cohesion: 0.05
-Nodes (13): CourtEnvoys, CannonControl, CourtSession, Phase, ARRIVE, BOW, EMOTE, LEAVE (+5 more)
+### Community 7 - ".say"
+Cohesion: 0.11
+Nodes (11): Issue, CourtSession, Phase, ARRIVE, BOW, EMOTE, LEAVE, OVER (+3 more)
 
 ### Community 8 - ".state"
 Cohesion: 0.05
-Nodes (8): Ground, GroundPlan, BattleMap, GroundPlanTest, Land, Land, Land, Land
+Nodes (9): Ground, GroundPlan, BattleMap, GroundPlanTest, Land, Land, Land, Land (+1 more)
 
 ### Community 9 - "SableShips"
 Cohesion: 0.16
@@ -428,26 +392,26 @@ Nodes (5): Gaps, Inferences, Takeaway, What runs every server tick or level tick
 
 ### Community 10 - "ConquestSavedData"
 Cohesion: 0.06
-Nodes (8): Cited Findings, ConquestSavedData, MapPreview, Faction, Poi, PoiPrecomputer, ConquestSavedDataTest, FactionInfoTest
+Nodes (13): Cited Findings, ConquestSavedData, MapPreview, Faction, ResourceType, FOOD, Poi, PoiType (+5 more)
 
 ### Community 11 - "Server-side performance techniques for a large NeoForge 1.21.1 content mod (RafasConquest)"
 Cohesion: 0.04
 Nodes (45): Bulk block placement in worldgen and at runtime (setBlock flags, section writes, lighting, heightmaps, chunk loads, tickets, WorldEdit/FAWE, Chunky), Cited Findings, Cited Findings, Cited Findings, Cited Findings, Cited Findings, Cited Findings, Cited Findings (+37 more)
 
 ### Community 12 - "Point"
-Cohesion: 0.03
-Nodes (29): Point, Engine, LADDERS, RAMS, TOWERS, Face, Front, Gate (+21 more)
+Cohesion: 0.04
+Nodes (22): Engine, LADDERS, RAMS, TOWERS, Face, Front, Gate, GateAction (+14 more)
 
-### Community 13 - "net.minecraft.world.level.block.state.BlockState"
-Cohesion: 0.10
-Nodes (3): CommandTableBlock, HelmBlock, ThroneBlock
+### Community 13 - "CityHud"
+Cohesion: 0.16
+Nodes (3): CityHud, Spot, CityHudPreviewTest
 
 ### Community 14 - "AirFleet"
 Cohesion: 0.08
-Nodes (20): Later, not staged yet, Stage 10 — missiles and interception, Stage 11 — fighters with jobs, Stage 12 — whole fleets live, Stage 13 — rising through the ranks, Stage 1 — the age exists, Stage 2 — levitite ore, Stage 3 — levitite as a strategic resource *(waits for `economy` to merge)* (+12 more)
+Nodes (19): Later, not staged yet, Stage 10 — missiles and interception, Stage 11 — fighters with jobs, Stage 12 — whole fleets live, Stage 13 — rising through the ranks, Stage 1 — the age exists, Stage 2 — levitite ore, Stage 3 — levitite as a strategic resource *(waits for `economy` to merge)* (+11 more)
 
 ### Community 16 - "CityLayout"
-Cohesion: 0.05
+Cohesion: 0.06
 Nodes (12): CityLayout, District, Side, EAST, NORTH, SOUTH, WEST, Site (+4 more)
 
 ### Community 17 - "RafasConquest Project Site"
@@ -455,12 +419,12 @@ Cohesion: 0.06
 Nodes (50): Battles (centre and two wings), Bigger world (horizontal stretch), Characters and faiths (sword sanctums), Land titles (counties, duchies, kingdoms, empires), Latest pre-release jar link script, Living nations, Optional mods (Epic Knights, Distant Horizons, Embeddium), Peerage (military and noble ladders) (+42 more)
 
 ### Community 18 - "com.mojang.blaze3d.vertex.PoseStack"
-Cohesion: 0.06
-Nodes (5): Arrows in flight (figure volleys), Battle sounds, Seeing the whole field (distant flat figures), Figure, ThrusterSmoke
+Cohesion: 0.03
+Nodes (10): Arrows in flight (figure volleys), Battle sounds, Seeing the whole field (distant flat figures), BackBannerLayer, BattleBannerRenderer, DockRenderer, GateRenderer, GrappleHookRenderer (+2 more)
 
 ### Community 19 - "org.joml.Vector3d"
-Cohesion: 0.06
-Nodes (7): AirTurrets, Turret, MissileRacks, Rack, SkyShips, CannonAim, CannonAimTest
+Cohesion: 0.08
+Nodes (7): AirTurrets, Turret, MissileRacks, Rack, Flyer, SkyMissiles, SkyShips
 
 ### Community 20 - "Stock"
 Cohesion: 0.11
@@ -470,141 +434,149 @@ Nodes (3): CityApproval, CityIdeas, Stock
 Cohesion: 0.05
 Nodes (36): 1. spark on NeoForge 1.21.1: modes, flags, health, memory, viewer, client vs server, 2. Vanilla and NeoForge built-ins (debug charts, F3+L, /debug, /perf, /jfr, /tick, /neoforge), 3. JFR + JMC, async-profiler, VisualVM, Eclipse MAT: when each beats spark, 4. GPU and render profiling (RenderDoc, Nsight, apitrace, GL debug, sync stalls), 5. Reproducible benchmarks (seed worlds, pregeneration, scripted scenarios, GameTest, chunk/s, percentiles, warm-up, JMH), 6. JVM settings for Java 21 / 1.21.1 on a low-RAM PC, and keeping JVM count down, 7. Attributing lag to a specific mod in a modpack, and credible before/after comparisons, Cited Findings (+28 more)
 
-### Community 22 - "Land"
-Cohesion: 0.14
-Nodes (5): Heap, Land, Router, Search, ShippingRoutes
+### Community 22 - "Roads"
+Cohesion: 0.07
+Nodes (18): Grade, CITY, DOJO, HIGH, SEA, TOWN, Heap, Junction (+10 more)
 
 ### Community 23 - "net.minecraft.world.level.block.state.BlockState"
-Cohesion: 0.08
-Nodes (6): AirfieldBlock, LevititeOreBlock, RackMarkerBlock, SponsonMountBlock, ThrusterBlock, Builder
+Cohesion: 0.05
+Nodes (12): NationHall, Seat, Style, DorsalMountBlock, FirstStoneBlock, GateBlock, GrandStrategyBlock, HelmBlock (+4 more)
 
 ### Community 24 - "PveCommands.java"
-Cohesion: 0.09
-Nodes (30): RafasConquest Commands (guide v0.0.2), Muster bar (countdown at top of screen), /pve debug advance <days>, /pve debug battle [first [n] second [n]], /pve debug battle clear, /pve debug battle end general|surrender <0|1>, /pve debug battle livecap [soldiers], /pve debug battle simulate (+22 more)
+Cohesion: 0.08
+Nodes (31): RafasConquest Commands (guide v0.0.2), /council <topic>, Muster bar (countdown at top of screen), /pve debug advance <days>, /pve debug battle [first [n] second [n]], /pve debug battle clear, /pve debug battle end general|surrender <0|1>, /pve debug battle livecap [soldiers] (+23 more)
 
 ### Community 25 - "Tier"
-Cohesion: 0.13
-Nodes (11): Nation, Nations, Plan, Seats, Tier, COUNTY, DUCHY, EMPIRE (+3 more)
+Cohesion: 0.16
+Nodes (6): Nation, Nations, Plan, Seats, NationsTest, World
 
 ### Community 27 - "CityVariant"
-Cohesion: 0.13
-Nodes (7): Airborne, CityVariant, DESERT, PLAINS, SAVANNA, SNOWY, TAIGA
+Cohesion: 0.10
+Nodes (8): Airborne, CityVariant, DESERT, PLAINS, SAVANNA, SNOWY, TAIGA, AirborneTest
 
 ### Community 28 - "City"
-Cohesion: 0.11
-Nodes (6): Grid, SeatCities, CountrysideTest, World, SeatCitiesTest, World
+Cohesion: 0.08
+Nodes (10): Countryside, Plan, City, Grid, SeatCities, CityIndex, CountrysideTest, World (+2 more)
 
 ### Community 29 - ".plan"
-Cohesion: 0.11
-Nodes (8): Centre, Faith, Bond, Kind, FRIEND, RIVAL, RealmPlanner, Seat
+Cohesion: 0.13
+Nodes (6): Demographics, Share, Faith, Bond, RealmPlanner, Seat
 
 ### Community 30 - "Realm"
-Cohesion: 0.10
-Nodes (9): Hook, Kind, FAVOUR, SECRET, Realm, Succession, Taking, CharacterMarkers (+1 more)
+Cohesion: 0.12
+Nodes (7): Hook, Kind, FAVOUR, SECRET, Succession, Taking, SuccessionFormatTest
 
 ### Community 31 - "CityOutline"
+Cohesion: 0.06
+Nodes (8): CityOutline, Ground, Run, Shape, WallType, CURVED, POLYGON, CityOutlineTest
+
+### Community 32 - "NationInformationView"
 Cohesion: 0.07
-Nodes (7): CityOutline, Ground, Run, Shape, WallType, CURVED, POLYGON
+Nodes (5): Retainer, Camera, Figure, NationInformationView, NationScreen
 
 ### Community 34 - "GateBlockEntity"
-Cohesion: 0.08
-Nodes (9): Door, GateBlockEntity, Swing, CLOSED, CLOSING, OPEN, OPENING, GateGeometry (+1 more)
+Cohesion: 0.07
+Nodes (10): GateDoors, Door, GateBlockEntity, Swing, CLOSED, CLOSING, OPEN, OPENING (+2 more)
 
 ### Community 35 - "WarCamp"
 Cohesion: 0.12
 Nodes (3): PlannedTent, Saved, WarCamp
 
 ### Community 36 - "RafasConquest client-side performance audit (rendering, screens, client tick, sound)"
-Cohesion: 0.06
-Nodes (32): 10. Overall ranking, and areas checked that look fine, 2. Map screens (FactionMapScreen, GrandStrategyScreen, layers): cached textures or per-frame redraw? Text volume? Work on mouse move and zoom?, 3. Depth texture / DH occlusion: per-frame framebuffer copies, blits, GPU→CPU syncs, reallocations, program switches? Skipped when not needed?, 5. Mixins: what client methods do they inject into, how hot, added per-call cost, and conflicts with Sodium/Iris/DH fast paths?, 7. Per-frame allocations in hot paths, 8. Sounds: how many instances are created and updated, and how often?, 9. Memory: client caches, textures and NativeImages that are never freed or grow without bound, Cited Findings (+24 more)
+Cohesion: 0.07
+Nodes (28): 10. Overall ranking, and areas checked that look fine, 1. Which render events and stages does the mod hook, and what does each do per frame? Is geometry rebuilt and re-uploaded every frame?, 3. Depth texture / DH occlusion: per-frame framebuffer copies, blits, GPU→CPU syncs, reallocations, program switches? Skipped when not needed?, 5. Mixins: what client methods do they inject into, how hot, added per-call cost, and conflicts with Sodium/Iris/DH fast paths?, 8. Sounds: how many instances are created and updated, and how often?, 9. Memory: client caches, textures and NativeImages that are never freed or grow without bound, Cited Findings, Cited Findings (+20 more)
 
 ### Community 37 - "ClothRenderer"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (6): ClothRenderer, Fabric, Far, Kind, Layer, Live
 
 ### Community 38 - "DialogueScreen"
 Cohesion: 0.09
 Nodes (3): Cell, Terrain, DialogueScreen
 
+### Community 39 - "org.jetbrains.annotations.Nullable"
+Cohesion: 0.04
+Nodes (6): SeedHash, FactionType, BANDIT, CITY_STATE, EMPIRE, FactionInfo
+
 ### Community 40 - "MediumCannonEntity"
-Cohesion: 0.10
-Nodes (4): MediumCannonEntity, Order, Shot, ROUNDSHOT
+Cohesion: 0.07
+Nodes (6): CannonAim, MediumCannonEntity, Order, Shot, ROUNDSHOT, CannonAimTest
 
 ### Community 41 - "CameraView"
-Cohesion: 0.08
-Nodes (11): Inferences, Cited Findings, Cited Findings, Camera, CameraView, Chunks, ArrowSaveMixin, ChunkMapAccess (+3 more)
+Cohesion: 0.09
+Nodes (10): Inferences, Cited Findings, Cited Findings, Camera, CameraView, Chunks, ChunkMapAccess, ChunkMapCameraMixin (+2 more)
 
-### Community 42 - "blocks"
+### Community 42 - "BaseMap"
+Cohesion: 0.03
+Nodes (22): Base map generated from seed, Command Table block, Countryside (hamlets, villages, watchtowers, castles), Demographics (population by culture and race), Faction Info screen, Land titles (county, duchy, kingdom, empire), Mantra schools and dojos, World map layers (+14 more)
+
+### Community 43 - "CannonMounts"
 Cohesion: 0.04
-Nodes (9): FactionType, BANDIT, CITY_STATE, EMPIRE, ConquestWorldgen, CountryPlacement, DojoPlacement, FarmPlacement (+1 more)
+Nodes (7): CannonLink, Gun, CannonMounts, Turret, TurretLink, Turrets, Airship test control (2026-11-24, untested)
 
 ### Community 44 - "ConquestWorldScreen"
-Cohesion: 0.26
+Cohesion: 0.24
 Nodes (3): ConquestWorldScreen, AbstractSliderButton, AbstractSliderButton
 
 ### Community 45 - "Corners"
-Cohesion: 0.15
-Nodes (5): Corners, HullSprite, Craft, FigureBatchesTest, HullSpriteTest
+Cohesion: 0.11
+Nodes (8): ShipSprite, Corners, HullSprite, Drawn, ShipDamageSeen, Craft, FigureBatchesTest, HullSpriteTest
 
 ### Community 46 - "Personality"
 Cohesion: 0.05
 Nodes (36): Personality, AMBITIOUS, ARBITRARY, ARROGANT, BRAVE, CALLOUS, CALM, COMPASSIONATE (+28 more)
 
 ### Community 48 - "CityStock"
-Cohesion: 0.12
+Cohesion: 0.13
 Nodes (3): CityStock, Special, Treasury
 
-### Community 50 - ".rightClick"
-Cohesion: 0.23
-Nodes (3): Entry, Menu, HornOrders
+### Community 50 - "PoliticalStyle"
+Cohesion: 0.18
+Nodes (3): PoliticalMap, LabelShape, PoliticalStyle
 
 ### Community 52 - "rafasconquest.battle.FormationSnapshot"
-Cohesion: 0.12
-Nodes (5): 6. Client tick handlers and packet handlers: per-tick allocations, entity scans, heavy render-thread work on packet arrival, Cited Findings, Inferences, Takeaway, DistantArmies
+Cohesion: 0.06
+Nodes (12): 6. Client tick handlers and packet handlers: per-tick allocations, entity scans, heavy render-thread work on packet arrival, Cited Findings, Inferences, Takeaway, BattleSounds, ChargeSound, DinSound, Source (+4 more)
 
-### Community 53 - "net.minecraft.server.level.ServerLevel"
-Cohesion: 0.04
-Nodes (13): ChunkGuard, ChunkWait, Wait, GateDoors, Land, SiegeSurvey, Wall, SkyMissiles (+5 more)
+### Community 53 - "net.minecraft.core.Direction"
+Cohesion: 0.17
+Nodes (5): Land, Result, SiegeSurvey, Wall, SiegeSurveyTest
 
 ### Community 55 - "CarrierWings"
-Cohesion: 0.10
-Nodes (4): CarrierWings, Gunner, Jet, JetSounds
+Cohesion: 0.06
+Nodes (8): CarrierWings, Gunner, Jet, ChunkGuard, ChunkWait, Wait, JetSounds, CarrierWingsTest
 
-### Community 57 - "BattleRole"
-Cohesion: 0.10
-Nodes (12): BattleRole, BAIT, FLANKER, FRONTLINE, KILL_SQUAD, SUPPORT, Job, ARCHER (+4 more)
+### Community 57 - "Job"
+Cohesion: 0.22
+Nodes (6): Job, ARCHER, CAVALRY, FOOTMAN, HEAVY_INFANTRY, SHIELDMAN
 
 ### Community 58 - "Escorts"
 Cohesion: 0.07
-Nodes (11): Brief, Briefings, Escort, Escorts, Phase, BACK, BOARD, FAILED (+3 more)
+Nodes (10): Brief, Briefings, Escort, Escorts, Phase, BACK, BOARD, FAILED (+2 more)
 
 ### Community 59 - "CityTerrain"
 Cohesion: 0.06
-Nodes (18): CityTerrain, Column, Edge, CARVE, FILL, Heights, Kind, NONE (+10 more)
+Nodes (19): CityTerrain, Column, Edge, CARVE, FILL, Heights, Kind, NONE (+11 more)
 
 ### Community 60 - "org.jetbrains.annotations.Nullable"
 Cohesion: 0.05
-Nodes (4): ClientPeerage, Banner, Portraits, SpawnRoomView
+Nodes (4): AirThreats, BattleSpotRing, CourtEntrance, AirThreatsTest
 
 ### Community 62 - ".place"
-Cohesion: 0.10
-Nodes (6): Cited Findings, RoadFeature, Profile, RoadNetwork, Stretch, RoadNetworkTest
+Cohesion: 0.09
+Nodes (7): Cited Findings, LevititeVeinFeature, RoadFeature, Profile, RoadNetwork, Stretch, RoadNetworkTest
 
 ### Community 63 - "BattleShips"
-Cohesion: 0.10
-Nodes (6): Air, BattleShips, Chase, Helm, Ram, How it fits the code we have
-
-### Community 64 - ".world"
-Cohesion: 0.16
-Nodes (4): Demographics, Share, RealmPlannerTest, World
+Cohesion: 0.07
+Nodes (9): Hull, Ramming, Air, BattleShips, Chase, Afloat, Helm, Ram (+1 more)
 
 ### Community 65 - "StyleLibrary"
-Cohesion: 0.10
-Nodes (6): Every frame pays for disk listings, per-rectangle flushes and unculled soldiers, Loaded, Offsets, Placement, StyleLibrary, PlacementOffsetsTest
+Cohesion: 0.11
+Nodes (5): Loaded, Offsets, Placement, StyleLibrary, PlacementOffsetsTest
 
 ### Community 66 - "CityGridBuilder"
 Cohesion: 0.08
-Nodes (4): Houses, CityGridBuilder, PlacedWall, Platform
+Nodes (3): CityGridBuilder, Ground, Platform
 
 ### Community 67 - "Factions"
 Cohesion: 0.09
@@ -612,143 +584,151 @@ Nodes (22): Banks of {City}, {City abbr} Schools of Progress, {Colour} Shield Oa
 
 ### Community 69 - "AirshipLink"
 Cohesion: 0.05
-Nodes (7): AirshipLink, Craft, Airships, FireSuppression, HelmView, Squadrons, What was built, stage by stage
-
-### Community 70 - "Row"
-Cohesion: 0.10
-Nodes (3): Fort, Politics.Front, Row
+Nodes (8): AirHelm, AirshipLink, Craft, Airships, FireSuppression, HelmView, Squadrons, AirHelmTest
 
 ### Community 71 - ".render"
-Cohesion: 0.10
-Nodes (6): CharacterScreen, Retainer, Spot, Names, Honour, Honours
+Cohesion: 0.14
+Nodes (4): CharacterScreen, Spot, Honour, Honours
 
 ### Community 72 - "DistantShips"
-Cohesion: 0.14
-Nodes (7): DistantShips, Gun, HullKey, Outfit, OutfitKey, Riding, Want
+Cohesion: 0.08
+Nodes (9): DistantShips, Far, Gun, HullKey, Outfit, OutfitKey, Riding, Want (+1 more)
 
 ### Community 73 - "net.minecraft.server.MinecraftServer"
-Cohesion: 0.07
-Nodes (8): Cited Findings, FeudDuel, Goal, MusterBars, PoliticsSync, War, Wars, Politics.Front
+Cohesion: 0.06
+Nodes (10): Cited Findings, Airfields, Clash, FeudDuel, Goal, MusterBars, PoliticsSync, War (+2 more)
+
+### Community 74 - "MapLands"
+Cohesion: 0.09
+Nodes (5): Gaps, Inferences, Takeaway, Where are full scans, nested loops, repeated lookups and per-tick allocations?, MapLands
 
 ### Community 75 - "WarCouncil"
 Cohesion: 0.07
 Nodes (18): Facts, Officer, Said, Talk, WarCouncil, Rank, CAPTAIN, COLONEL (+10 more)
 
 ### Community 76 - "RafasConquest.java"
-Cohesion: 0.04
-Nodes (7): CombatMode, PetitionScreen, PlaceMusicClient, Track, RoomLights, RoundLights, RafasConquest
+Cohesion: 0.05
+Nodes (6): PlaceMusicClient, Track, RoomLights, RoundLights, RafasConquest, PlaceMusicClientTest
 
 ### Community 77 - "net.minecraft.world.item.ItemStack"
-Cohesion: 0.09
-Nodes (7): WarHorn, AddonPieces, Armoury, Outfit, Style, ItemFlags, RankKits
+Cohesion: 0.10
+Nodes (6): WarHorn, AddonPieces, Armoury, Outfit, Style, ItemFlags
 
 ### Community 78 - "IdeaTree"
 Cohesion: 0.15
 Nodes (9): IdeaTree, Section, CITY, COUNTRYSIDE, HEATING, HUBS, RESOURCES, SOCIETY (+1 more)
 
 ### Community 79 - "ArrowVolleys"
-Cohesion: 0.10
-Nodes (14): Arrow, ArrowVolleys, Kind, ARROW, BALL, BIG_BALL, BIG_ROCK, BOLT (+6 more)
+Cohesion: 0.07
+Nodes (18): Cited Findings, DistantDepth, Arrow, ArrowVolleys, Kind, ARROW, BALL, BIG_BALL (+10 more)
 
 ### Community 80 - "net.minecraft.core.Direction"
-Cohesion: 0.11
-Nodes (8): Mounting, DECK, DORSAL, SPONSON, ShipPartItem, ShipPartItemTest, ShipPartItemTestAccess, HullTurnTest
+Cohesion: 0.13
+Nodes (7): Mounting, DECK, DORSAL, SPONSON, ShipPartItem, ShipPartItemTest, ShipPartItemTestAccess
 
 ### Community 81 - "TitleMap"
-Cohesion: 0.12
-Nodes (4): Gaps, TitleMap, Land, TitleMapTest
+Cohesion: 0.09
+Nodes (10): Gaps, Tier, COUNTY, DUCHY, EMPIRE, KINGDOM, TitleMap, TitleStyle (+2 more)
 
 ### Community 82 - "2. What the Levitite Age takes, want by want"
 Cohesion: 0.09
 Nodes (22): 0. The age itself, 1. How HighFleet makes it work (the research), 2. What the Levitite Age takes, want by want, 3. Suggested build order, Battle size, Core loop (manual p.64–69), Fighters (wiki, Aircraft), Gun design rules (wiki, Guns) (+14 more)
 
 ### Community 83 - ".view"
-Cohesion: 0.07
-Nodes (7): Barks, Ear, PlayerStats, View, Retinues, Fight, Stain
+Cohesion: 0.06
+Nodes (7): CreatorLooks, CharacterCreation, CityManager, PlayerStats, View, Fight, Stain
 
 ### Community 84 - "Ballistics"
 Cohesion: 0.11
 Nodes (6): Ballistics, Shell, Solution, RoundFlight, BallisticsTest, RoundFlightTest
 
 ### Community 85 - "BattleBannerBlock"
-Cohesion: 0.06
-Nodes (9): BattleBannerBlock, BattleWallBannerBlock, DockBlock, FlagBlock, Mount, BARS, BLOCK, FENCE (+1 more)
+Cohesion: 0.08
+Nodes (7): BattleBannerBlock, FlagBlock, Mount, BARS, BLOCK, FENCE, WALL
+
+### Community 87 - "Machine"
+Cohesion: 0.08
+Nodes (6): Machine, Role, MANTLET, RAM, SHOOTER, TOWER
+
+### Community 88 - "PosterFigure"
+Cohesion: 0.20
+Nodes (3): Placed, PosterFigure, PosterTestScreen
 
 ### Community 89 - "net.minecraft.client.Minecraft"
 Cohesion: 0.08
-Nodes (5): BigCannonFigures, FarGun, Model, OarFigures, Rowing
+Nodes (6): BigCannonFigures, FarGun, Model, OarFigures, Rowing, Broadside and turreted airships (2026-11-25)
+
+### Community 90 - "EpicKnightsCloaks"
+Cohesion: 0.16
+Nodes (3): CapeCurio, Carried, EpicKnightsCloaks
 
 ### Community 91 - "FirstStone"
-Cohesion: 0.19
-Nodes (3): FirstStone, Founded, Survey
-
-### Community 92 - "net.minecraft.world.level.block.HorizontalDirectionalBlock"
-Cohesion: 0.06
-Nodes (6): MediumCannonBlock, Oar, OarBlock, QuestBoardBlock, Sail, SailBlock
+Cohesion: 0.16
+Nodes (4): SaveGuard, FirstStone, Founded, Survey
 
 ### Community 95 - "com.electronwill.nightconfig.core.Config"
-Cohesion: 0.33
-Nodes (4): CourtIssues, Issue, Judgement, Petitioner
-
-### Community 96 - "BattleBannerBlockEntity"
 Cohesion: 0.14
-Nodes (3): BattleBannerBlockEntity, Banner, PlacedBanners
+Nodes (7): DataFiles, CourtIssues, Judgement, Petitioner, Kind, Quests, Target
+
+### Community 96 - "net.minecraft.world.level.block.entity.BlockEntity"
+Cohesion: 0.05
+Nodes (8): MarkerRenderer, BattleBannerBlockEntity, DockBlockEntity, Oar, Banner, PlacedBanners, MarkerBlockEntity, MarkerSpec
+
+### Community 98 - "WaterSwell"
+Cohesion: 0.05
+Nodes (21): 4. Sea swell: CPU or shader? How many columns? Interaction with Sodium chunk meshing? Foam noise cost?, 7. Per-frame allocations in hot paths, Cited Findings, Cited Findings, Gaps, Gaps, Inferences, Inferences (+13 more)
 
 ### Community 99 - "FactionInfoScreen"
 Cohesion: 0.12
 Nodes (5): ClientBarks, Line, FactionInfoScreen, Line, StructureLink
 
 ### Community 100 - "Person"
-Cohesion: 0.16
+Cohesion: 0.14
 Nodes (10): Sections (settled unless marked open), Culture, Marriages, Setter, Wedding, Organizations, Sanctum, Hold (+2 more)
 
 ### Community 102 - "LevititeNet"
-Cohesion: 0.10
-Nodes (13): FarBlast, GunCues, GunFired, HelmAim, HelmKeys, HelmView, HullHit, JetHumHeard (+5 more)
+Cohesion: 0.07
+Nodes (20): Body, FarBodies, Fed, Hull, FarFeed, FarShipsNet, ShipShape, GunCues (+12 more)
 
 ### Community 103 - ".field"
-Cohesion: 0.14
-Nodes (6): CityStreets, Field, Levels, StreetWalks, CityStreetsTest, StreetWalksTest
+Cohesion: 0.11
+Nodes (9): ClientTownsfolk, Folk, CityStreets, Field, Levels, StreetWalks, Walk, CityStreetsTest (+1 more)
 
 ### Community 106 - ".tick"
-Cohesion: 0.13
-Nodes (11): Box, FarBodies, Read, Shape, Body, FarBodies, Fed, Hull (+3 more)
+Cohesion: 0.18
+Nodes (5): Box, FarBodies, Read, Shape, FarBodiesTest
 
 ### Community 107 - "Arm"
-Cohesion: 0.07
-Nodes (10): Arm, Kind, ENGINE, FOOT, MOUNTED, RANGED, Missile, ARROWS (+2 more)
+Cohesion: 0.02
+Nodes (34): 1. Flank and rear shock, 2. Nearby rout (fright), 3. Army-wide losses, 4. Shattering, Design: adding the four morale shocks (built 2026-11-11, untested in game), Tests (FieldBattleTest), Arm, BattlePlan (+26 more)
 
 ### Community 108 - "SeaLanes"
-Cohesion: 0.20
-Nodes (7): Lane, Leg, Port, SeaLanes, Ship, Voyage, Voyaging
+Cohesion: 0.07
+Nodes (16): Road, Lane, Leg, Port, Post, Propulsion, OARS, SAIL (+8 more)
 
 ### Community 110 - "CityPanel"
-Cohesion: 0.13
+Cohesion: 0.15
 Nodes (6): CityPanel, Mode, DISMISS, MARCH, MUSTER, NONE
 
 ### Community 112 - "ConquestNetwork"
-Cohesion: 0.03
-Nodes (62): BackBanner, Bark, BaseMapPart, BoardAction, CameraAt, CannonFire, CannonLay, CannonLeave (+54 more)
+Cohesion: 0.02
+Nodes (76): BackBanner, Bark, BaseMapPart, BattleSpot, BoardAction, BoardView, CameraAt, CannonFire (+68 more)
 
 ### Community 113 - "ShipDamage"
-Cohesion: 0.14
-Nodes (5): Ship, ShipDamage, Drawn, ShipDamageSeen, ShipDamageTest
-
-### Community 114 - "FaceOffScreen"
-Cohesion: 0.11
-Nodes (3): FaceOffScreen, OverMap, GarrisonOrder
+Cohesion: 0.21
+Nodes (3): Ship, ShipDamage, ShipDamageTest
 
 ### Community 115 - "MapContext"
-Cohesion: 0.05
-Nodes (17): Cited Findings, BaseMapLayer, FactionMapScreen, Hit, LabelLayer, MapContext, LegendEntry, MapLayer (+9 more)
+Cohesion: 0.07
+Nodes (14): Cited Findings, BaseMapLayer, MapContext, LegendEntry, MapLayer, Symbol, MapView, Place (+6 more)
 
 ### Community 116 - ".shift"
 Cohesion: 0.30
 Nodes (4): BattleSite, Part, Water, BattleSiteTest
 
 ### Community 117 - "Sky"
-Cohesion: 0.05
-Nodes (20): AirCard, Kind, AIRSHIP, BOMBER, CARRIER, FIGHTER, Job, BAIT (+12 more)
+Cohesion: 0.06
+Nodes (15): AirCard, Job, BAIT, ESCORT, INTERCEPT, SCREEN, STRIKE, Sky (+7 more)
 
 ### Community 118 - "Steam age handoff: airships, carriers, dogfights, mechs"
 Cohesion: 0.12
@@ -758,25 +738,21 @@ Nodes (16): 2026-11-25: autocannon barrels drawn, 2026-11-25: flak cause + far s
 Cohesion: 0.07
 Nodes (4): GrandStrategyScreen, Marcher, Spot, GameSpeedRequest
 
-### Community 121 - "Cloth"
-Cohesion: 0.08
-Nodes (6): Cloth, Solid, ClothTest, OffTheBackTest, StretchTest, WoolTest
-
 ### Community 123 - ".build"
-Cohesion: 0.18
-Nodes (3): HarbourCut, Frame, Harbour
-
-### Community 125 - "City"
-Cohesion: 0.16
-Nodes (4): City, CityGates, Done, CityIndex
+Cohesion: 0.13
+Nodes (4): HarbourCut, Frame, Harbour, HarbourCutTest
 
 ### Community 127 - "GrappleHooks.java"
-Cohesion: 0.06
-Nodes (5): CapeCurio, ClothItemRenderer, ConquestContent, GrappleHooks, ConquestEntities
+Cohesion: 0.08
+Nodes (4): ConquestContent, GrappleHooks, ThroneSeat, ConquestEntities
 
 ### Community 128 - "Steam age: airships, carriers, dogfights, mechs — implementation plan"
-Cohesion: 0.12
-Nodes (15): Decided so far, Performance rules for every stage, Stage 0 — install and test by hand (you, no code), Stage 10 — steam-age sea ships switch to Big Cannons, Stage 1 — bridges, Stage 2 — gunnery maths (pure code, unit-tested), Stage 3 — turrets, Stage 4 — one airship you can fly with (+7 more)
+Cohesion: 0.09
+Nodes (18): Columns, SableSeen, Decided so far, How it fits the code we have, Performance rules for every stage, Stage 0 — install and test by hand (you, no code), Stage 10 — steam-age sea ships switch to Big Cannons, Stage 1 — bridges (+10 more)
+
+### Community 129 - "CityManagerScreen"
+Cohesion: 0.08
+Nodes (3): CityManagerScreen, CitySpecial, SpecialOrder
 
 ### Community 130 - "FactionHalls"
 Cohesion: 0.11
@@ -791,107 +767,103 @@ Cohesion: 0.07
 Nodes (19): Engine, FormationSnapshot, Kind, ARCHERS, BEARER, CAVALRY, ENGINES, GENERAL (+11 more)
 
 ### Community 133 - "SableLink"
-Cohesion: 0.07
-Nodes (3): MissileCells, Flyer, SableLink
-
-### Community 137 - "Roads"
-Cohesion: 0.21
-Nodes (5): Link, Place, Roads, Spur, RoadsTest
+Cohesion: 0.08
+Nodes (3): MissileCells, SableLink, GalleryWallsTest
 
 ### Community 139 - "UnitMode"
 Cohesion: 0.33
 Nodes (6): UnitMode, CHARGE, FOLLOW, HOLD, MOVE, RECRUITS
 
-### Community 141 - "ClientScreens"
-Cohesion: 0.09
-Nodes (4): ClientScreens, FirstStoneScreen, CityOpen, FirstStoneView
-
-### Community 142 - "WeaponSkills"
-Cohesion: 0.13
-Nodes (4): BetterCombatOneHandMixin, EpicKnightsTwoHandedMixin, Window, WeaponSkills
+### Community 140 - "StatsScreen"
+Cohesion: 0.16
+Nodes (3): SettingsScreen, net.minecraft.client.gui.components.AbstractSliderButton, StatsScreen
 
 ### Community 143 - ".generate"
-Cohesion: 0.07
-Nodes (14): Dojo, Nation, BaseMapGenerator, BiomePalette, Entry, MapColors, Homeland, DESERT (+6 more)
-
-### Community 145 - "FactionPoster"
-Cohesion: 0.12
-Nodes (4): FactionPoster, Placed, PosterFigure, PosterTestScreen
+Cohesion: 0.06
+Nodes (15): Dojo, ProvinceNames, Nation, BaseMapGenerator, BiomePalette, Entry, MapColors, Homeland (+7 more)
 
 ### Community 146 - "RecruitFigures"
-Cohesion: 0.06
+Cohesion: 0.07
 Nodes (15): FigureGear, Weapon, BOW, GREAT, LONG, NONE, SWORD, Capture (+7 more)
 
-### Community 149 - "Missiles"
-Cohesion: 0.18
-Nodes (8): Defence, Event, Kind, AA, HEAT, Missile, Missiles, MissilesTest
+### Community 149 - "LevititeMissiles"
+Cohesion: 0.09
+Nodes (9): Defence, Event, Kind, AA, HEAT, Missile, Missiles, LevititeMissiles (+1 more)
 
 ### Community 153 - "IdeaTreeScreen"
-Cohesion: 0.17
-Nodes (3): IdeaTreeScreen, CityState, Idea
+Cohesion: 0.11
+Nodes (5): DecreeBookScreen, IdeaTreeScreen, CityState, Idea, IdeaTreeTest
+
+### Community 155 - "CaptainMode"
+Cohesion: 0.14
+Nodes (3): CaptainMode, Pick, ShipSeen
 
 ### Community 157 - "Kit"
 Cohesion: 0.10
 Nodes (20): Kit, ARCHER, ARCHER_GUARD, CAPTAIN, CAVALRY, GENERAL, GREAT_NOBLE, GUARD (+12 more)
 
 ### Community 158 - "WorldSettings"
-Cohesion: 0.13
-Nodes (8): CapitalLayout, Land, Site, ChunkCoord, FarmLayout, WorldSettings, CapitalRelocationTest, LayoutTest
+Cohesion: 0.08
+Nodes (11): CapitalLayout, Land, Site, ChunkCoord, FarmLayout, NobleAnnex, OriginRoller, Roll (+3 more)
+
+### Community 159 - ".use"
+Cohesion: 0.27
+Nodes (3): FirstStoneScreen, CityOpen, FirstStoneView
 
 ### Community 162 - "com.electronwill.nightconfig.core.Config"
-Cohesion: 0.15
-Nodes (8): Dialogue, Ladder, MILITARY, NOBLE, NONE, Kind, Quests, Target
+Cohesion: 0.22
+Nodes (5): Dialogue, Ladder, MILITARY, NOBLE, NONE
+
+### Community 163 - "ConquestWorldgen"
+Cohesion: 0.04
+Nodes (8): CityDistrictStructure, CityPlacement, CityStructure, ConquestWorldgen, CountryPlacement, DojoPlacement, FarmPlacement, FarmStructure
+
+### Community 164 - "com.google.gson.JsonObject"
+Cohesion: 0.09
+Nodes (10): UnitCards, BuiltInFiles, TypeToken<Map<String, String>>, Outcome, EDITED_KEPT, OLD_REPLACED, SAME, UPDATED (+2 more)
 
 ### Community 165 - "RoadLayer"
-Cohesion: 0.11
-Nodes (16): 2. Where the 10 November gameplan stands, 3. New costs since 10 November, 4. The stages, 5. Order and size, RafasConquest optimization plan (18 November 2026), Stage 0: measure (one jar, no behaviour change), Stage 1: small, same-behaviour fixes (2 jars: server, then client), Stage 2: flatten server spikes (2–3 jars) (+8 more)
+Cohesion: 0.09
+Nodes (22): 2. Where the 10 November gameplan stands, 3. New costs since 10 November, 4. The stages, 5. Order and size, RafasConquest optimization plan (18 November 2026), Stage 0: measure (one jar, no behaviour change), Stage 1: small, same-behaviour fixes (2 jars: server, then client), Stage 2: flatten server spikes (2–3 jars) (+14 more)
 
 ### Community 167 - "Pops"
 Cohesion: 0.23
 Nodes (3): Pops, Shop, PopsTest
 
 ### Community 175 - "AirCard"
-Cohesion: 0.10
-Nodes (11): AirGuns, Facing, AFT, BOW, OUT, Gun, Turret, Turreted (+3 more)
-
-### Community 176 - "Barracks"
-Cohesion: 0.21
-Nodes (3): Barracks, BarracksPiece, BarracksTest
+Cohesion: 0.14
+Nodes (10): AirGuns, Facing, AFT, BOW, OUT, Gun, Turret, Turreted (+2 more)
 
 ### Community 178 - ".say"
 Cohesion: 0.04
 Nodes (27): RecruiterRenderer, Advancement, Boards, Entry, View, NobleTitle, COUNT, DUKE (+19 more)
 
-### Community 203 - "BuiltInFiles"
-Cohesion: 0.16
-Nodes (9): BuiltInFiles, TypeToken<Map<String, String>>, Outcome, EDITED_KEPT, OLD_REPLACED, SAME, UPDATED, WRITTEN (+1 more)
+### Community 204 - "Recruiter"
+Cohesion: 0.10
+Nodes (7): Gold church, Peerage (military and noble ladders), Quest board and quests, Ranks (Soldier to Grand Marshal), Recruitment posts and recruiter, GrappleHook, Recruiter
 
 ### Community 206 - ".noble"
-Cohesion: 0.25
-Nodes (5): BlockPacker, Placed, Rect, Size, BlockPackerTest
-
-### Community 216 - "SeaCalm"
 Cohesion: 0.24
-Nodes (4): Depths, SeaCalm, Strengths, SeaCalmTest
+Nodes (5): BlockPacker, Placed, Rect, Size, BlockPackerTest
 
 ### Community 217 - "org.spongepowered.asm.mixin.Mixin"
 Cohesion: 0.07
-Nodes (17): ClientChunkWindowMixin, ContraptionRendererMixin, DhShaderLoaderMixin, DhTerrainShaderMixin, EpicKnightsCloakMixin, GameRendererFarPlaneMixin, LocalPlayerCameraMixin, PlayerSkinMixin (+9 more)
+Nodes (17): ClientChunkWindowMixin, ContraptionRendererMixin, DhShaderLoaderMixin, DhTerrainShaderMixin, EpicKnightsCloakMixin, EpicKnightsTwoHandedMixin, GameRendererFarPlaneMixin, LocalPlayerCameraMixin (+9 more)
 
 ### Community 219 - "RafasConquest server/common code audit: CPU, memory, disk and bandwidth hotspots"
-Cohesion: 0.05
-Nodes (36): Battles: per-tick cost of FieldBattle, armies, BlockGrid, sieges, ramming and naval AI, Cited Findings, Cited Findings, Cited Findings, Cited Findings, Gaps, Gaps, Gaps (+28 more)
+Cohesion: 0.07
+Nodes (29): Battles: per-tick cost of FieldBattle, armies, BlockGrid, sieges, ramming and naval AI, Cited Findings, Cited Findings, Cited Findings, Cited Findings, Gaps, Gaps, Gaps (+21 more)
 
 ### Community 222 - "Centre"
-Cohesion: 0.18
-Nodes (3): ProvinceMap, Terrain, ProvinceMapTest
+Cohesion: 0.15
+Nodes (4): Centre, ProvinceMap, Terrain, ProvinceMapTest
 
 ### Community 223 - "SoldierFigure"
 Cohesion: 0.08
 Nodes (26): Body, BALLISTA, BEARER, BOMBARD, CANNON, FOOT, GENERAL, HWACHA (+18 more)
 
 ### Community 225 - "Calibration"
-Cohesion: 0.19
+Cohesion: 0.17
 Nodes (8): Calibration, Fit, Striker, ARCHER_MELEE, ARROWS, CAVALRY, INFANTRY, CalibrationTest
 
 ### Community 226 - "Call"
@@ -899,148 +871,124 @@ Cohesion: 0.22
 Nodes (9): Call, ADVANCE, BAIT, CAVALRY_CHARGE, CAVALRY_RECALL, FINAL_CHARGE, GENERAL_CHARGES, PINCER (+1 more)
 
 ### Community 227 - "ShipHulls"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (3): BattleKind, Part, ShipHulls
-
-### Community 228 - "Size"
-Cohesion: 0.11
-Nodes (7): Post, Propulsion, OARS, SAIL, STEAM, Sailing, Size
-
-### Community 231 - "TreasuryScreen"
-Cohesion: 0.15
-Nodes (4): TreasuryScreen, TreasuryView, Coins, CoinsTest
 
 ### Community 233 - ".boundsAt"
 Cohesion: 0.30
 Nodes (3): Bounds, DistanceScaling, DistanceScalingTest
+
+### Community 234 - "TitleOwnersScreen"
+Cohesion: 0.13
+Nodes (4): ClientPeerage, Portraits, Owner, TitleOwnersScreen
 
 ### Community 235 - "UnitOrder"
 Cohesion: 0.11
 Nodes (18): UnitOrder, BRACE, CHARGE, FOLLOW, GO, HOLD, LEAD_CHARGE, LINE (+10 more)
 
 ### Community 236 - "AirBalloons"
-Cohesion: 0.11
-Nodes (8): AirBalloons, Style, HANGING, LEVITITE, RIDING, FighterHull, LevititeHullTest, AirBalloonsTest
+Cohesion: 0.18
+Nodes (6): AirBalloons, Style, HANGING, LEVITITE, RIDING, AirBalloonsTest
 
 ### Community 240 - "Duty"
 Cohesion: 0.14
 Nodes (13): Duty, BEARER, FLEEING, FRONT, GENERAL, GUARD, LINE, RALLYING (+5 more)
 
 ### Community 241 - "DayClockTest"
-Cohesion: 0.24
-Nodes (3): DayClock, Step, DayClockTest
+Cohesion: 0.14
+Nodes (4): DayClock, Step, EconomyTick, DayClockTest
+
+### Community 247 - "LabelLayer"
+Cohesion: 0.11
+Nodes (3): Hit, LabelLayer, StrategyRelief
 
 ### Community 248 - ".postChunk"
-Cohesion: 0.10
-Nodes (5): Cited Findings, BarracksPeople, CityGuards, ConquestServer, EconomyTick
+Cohesion: 0.09
+Nodes (6): Cited Findings, BarracksPeople, CityBanners, CityGuards, ConquestServer, PoiPrecomputer
 
 ### Community 249 - "rafasconquest.battle.BattlePlan.Arm"
-Cohesion: 0.15
+Cohesion: 0.17
 Nodes (5): FieldRules, Side, FLANK, FRONT, REAR
 
 ### Community 251 - "WorldFeatures"
-Cohesion: 0.12
-Nodes (9): Age, BRONZE, GUNPOWDER, LEVITITE, STEAM, STEEL, Range, WorldFeatures (+1 more)
+Cohesion: 0.13
+Nodes (7): Age, BRONZE, GUNPOWDER, LEVITITE, STEAM, STEEL, WorldFeatures
 
 ### Community 256 - "SpawnHold"
-Cohesion: 0.23
+Cohesion: 0.25
 Nodes (3): SpawnLoading, SpawnHold, Trip
 
-### Community 257 - "BattleSounds"
-Cohesion: 0.20
-Nodes (6): BattleSounds, ChargeSound, DinSound, Queued, Shot, Source
-
 ### Community 258 - "Garrison"
-Cohesion: 0.11
+Cohesion: 0.09
 Nodes (5): Garrison, Army, GrandStrategy, View, GarrisonTest
 
 ### Community 259 - "Profiling run sheet (baseline)"
 Cohesion: 0.33
 Nodes (5): Before you start, Each scenario, JFR (allocations; spark can't record them on Windows), Profiling run sheet (baseline), Results
 
-### Community 263 - ".hash"
-Cohesion: 0.08
-Nodes (8): LevititeVeins, Vein, NobleAnnex, OriginRoller, Roll, ProvinceNames, SeedHash, LevititeVeinsTest
+### Community 263 - "Vein"
+Cohesion: 0.17
+Nodes (3): LevititeVeins, Vein, LevititeVeinsTest
 
 ### Community 265 - "FigureBatches"
-Cohesion: 0.07
-Nodes (11): Wind, Batch, Debug, NO_LIGHTMAP, NO_SHADER_COLOUR, NORMAL, RED, WHITE (+3 more)
+Cohesion: 0.09
+Nodes (10): Wind, Batch, Debug, NO_LIGHTMAP, NO_SHADER_COLOUR, NORMAL, RED, WHITE (+2 more)
 
-### Community 268 - "SimpleChannel"
+### Community 267 - ".wallSegments"
+Cohesion: 0.21
+Nodes (3): WallSegment, CitySizesTest, CityWallTest
+
+### Community 268 - "Morale"
+Cohesion: 0.28
+Nodes (6): Morale, State, RALLIED, ROUTED, SHATTERED, STEADY
+
+### Community 272 - "Resource"
 Cohesion: 0.14
-Nodes (6): Entry, Msg, NetworkDirection, PLAY_TO_CLIENT, PLAY_TO_SERVER, SimpleChannel
-
-### Community 271 - "net.minecraft.nbt.CompoundTag"
-Cohesion: 0.08
-Nodes (5): Palette, WallTemplates, Placed, MarkerBlockEntity, MarkerSpec
-
-### Community 274 - "com.mojang.blaze3d.vertex.PoseStack"
-Cohesion: 0.05
-Nodes (9): Cited Findings, BattleSpotRing, BannerArt, BattleBannerRenderer, Carried, FarFlags, Held, GateRenderer (+1 more)
+Nodes (10): GoodsScreen, Resource, FOOD, GOLD, HIGH_GRADE, HOUSING, LUXURY, POPULATION (+2 more)
 
 ### Community 275 - "KnownWorld"
-Cohesion: 0.22
-Nodes (4): KnownWorld, Land, Heights, KnownWorldTest
+Cohesion: 0.13
+Nodes (6): KnownWorld, Land, NightSea, Heights, KnownWorldTest, NightSeaTest
 
 ### Community 281 - "BigGuns"
-Cohesion: 0.06
-Nodes (11): Calibre, HEAVY, LIGHT, MEDIUM, SUPER_HEAVY, BigGuns, Gun, CannonLink (+3 more)
+Cohesion: 0.07
+Nodes (8): Calibre, HEAVY, LIGHT, MEDIUM, SUPER_HEAVY, BigGuns, Gun, GunCues
 
 ### Community 282 - "RecruitsBattle"
 Cohesion: 0.02
-Nodes (33): Cited Findings, Cited Findings, Card, DueShot, Enlisted, Figure, GeneralTask, HornCall (+25 more)
-
-### Community 283 - "net.minecraft.network.FriendlyByteBuf"
-Cohesion: 0.03
-Nodes (17): Morale, State, RALLIED, ROUTED, SHATTERED, STEADY, BattleSnapshot, BattleSpot (+9 more)
+Nodes (30): Cited Findings, Card, DueShot, Enlisted, Figure, GeneralTask, HornCall, ATTACKING (+22 more)
 
 ### Community 284 - "DistantGeneration"
-Cohesion: 0.33
-Nodes (3): Inferences, Api, DistantGeneration
+Cohesion: 0.20
+Nodes (6): Gaps, How do world generation and structure placement work, and what do they cost?, Inferences, Takeaway, Api, DistantGeneration
 
 ### Community 285 - "Doctrine"
-Cohesion: 0.05
-Nodes (32): Distribution, EVEN, STACKED_CENTRE, STACKED_LEFT, STACKED_RIGHT, Doctrine, BAIT_AND_PINCER, CHARGE_AND_DECAPITATE (+24 more)
+Cohesion: 0.04
+Nodes (38): Distribution, EVEN, STACKED_CENTRE, STACKED_LEFT, STACKED_RIGHT, Doctrine, BAIT_AND_PINCER, CHARGE_AND_DECAPITATE (+30 more)
 
 ### Community 289 - "Kind"
 Cohesion: 0.15
 Nodes (12): Kind, CAPITAL, CASTLE, CHILD, CITY, DEAD, EXILE, LORD (+4 more)
 
 ### Community 290 - ".step"
-Cohesion: 0.09
-Nodes (9): 1. How we avoid breaking anything, Core-function check after every stage (about 10 minutes in game), FigureMotion, Ground, Match, Placed, State, ClientTownsfolkTest (+1 more)
+Cohesion: 0.11
+Nodes (6): FigureMotion, Ground, Match, Placed, State, FigureMotionTest
 
-### Community 291 - ".overlap"
-Cohesion: 0.23
-Nodes (3): Hull, Ramming, RammingTest
-
-### Community 294 - "Swell"
-Cohesion: 0.19
-Nodes (6): 4. Sea swell: CPU or shader? How many columns? Interaction with Sodium chunk meshing? Foam noise cost?, Cited Findings, Gaps, Inferences, Takeaway, Swell
+### Community 292 - "BattleScreen"
+Cohesion: 0.06
+Nodes (4): BattleScreen, Entry, Menu, HornOrders
 
 ### Community 295 - "FieldBattle"
 Cohesion: 0.03
-Nodes (10): FieldArmy, Event, FieldBattle, GunShot, Order, Target, Volley, FieldBlock (+2 more)
+Nodes (10): The core change: morale becomes a sum, FieldArmy, Event, FieldBattle, GunShot, Order, Target, Volley (+2 more)
 
-### Community 296 - "Grade"
-Cohesion: 0.16
-Nodes (9): Grade, CITY, DOJO, HIGH, SEA, TOWN, Junction, Plan (+1 more)
-
-### Community 301 - "Trait"
-Cohesion: 0.22
-Nodes (5): Trait, BOLD, CAUTIOUS, CUNNING, PROUD
+### Community 300 - "Realm"
+Cohesion: 0.10
+Nodes (5): Kind, FRIEND, RIVAL, Realm, CharacterMarkers
 
 ### Community 302 - ".choose"
 Cohesion: 0.17
 Nodes (10): Grant, LandGrants, Way, DEAD_VASSAL_FREE, DEAD_VASSAL_SWORN, DISLIKED_VASSAL, EMPTY_COUNTY, OWN_COUNTY (+2 more)
-
-### Community 303 - "RealmPlannerTest.java"
-Cohesion: 0.09
-Nodes (21): Ambushes from woods, Base map generated from seed, Cities (grid, plots, vanilla village buildings), City wall, banners and wall guards, Command Table block, Countryside (hamlets, villages, watchtowers, castles), Demographics (population by culture and race), Faction Info screen (+13 more)
-
-### Community 304 - ".moraleOf"
-Cohesion: 0.19
-Nodes (7): 1. Flank and rear shock, 2. Nearby rout (fright), 3. Army-wide losses, 4. Shattering, Design: adding the four morale shocks (built 2026-11-11, untested in game), Tests (FieldBattleTest), The core change: morale becomes a sum
 
 ### Community 305 - "AirPassing"
 Cohesion: 0.37
@@ -1059,128 +1007,104 @@ Cohesion: 0.22
 Nodes (5): Recruits PvE Addon Design Doc (PDF), Distant Horizons (recommended mod), Embeddium (recommended mod), RafasConquest (PvE addon for Villager Recruits), Villager Recruits
 
 ### Community 314 - "Plan"
-Cohesion: 0.14
+Cohesion: 0.16
 Nodes (9): Kind, BARRACKS, CHURCH, HQ, NOBLE, PALACE, SQUARE, WALL (+1 more)
 
 ### Community 315 - "DistantOcclusion"
-Cohesion: 0.09
-Nodes (6): DistantOcclusion, Mode, OFF, ON, VIEW, PosterLight
+Cohesion: 0.15
+Nodes (6): DistantOcclusion, Mode, OFF, ON, VIEW, DistantOcclusionTest
 
-### Community 319 - "assertequals"
-Cohesion: 0.03
-Nodes (22): AirRanksTest, LineTrailTest, WindTest, AirborneTest, AirThreatsTest, CarrierWingsTest, JetSoundsTest, SiegeSurveyTest (+14 more)
-
-### Community 321 - "com.talhanation.recruits.entities.AbstractRecruitEntity"
-Cohesion: 0.06
-Nodes (3): Afloat, GunMark, Landing
+### Community 322 - ".load"
+Cohesion: 0.22
+Nodes (3): Tech, TechTree, TechTreeTest
 
 ### Community 328 - "WalkerLink"
 Cohesion: 0.22
 Nodes (3): Walker, WalkerLink, Walkers
 
-### Community 332 - "NightSeaNoiseMixin.java"
-Cohesion: 0.14
-Nodes (4): NightSea, NightSeaNoiseMixin, NightSeaCarver, NightSeaTest
+### Community 329 - "Cited Findings"
+Cohesion: 0.40
+Nodes (5): Cited Findings, Gaps, Inferences, Takeaway, Which areas were checked and look fine?
 
-### Community 335 - "net.minecraft.world.phys.Vec3"
-Cohesion: 0.04
-Nodes (9): AirThreats, AutoRounds, Round, FarBlasts, PlayerShell, LevititeMissiles, Resistance, ShipBlasts (+1 more)
+### Community 335 - "AutoRounds"
+Cohesion: 0.06
+Nodes (8): AutoRounds, Round, FarBlasts, PlayerShell, Resistance, ShipBlasts, FarBlast, ShipBlastsTest
+
+### Community 336 - "Kind"
+Cohesion: 0.40
+Nodes (5): Kind, AIRSHIP, BOMBER, CARRIER, FIGHTER
 
 ### Community 337 - ".item"
-Cohesion: 0.19
-Nodes (4): FactionBanner, Layer, FactionBannerNbt, CityBanners
+Cohesion: 0.18
+Nodes (4): FactionBanner, Layer, FactionBannerNbt, FactionBannerTest
 
 ### Community 339 - "CityPlan"
-Cohesion: 0.12
-Nodes (3): CityPlan, Piece, NobleDistrictTest
+Cohesion: 0.15
+Nodes (3): CityPlan, Piece, Building
 
 ### Community 341 - "rafasconquest.faction.Faction"
 Cohesion: 0.11
 Nodes (4): Package layout (core, data, worldgen, sim, bridge), Recruits faction registration (bridge package), RecruitsBridge, RecruitsFactions
 
-### Community 342 - ".of"
-Cohesion: 0.21
-Nodes (4): Temperament, PACER, VOLLEY_DANCER, TemperamentTest
+### Community 342 - "Temperament"
+Cohesion: 0.50
+Nodes (3): Temperament, PACER, VOLLEY_DANCER
 
 ### Community 343 - "ShareLiveTest.java"
 Cohesion: 0.39
 Nodes (3): ShareLiveTest, W, SilhouetteTest
 
-### Community 345 - "Wars (daily nation decisions)"
-Cohesion: 0.33
-Nodes (5): Battles (prototype), Blocks of 20 soldiers, Heralds (daily news), Mustering (offensive and ceremonial), Wars (daily nation decisions)
+### Community 345 - "State"
+Cohesion: 0.50
+Nodes (4): State, CARRIED, RAISING, UP
 
 ### Community 346 - "DistantArmyRenderer"
 Cohesion: 0.06
-Nodes (12): 1. Which render events and stages does the mod hook, and what does each do per frame? Is geometry rebuilt and re-uploaded every frame?, Cited Findings, Gaps, Inferences, Takeaway, DistantDepth, ClientTownsfolk, Folk (+4 more)
+Nodes (6): Cited Findings, DistantArmyRenderer, Figure, Rects, FarFlags, Held
 
-### Community 347 - "Enlisted players"
-Cohesion: 0.18
-Nodes (8): Battle phases and days, Enlisted players, Envelopment, Jobs (cavalry, footman, archer, shieldman, heavy infantry), Battle roles (frontline, bait, support, flanker, kill squad), War camps, War council, The war horn
+### Community 347 - "BattleRole"
+Cohesion: 0.10
+Nodes (14): Braced walls against cavalry, Doctrines (Spear and Shield, Charge and Decapitate, Bait and Pincer), Enlisted players, The general and guard, Jobs (cavalry, footman, archer, shieldman, heavy infantry), Battle roles (frontline, bait, support, flanker, kill squad), Victory, pursuit and surrender, The war horn (+6 more)
 
-### Community 350 - ".onLogout"
-Cohesion: 0.09
-Nodes (4): BackBannerLayer, BackBanners, EyesLayer, MouthLayer
-
-### Community 354 - "Ranks (Soldier to Grand Marshal)"
-Cohesion: 0.33
-Nodes (6): Gold church, Land grants (seven ways), Peerage (military and noble ladders), Quest board and quests, Ranks (Soldier to Grand Marshal), Recruitment posts and recruiter
+### Community 350 - "net.minecraft.world.entity.Entity"
+Cohesion: 0.07
+Nodes (4): CourtEnvoys, BackBanners, Ball, CannonShots
 
 ### Community 358 - "Feud"
-Cohesion: 0.08
-Nodes (8): Clash, Feud, Kind, DUEL, SKIRMISH, Lord, Feuds, Front
-
-### Community 364 - ".order"
-Cohesion: 0.18
-Nodes (5): Order, CHARGE, ENGAGE, HOLD, MARCH
+Cohesion: 0.11
+Nodes (7): Names, Feud, Kind, DUEL, SKIRMISH, Lord, Feuds
 
 ### Community 369 - "Engine"
-Cohesion: 0.16
-Nodes (4): Engine, LevititeHelm, LevititeHelmTest, DistantShipsTest
+Cohesion: 0.12
+Nodes (7): 1. How we avoid breaking anything, Core-function check after every stage (about 10 minutes in game), Engine, LevititeHelm, LevititeHelmTest, ClientTownsfolkTest, DistantShipsTest
 
 ### Community 372 - "RecruitsBattle.java"
-Cohesion: 0.04
-Nodes (7): /council <topic>, AirRanks, ClientMapCache, Deflects, CityFactions, Group, Outfit
+Cohesion: 0.05
+Nodes (5): Ambushes from woods, Cities (grid, plots, vanilla village buildings), City wall, banners and wall guards, Deploying to the land (GroundPlan), TickWeave experiment
+
+### Community 382 - "FactionMapScreen"
+Cohesion: 0.09
+Nodes (3): FactionMapScreen, PetitionScreen, AbstractSliderButton
 
 ### Community 385 - "MarkerBlock.java"
-Cohesion: 0.11
-Nodes (5): DorsalMountBlock, GateBlock, TurretMarkerBlock, GoldChurch, Layout
+Cohesion: 0.05
+Nodes (10): BattleWallBannerBlock, DockBlock, MediumCannonBlock, OarBlock, RackMarkerBlock, TurretMarkerBlock, MarkerBlock, PlacedWall (+2 more)
 
-### Community 386 - ".plan"
-Cohesion: 0.24
-Nodes (3): Dojos, Ground, DojosTest
+### Community 399 - "Build"
+Cohesion: 0.29
+Nodes (6): Build, CASTLE, HAMLET, RUIN, TOWER, WELL
 
-### Community 391 - "3. GUI and map screens (strategy map, faction map, battle overlays)"
-Cohesion: 0.40
-Nodes (5): 3. GUI and map screens (strategy map, faction map, battle overlays), Cited Findings, Gaps, Inferences, Takeaway
-
-### Community 399 - "CountryPiece"
-Cohesion: 0.16
-Nodes (7): Build, CASTLE, HAMLET, RUIN, TOWER, WELL, CountryPiece
-
-### Community 403 - "Role"
-Cohesion: 0.40
-Nodes (5): Role, MANTLET, RAM, SHOOTER, TOWER
-
-### Community 414 - "BattleType"
-Cohesion: 0.14
-Nodes (7): BattleType, AIR, AMPHIBIOUS, LAND, OCEAN, SIEGE, Outcome
-
-### Community 421 - "PoliticsTest"
-Cohesion: 0.09
-Nodes (7): Cited Findings, Gaps, Inferences, Takeaway, Which areas were checked and look fine?, Event, PoliticsTest
+### Community 421 - "Politics"
+Cohesion: 0.05
+Nodes (13): Gaps, How do the simulation and daily-decision systems schedule work? Do they spike?, Inferences, Takeaway, Event, Front, Muster, CEREMONIAL (+5 more)
 
 ### Community 424 - "Method"
 Cohesion: 0.04
 Nodes (47): District, EXTRACTION, FOOD, HOUSING, INDUSTRIAL, LOGISTICS, Good, AMMUNITION (+39 more)
 
-### Community 426 - "NationInformationView"
-Cohesion: 0.13
-Nodes (6): NationHall, Seat, Style, Camera, Figure, NationInformationView
-
 ### Community 431 - "Client rendering and frame-time techniques for a NeoForge 1.21.1 mod (RafasConquest)"
-Cohesion: 0.10
-Nodes (19): 1. Custom world rendering in 1.21.1 (RenderLevelStageEvent, VertexBuffer vs immediate mode, batching, Flywheel), 4. Depth buffers and post effects (DH depth, occlusion, GPU sync), 6. Sodium (and Iris) compatibility, 8. Lessons from performance mods that a content mod can apply, Cited Findings, Cited Findings, Cited Findings, Client rendering and frame-time techniques for a NeoForge 1.21.1 mod (RafasConquest) (+11 more)
+Cohesion: 0.06
+Nodes (30): 1. Custom world rendering in 1.21.1 (RenderLevelStageEvent, VertexBuffer vs immediate mode, batching, Flywheel), 2. Rendering hundreds of mobs (Recruits soldiers, ships): culling, LOD, impostors, animation throttling, 3. GUI and map screens (strategy map, faction map, battle overlays), 6. Sodium (and Iris) compatibility, 7. Client tick, stutter and sound, 8. Lessons from performance mods that a content mod can apply, Cited Findings, Cited Findings (+22 more)
 
 ### Community 448 - "Brief: Character Creator (Deepwoken-style) for Rafa's Conquest"
 Cohesion: 0.25
@@ -1202,61 +1126,49 @@ Nodes (6): FleetRole, FRONT, LINE, RESERVE, SCREEN, SUPPORT
 Cohesion: 0.17
 Nodes (11): 1. Combat is per soldier, not per unit, 2. Does the swing land?, 3. How much damage the hit does, 4. Charges, 5. Missiles, 6. Leadership (morale): what actually wins battles, 7. Autoresolve, 8. Older games (Shogun 1, Medieval 1, Rome 1) (+3 more)
 
-### Community 505 - "CharacterCreation"
-Cohesion: 0.06
-Nodes (15): School, BLOOD, FIRE, ICE, IRON, LIGHT, LIGHTNING, SHADOW (+7 more)
+### Community 505 - "School"
+Cohesion: 0.07
+Nodes (15): Dojos, Ground, School, BLOOD, FIRE, ICE, IRON, LIGHT (+7 more)
 
 ### Community 513 - "DistantHorizonsArmies"
-Cohesion: 0.09
-Nodes (5): Cited Findings, DistantHorizonsArmies, DhApiBeforeApplyShaderRenderEvent, DistantHorizonsLink, DistantHorizonsQuality
+Cohesion: 0.14
+Nodes (7): 4. Depth buffers and post effects (DH depth, occlusion, GPU sync), Cited Findings, Gaps, Inferences, Takeaway, DistantHorizonsArmies, DhApiBeforeApplyShaderRenderEvent
+
+### Community 523 - ".of"
+Cohesion: 0.14
+Nodes (4): CarrierDeck, FighterHull, LevititeHullTest, CarrierDeckTest
 
 ### Community 524 - "ShipKind"
 Cohesion: 0.40
 Nodes (5): ShipKind, ARCHERS, GUNSHIP, SHOCK, SWORDSMEN
 
 ### Community 527 - "Thrusters"
-Cohesion: 0.09
-Nodes (7): ThrustAim, FarCraft, HumClip, Nozzle, Ship, Thrusters, ThrustAimTest
+Cohesion: 0.07
+Nodes (9): ThrustAim, ThrusterFlames, FarCraft, HumClip, Nozzle, Ship, Thrusters, ThrusterSmoke (+1 more)
 
 ### Community 529 - "net.neoforged.bus.api.SubscribeEvent"
 Cohesion: 0.02
-Nodes (16): Inferences, BattleKeepInventory, ClientEvents, ClientModEvents, net.neoforged.neoforge.client.extensions.common.IClientItemExtensions, CourtFade, Registration, ConquestConfig (+8 more)
-
-### Community 547 - "PoiType"
-Cohesion: 0.22
-Nodes (6): ResourceType, FOOD, PoiType, CAPITAL, CITY, FARM
-
-### Community 556 - "2. Rendering hundreds of mobs (Recruits soldiers, ships): culling, LOD, impostors, animation throttling"
-Cohesion: 0.40
-Nodes (5): 2. Rendering hundreds of mobs (Recruits soldiers, ships): culling, LOD, impostors, animation throttling, Cited Findings, Gaps, Inferences, Takeaway
+Nodes (11): BattleKeepInventory, SystemTimes, ClientEvents, ClientModEvents, CombatMode, CourtFade, Registration, SpawnRoomView (+3 more)
 
 ### Community 557 - "net.minecraft.world.entity.LivingEntity"
-Cohesion: 0.11
-Nodes (5): EpicKnightsCloaks, ArmorLegsMixin, EpicKnightsJoustingMixin, EpicKnightsSlownessMixin, ShoulderSurfingPickMixin
+Cohesion: 0.17
+Nodes (4): ArmorLegsMixin, EpicKnightsJoustingMixin, EpicKnightsSlownessMixin, ShoulderSurfingPickMixin
 
 ### Community 560 - "5. Water/ocean waves (sea swell, foam, boats on waves)"
 Cohesion: 0.40
 Nodes (5): 5. Water/ocean waves (sea swell, foam, boats on waves), Cited Findings, Gaps, Inferences, Takeaway
-
-### Community 561 - "7. Client tick, stutter and sound"
-Cohesion: 0.40
-Nodes (5): 7. Client tick, stutter and sound, Cited Findings, Gaps, Inferences, Takeaway
 
 ### Community 563 - "Shape"
 Cohesion: 0.40
 Nodes (5): Shape, LINE, SQUARE, V, WEDGE
 
 ### Community 592 - "Characters (holders, skills, prowess, traits)"
-Cohesion: 0.33
-Nodes (7): Characters (holders, skills, prowess, traits), Cultures (seven homelands), Epic Knights optional armour (Armoury), Faiths and cults, Martial titles (Sword Saint, Sword King, Sword God), Organizations, Sword sanctums
-
-### Community 597 - "Doctrines (Spear and Shield, Charge and Decapitate, Bait and Pincer)"
-Cohesion: 0.33
-Nodes (4): Braced walls against cavalry, Doctrines (Spear and Shield, Charge and Decapitate, Bait and Pincer), The general and guard, Victory, pursuit and surrender
+Cohesion: 0.11
+Nodes (17): Battle phases and days, Battles (prototype), Blocks of 20 soldiers, Characters (holders, skills, prowess, traits), Cultures (seven homelands), Envelopment, Epic Knights optional armour (Armoury), Faiths and cults (+9 more)
 
 ### Community 599 - "Countryside"
-Cohesion: 0.10
-Nodes (11): Countryside, Kind, CASTLE, HAMLET, RUIN, VILLAGE, WATCHTOWER, Plan (+3 more)
+Cohesion: 0.11
+Nodes (9): Kind, CASTLE, HAMLET, RUIN, VILLAGE, WATCHTOWER, Settlement, CountryIndex (+1 more)
 
 ## Ambiguous Edges - Review These
 - `Open questions (R1/R2, thresholds, capture rules, resources, off-player battles)` → `/pve debug battle simulate`  [AMBIGUOUS]
@@ -1265,23 +1177,23 @@ Nodes (11): Countryside, Kind, CASTLE, HAMLET, RUIN, VILLAGE, WATCHTOWER, Plan (
   README.md · relation: conceptually_related_to
 
 ## Knowledge Gaps
-- **541 isolated node(s):** `AIRSHIP`, `FIGHTER`, `BOMBER`, `CARRIER`, `ADVANCE` (+536 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2070 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **387 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **541 isolated node(s):** `LINE`, `THRUSTER`, `FOOD`, `CAPITAL`, `CITY` (+536 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2073 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **363 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `RecruitsBattle` connect `RecruitsBattle` to `net.minecraft.nbt.CompoundTag`, `org.junit.jupiter.api.Test`, `net.minecraft.core.BlockPos`, `.state`, `UnitMode`, `Point`, `.generate`, `net.neoforged.bus.api.SubscribeEvent`, `.inCity`, `PveCommands.java`, `Doctrine`, `PveCommands`, `WarCamp`, `FieldBattle`, `org.jetbrains.annotations.Nullable`, `net.minecraft.world.entity.LivingEntity`, `Shape`, `net.minecraft.server.level.ServerLevel`, `Escorts`, `org.jetbrains.annotations.Nullable`, `BattleShips`, `com.talhanation.recruits.entities.AbstractRecruitEntity`, `net.minecraft.server.MinecraftServer`, `WarCouncil`, `RafasConquest.java`, `net.minecraft.world.item.ItemStack`, `net.minecraft.world.phys.Vec3`, `org.spongepowered.asm.mixin.Mixin`, `GrappleHook`, `UnitOrder`, `RecruitsBattle.java`, `rafasconquest.battle.BattlePlan.Arm`?**
-  _High betweenness centrality (0.070) - this node is a cross-community bridge._
-- **What connects `AIRSHIP`, `FIGHTER`, `BOMBER` to the rest of the system?**
+- **Why does `RecruitsBattle` connect `RecruitsBattle` to `net.minecraft.nbt.CompoundTag`, `org.junit.jupiter.api.Test`, `.state`, `UnitMode`, `.generate`, `net.neoforged.bus.api.SubscribeEvent`, `com.mojang.blaze3d.vertex.PoseStack`, `.inCity`, `PveCommands.java`, `BigGuns`, `Doctrine`, `PveCommands`, `WarCamp`, `FieldBattle`, `BaseMap`, `net.minecraft.world.entity.LivingEntity`, `SiegeWorks`, `Shape`, `net.minecraft.core.Direction`, `CarrierWings`, `org.jetbrains.annotations.Nullable`, `BattleShips`, `com.talhanation.recruits.entities.AbstractRecruitEntity`, `net.minecraft.server.MinecraftServer`, `WarCouncil`, `Recruiter`, `net.minecraft.world.item.ItemStack`, `AutoRounds`, `.view`, `Machine`, `.engineOf`, `org.spongepowered.asm.mixin.Mixin`, `net.minecraft.world.entity.Entity`, `Calibration`, `Arm`, `UnitOrder`, `RecruitsBattle.java`?**
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+- **What connects `LINE`, `THRUSTER`, `FOOD` to the rest of the system?**
   _541 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `net.minecraft.client.gui.GuiGraphics` be split into smaller, more focused modules?**
-  _Cohesion score 0.04212271973466003 - nodes in this community are weakly interconnected._
-- **Why does `FieldBattle` connect `FieldBattle` to `AirStyle`, `Call`, `org.junit.jupiter.api.Test`, `com.talhanation.recruits.entities.AbstractRecruitEntity`, `Bodies`, `.placeFromBodies`, `.state`, `Point`, `list`, `.moraleOf`, `ShipDamage`, `RecruitsBattle.java`, `Sky`, `Machine`, `.coast`, `RecruitsBattle`, `net.minecraft.network.FriendlyByteBuf`, `BattleType`?**
-  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+  _Cohesion score 0.04042553191489362 - nodes in this community are weakly interconnected._
+- **Why does `ConquestNetwork` connect `ConquestNetwork` to `net.minecraft.client.gui.GuiGraphics`, `CityManagerScreen`, `SpawnHold`, `net.minecraft.core.BlockPos`, `net.neoforged.bus.api.SubscribeEvent`, `IdeaTreeScreen`, `CourtViewScreen`, `BattleSnapshot`, `.use`, `BattleScreen`, `DialogueScreen`, `org.jetbrains.annotations.Nullable`, `BaseMap`, `.say`, `.render`, `RafasConquest.java`, `AutoRounds`, `.view`, `GateDoors.java`, `TreasuryScreen`, `BaseMapStore`, `FaceOffScreen`, `RecruitsBattle.java`, `GrandStrategyScreen`?**
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Should `net.minecraft.nbt.CompoundTag` be split into smaller, more focused modules?**
-  _Cohesion score 0.07199529826623567 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.048243969503812024 - nodes in this community are weakly interconnected._
 
 ### Low-confidence Hints
 _AMBIGUOUS edges — the extractor was unsure. Verify before acting on these._

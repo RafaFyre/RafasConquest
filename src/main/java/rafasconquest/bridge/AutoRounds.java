@@ -107,7 +107,7 @@ public final class AutoRounds {
         }
         Round r = new Round(new double[]{at.x, at.y, at.z, v.x, v.y, v.z}, props, (UUID) out[2], fighterFiring);
         if (captain) {
-            r.life = (int) Math.ceil(CAPTAIN_REACH / CAPTAIN_ROUND_SPEED);
+            r.life = (int) Math.ceil(captainReach(level) / CAPTAIN_ROUND_SPEED);
         }
         rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(r);
         fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, (float) v.x, (float) v.y, (float) v.z,
@@ -119,12 +119,12 @@ public final class AutoRounds {
      * A captain's guns in Levitite Captain Mode (the user's, 2026-11-29: their shots must fly on into the Medium Band and
      * reach the ship aimed at): Big Cannons' charges throw a shell some 300 blocks, so a captain's big shells and
      * autocannon rounds fly as ours at these muzzle speeds (blocks a tick), with Big Cannons' gravity and no drag, out to
-     * {@link #CAPTAIN_REACH}. {@link CannonLink#gun} gives the aim the same numbers. shortcut: speeds are guesses (a shell
+     * {@link #captainReach}. {@link CannonLink#gun} gives the aim the same numbers. shortcut: speeds are guesses (a shell
      * reaches 2000 blocks laid some 11° up in 6 s, a round 4° up in 5 s); every calibre flies alike; tune in game.
      */
     public static final double CAPTAIN_SHELL_SPEED = 16, CAPTAIN_ROUND_SPEED = 20;
     public static final double CAPTAIN_SHELL_GRAVITY = -0.05, CAPTAIN_ROUND_GRAVITY = -0.025;
-    static final double CAPTAIN_REACH = RecruitsBattle.MEDIUM_BAND * 1.2;
+    static double captainReach(ServerLevel level) { return rafasconquest.MediumBand.widest(level) * 1.2; }
     /** How a fired row names a captain's round and a big shell to clients (FarSmoke flies them without drag); 1 is a fighter's. */
     static final float CAPTAIN_ROUND_KIND = 3, BIG_SHELL_KIND = 2;
 
@@ -182,7 +182,7 @@ public final class AutoRounds {
         Object[] out = shotOut(level, shell);
         Vec3 at = (Vec3) out[0], v = captainLaunch((Vec3) out[3], at, (Vec3) out[1], CAPTAIN_SHELL_SPEED, CAPTAIN_SHELL_GRAVITY, shooter);
         Round r = new Round(new double[]{at.x, at.y, at.z, v.x, v.y, v.z}, new double[]{CAPTAIN_SHELL_GRAVITY, 0, SHELL_HURT, 0, 0}, shooter, false);
-        r.life = (int) Math.ceil(CAPTAIN_REACH / CAPTAIN_SHELL_SPEED);
+        r.life = (int) Math.ceil(captainReach(level) / CAPTAIN_SHELL_SPEED);
         r.big = true;
         r.heavyClass = AirshipLink.heavyClass(shooter);
         Vec3[] aim = AirshipLink.captainAim(shooter);

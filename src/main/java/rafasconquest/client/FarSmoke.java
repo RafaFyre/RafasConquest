@@ -349,7 +349,7 @@ public final class FarSmoke {
         if (SHELLS.isEmpty()) {
             return;
         }
-        double band = DistantShips.MEDIUM_BAND * DistantShips.MEDIUM_BAND;
+        double band = DistantShips.band() * DistantShips.band();
         for (DistantShips.Far f : DistantArmyRenderer.shipsThisFrame) {
             if (f.real() || f.want() == null && f.body() == null
                     || f.want() != null && f.want().battle() != null && sq(f.x() - eye.x, 0, f.z() - eye.z) > band) {
