@@ -360,12 +360,6 @@ final class AirTurrets {
         double ahead = Double.isNaN(left) || want != wrap(rel + left) ? 0
                 : BigGuns.boreSpin(t.lead, axis) - ship.getAngularVelocity(new Vector3d()).dot(axis);
         double rate = clamp(wrap(want - rel) * (auto ? AUTO_GAIN : GAIN) + ahead, auto ? t.turn * AUTO_TURN : t.turn);
-        if (captain && level.getGameTime() % 100 == 0) { // diagnostic: each of a captain's turrets, every 5 s
-            RafasConquest.LOGGER.info("[turret aim] {}: {}, turn left {}, wants {}° from rest at {}°, asked {}°/s (ahead {}); lead gun {}",
-                    t.key, t.base == null ? "deck" : "turned", Double.isNaN(left) ? "none" : String.format("%.0f°", Math.toDegrees(left)),
-                    String.format("%.0f", Math.toDegrees(want)), String.format("%.0f", Math.toDegrees(rel)),
-                    String.format("%.0f", Math.toDegrees(rate)), String.format("%.0f", Math.toDegrees(ahead)), BigGuns.aimReport(t.lead, axis));
-        }
         seen++;
         if (!Double.isNaN(left)) {
             onShot++;

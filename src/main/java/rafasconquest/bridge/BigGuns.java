@@ -249,17 +249,6 @@ public final class BigGuns {
         return dt <= 0 || dt > 2 * AIM_EVERY || Math.abs(turned) > 0.5 ? 0 : turned * 20 / dt;
     }
 
-    /** Diagnostic: the gun on {@code mount}'s wanted and laid elevation, its highest, and its bore off its turret's {@code up}. */
-    static String aimReport(BlockPos mount, org.joml.Vector3dc up) {
-        Gun g = mount == null ? null : guns.get(mount);
-        if (g == null) {
-            return "no gun";
-        }
-        String off = g.bore == null ? "no bore" : String.format("bore %.0f° off its axis", Math.toDegrees(g.bore.angle(up)));
-        return String.format("pitch wanted %s laid %.0f (top %s), %s", g.want == null ? "-" : String.format("%.0f", g.want[1]), g.pitch,
-                g.top == null ? "card " + g.card.maxElevation : String.format("%.0f", g.top), off);
-    }
-
     /**
      * The highest gun {@code g} is laid (degrees): its card's; a Dorsal or Sponson turret's gun as high as Big Cannons'
      * mount lets it (straight out of a Sponson's side is its zenith: at the card's 60° it could never bear there).
