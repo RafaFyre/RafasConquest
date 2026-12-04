@@ -512,11 +512,12 @@ public final class ConquestNetwork {
         CHANNEL.messageBuilder(CreatorOpen.class, 72, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {
                     b.writeBoolean(m.titles());
+                    b.writeBoolean(m.magic());
                     b.writeVarIntArray(m.schools());
                     b.writeBlockPos(m.room());
                 })
-                .decoder(b -> new CreatorOpen(b.readBoolean(), b.readVarIntArray(32), b.readBlockPos()))
-                .consumerMainThread((m, c) -> rafasconquest.client.ClientScreens.openCreator(m.titles(), m.schools(), m.room()))
+                .decoder(b -> new CreatorOpen(b.readBoolean(), b.readBoolean(), b.readVarIntArray(32), b.readBlockPos()))
+                .consumerMainThread((m, c) -> rafasconquest.client.ClientScreens.openCreator(m.titles(), m.magic(), m.schools(), m.room()))
                 .add();
         CHANNEL.messageBuilder(CreatorLooks.class, 74, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {
@@ -1566,15 +1567,15 @@ public final class ConquestNetwork {
     }
 
     /** Server → client: open the character creator. */
-    public record CreatorOpen(boolean titles, int[] schools, net.minecraft.core.BlockPos room) {
+    public record CreatorOpen(boolean titles, boolean magic, int[] schools, net.minecraft.core.BlockPos room) {
     }
 
     /**
-     * {@code titles}: the dev command opened titles and ranks above the start's; {@code schools}: attunements found in the
+     * {@code titles}: the dev command opened titles and ranks above the start's; {@code magic}: the world has the magic system (else no attunement); {@code schools}: attunements found in the
      * world; {@code room}: the player's spawn room ({@link rafasconquest.peerage.SpawnRoom}).
      */
-    public static void openCreator(ServerPlayer player, boolean titles, int[] schools, net.minecraft.core.BlockPos room) {
-        CHANNEL.send(player, new CreatorOpen(titles, schools, room));
+    public static void openCreator(ServerPlayer player, boolean titles, boolean magic, int[] schools, net.minecraft.core.BlockPos room) {
+        CHANNEL.send(player, new CreatorOpen(titles, magic, schools, room));
     }
 
     /** Server → client: a player's looks ({@link rafasconquest.peerage.CharacterPicks#looks}; empty: none made). */

@@ -2,6 +2,7 @@ plugins {
     id 'java-library'
     id 'idea'
     id 'net.neoforged.moddev' version '2.0.148'
+    id 'net.darkhax.curseforgegradle' version '1.1.28'
 }
 
 // The jar is named for the build: rafasconquestPREALPHA-<mod version>.<commit it was built from>.
@@ -196,4 +197,24 @@ tasks.named('jar', Jar).configure {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.compilerArgs += ['-Xmaxerrs', '2000']
+}
+
+// Uploads the jar to CurseForge with its required mods as Relations, so launchers install them too.
+// Token: curseforge_token in ~/.gradle/gradle.properties (never in the repo) or the CURSEFORGE_TOKEN variable.
+// Run: gradlew publishCurseForge   (-Pcf_dry_run=true prints the upload without sending it)
+tasks.register('publishCurseForge', net.darkhax.curseforgegradle.TaskPublishCurseForge) {
+    dependsOn tasks.named('jar')
+    apiToken = findProperty('curseforge_token') ?: System.getenv('CURSEFORGE_TOKEN')
+    debugMode = findProperty('cf_dry_run') == 'true'
+    def file = upload(1792074, tasks.named('jar').get().archiveFile)
+    file.releaseType = 'alpha'
+    file.changelog = findProperty('cf_changelog') ?: "Build ${version}"
+    file.addModLoader('NeoForge')
+    file.addGameVersion('1.21.1')
+    file.addJavaVersion('Java 21')
+    // CurseForge slugs of the mods required in neoforge.mods.toml (Veil comes inside Sable).
+    file.addRequirement('recruits', 'sable', 'distant-horizons', 'turbo-for-distant-horizons', 'curios',
+            'siegeworks', 'axiomata', 'geckolib', 'better-combat',
+            'entity-texture-features-fabric', 'entity-model-features',
+            'epic-knights-armor-and-weapons', 'epic-knights-addon')
 }

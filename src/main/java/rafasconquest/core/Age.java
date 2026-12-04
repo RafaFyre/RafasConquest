@@ -8,9 +8,9 @@ public enum Age {
     BRONZE("Bronze", "The Age of Bronze"),
     STEEL("Steel", "The Age of Steel"),
     GUNPOWDER("Gunpowder", "The Age of Gunpowder"),
-    STEAM("Steam", "The Age of Steam"),
+    STEAM("Oil", "The Age of Oil"), // shown as Oil since 2026-12-04; the id stays STEAM so worlds and tech files still load
     /** A side-grade after Steam: levitite-hulled gunships, fighters and missiles (HighFleet-style air combat). */
-    LEVITITE("Levitite", "The Levitite Age");
+    LEVITITE("Apocalypse", "The Age of Apocalypse"); // shown as Apocalypse since 2026-12-04; the id stays LEVITITE
 
     public final String shortName;
     public final String title;

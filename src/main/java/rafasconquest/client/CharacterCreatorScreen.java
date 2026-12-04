@@ -62,6 +62,7 @@ final class CharacterCreatorScreen extends Screen {
             "Where you come from: your nation, a place in it, your title and your standing.",
             ""};
     private static final String[] ORIGIN_PARTS = {"Nation", "Place", "Title", "Rank", "Sanctum", "Faction"};
+    private static final int ATTUNEMENT_TAB = 6;
     private static final int TAB_W = 112;
     private static final int TAB_H = 18;
     private static final int TAB_GAP = 3;
@@ -75,6 +76,8 @@ final class CharacterCreatorScreen extends Screen {
     private static CharacterPicks last;
 
     private final boolean unlocked;
+    /** The world has the magic system; without it there is no Attunement tab and none is needed. */
+    private final boolean magic;
     private final boolean[] schools = new boolean[Dojos.School.values().length];
     private final Random random = new Random();
     private final List<Button> tabs = new ArrayList<>();
@@ -94,9 +97,10 @@ final class CharacterCreatorScreen extends Screen {
     private int panelW;
     private int contentTop;
 
-    CharacterCreatorScreen(boolean unlocked, int[] schools, net.minecraft.core.BlockPos room) {
+    CharacterCreatorScreen(boolean unlocked, boolean magic, int[] schools, net.minecraft.core.BlockPos room) {
         super(Component.literal("Character Creator"));
         this.unlocked = unlocked;
+        this.magic = magic;
         this.room = room;
         for (int s : schools) {
             if (s >= 0 && s < this.schools.length) {
@@ -117,14 +121,18 @@ final class CharacterCreatorScreen extends Screen {
             ConquestNetwork.requestBaseMap();
         }
         tabs.clear();
-        int top = Math.max(8, (height - TABS.length * (TAB_H + TAB_GAP)) / 2);
+        int shownTabs = TABS.length - (magic ? 0 : 1);
+        int top = Math.max(8, (height - shownTabs * (TAB_H + TAB_GAP)) / 2);
+        int row = 0;
         for (int i = 0; i < TABS.length; i++) {
             int index = i;
             Button b = addRenderableWidget(Button.builder(Component.literal(TABS[i]), x -> {
                 tab = index;
                 rebuildWidgets();
-            }).bounds(10, top + i * (TAB_H + TAB_GAP), TAB_W, TAB_H).build());
+            }).bounds(10, top + row * (TAB_H + TAB_GAP), TAB_W, TAB_H).build());
             b.active = i != tab;
+            b.visible = magic || i != ATTUNEMENT_TAB;
+            row += b.visible ? 1 : 0;
             tabs.add(b);
         }
         panelW = Math.min(230, width / 3);
@@ -142,7 +150,7 @@ final class CharacterCreatorScreen extends Screen {
             case 3 -> choice("marking", Looks.MARKINGS, picks.marking(), i -> picks = picks.withFace(picks.skin(), picks.eye(), picks.hair(), picks.beard(), i));
             case 4 -> ornaments();
             case 5 -> weapons();
-            case 6 -> attunement();
+            case ATTUNEMENT_TAB -> attunement();
             case 7 -> attributes();
             case 8 -> traits();
             case 9 -> origins();
@@ -463,8 +471,8 @@ final class CharacterCreatorScreen extends Screen {
 
     @Nullable
     private String problem() {
-        String problem = picks.problem(unlocked);
-        if (problem == null && picks.school() >= 0 && !schools[picks.school()]) {
+        String problem = picks.problem(unlocked, magic);
+        if (problem == null && magic && picks.school() >= 0 && !schools[picks.school()]) {
             return "That attunement hasn't been found.";
         }
         return problem;

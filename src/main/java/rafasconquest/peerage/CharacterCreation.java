@@ -89,7 +89,7 @@ public final class CharacterCreation {
     private static void send(ServerPlayer player) {
         CreatorUnlocks unlocks = CreatorUnlocks.get(player.server);
         Integer slot = ROOMS.get(player.getUUID());
-        ConquestNetwork.openCreator(player, unlocks.titles(), unlocks.schools().stream().mapToInt(Enum::ordinal).toArray(),
+        ConquestNetwork.openCreator(player, unlocks.titles(), rafasconquest.core.WorldFeatures.mantraSchools(), unlocks.schools().stream().mapToInt(Enum::ordinal).toArray(),
                 slot == null ? BlockPos.ZERO : SpawnRoom.origin(slot));
     }
 
@@ -171,11 +171,12 @@ public final class CharacterCreation {
     @Nullable
     static String problem(ServerPlayer player, CharacterPicks picks) {
         CreatorUnlocks unlocks = CreatorUnlocks.get(player.server);
-        String problem = picks.problem(unlocks.titles());
+        boolean magic = rafasconquest.core.WorldFeatures.mantraSchools();
+        String problem = picks.problem(unlocks.titles(), magic);
         if (problem != null) {
             return problem;
         }
-        if (picks.school() >= Dojos.School.values().length || !unlocks.schools().contains(Dojos.School.values()[picks.school()])) {
+        if (magic && (picks.school() >= Dojos.School.values().length || !unlocks.schools().contains(Dojos.School.values()[picks.school()]))) {
             return "That attunement hasn't been found in this world.";
         }
         BaseMap map = ConquestRuntime.map();
@@ -240,7 +241,7 @@ public final class CharacterCreation {
             s.putBoolean(FEMALE, picks.female());
             s.putIntArray(TRAITS, picks.traits());
             s.putInt(WEAPON, picks.weapon());
-            s.putInt(SCHOOL, picks.school());
+            s.putInt(SCHOOL, rafasconquest.core.WorldFeatures.mantraSchools() ? picks.school() : -1); // no magic system: no attunement
             s.putIntArray(LOOKS, picks.looks());
             s.putInt(NATION, picks.nation());
             s.putInt(PLACE, picks.place());

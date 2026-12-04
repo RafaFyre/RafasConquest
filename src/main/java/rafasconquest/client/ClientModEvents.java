@@ -23,6 +23,12 @@ public final class ClientModEvents {
         }
     }
 
+    /** Fresh Friends (recruits, workers, guards) and FA+Player animations, downloaded once and always on. */
+    @SubscribeEvent
+    public static void onAddPacks(net.neoforged.neoforge.event.AddPackFindersEvent event) {
+        AnimationPacks.add(event);
+    }
+
     /** Battle banners, the standard and the cape draw their cloth as items too. */
     @SubscribeEvent
     public static void onClientExtensions(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {

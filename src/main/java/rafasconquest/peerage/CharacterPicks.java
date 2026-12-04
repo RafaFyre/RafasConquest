@@ -86,7 +86,7 @@ public record CharacterPicks(int race, boolean female, String given, String fami
 
     /** What's wrong with these picks, leaving out what needs the world; null if nothing. */
     @Nullable
-    public String problem(boolean unlocked) {
+    public String problem(boolean unlocked, boolean magic) {
         if (race < 0 || race >= Race.values().length) {
             return "Pick a race.";
         }
@@ -130,7 +130,7 @@ public record CharacterPicks(int race, boolean female, String given, String fami
         if (factionRank < 0 || factionRank > (unlocked ? MAX_FACTION_RANK : START_FACTION_RANK) || (faction < 0) != (factionRank == 0)) {
             return "Pick a city faction rank for your faction.";
         }
-        if (school < 0) {
+        if (magic && school < 0) {
             return "Pick an attunement.";
         }
         if (skin < 0 || skin >= Looks.skinCount(Race.values()[race]) || eye < 0 || eye >= Looks.EYES.length || hair < 0
