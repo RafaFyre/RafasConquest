@@ -212,6 +212,7 @@ tasks.register('publishCurseForge', net.darkhax.curseforgegradle.TaskPublishCurs
     file.addModLoader('NeoForge')
     file.addGameVersion('1.21.1')
     file.addJavaVersion('Java 21')
+    file.addEnvironment('Client', 'Server')
     // CurseForge slugs of the mods required in neoforge.mods.toml (Veil comes inside Sable).
     file.addRequirement('recruits', 'sable', 'distant-horizons', 'turbo-for-distant-horizons', 'curios',
             'siegeworks', 'axiomata', 'geckolib', 'better-combat',
