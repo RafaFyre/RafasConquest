@@ -522,6 +522,25 @@ final class CannonMounts {
         return level.getBlockEntity(pos) instanceof CannonMountBlockEntity mount ? mount.getContraption() : null;
     }
 
+    /** The highest the mount's cannon may be laid (degrees, Big Cannons' own pitch range); NaN with no cannon. */
+    static float maxElevation(ServerLevel level, BlockPos pos) {
+        PitchOrientedContraptionEntity e = cannon(level, pos);
+        return e == null ? Float.NaN : e.maximumElevation();
+    }
+
+    /** Diagnostic: the mount's standing (DOWN) or hung (UP), its cannon's kind, and the pitch range Big Cannons gives it. */
+    static String describe(ServerLevel level, BlockPos pos) {
+        PitchOrientedContraptionEntity e = cannon(level, pos);
+        if (e == null) {
+            return "no cannon";
+        }
+        var state = level.getBlockState(pos);
+        var updown = net.minecraft.world.level.block.state.properties.BlockStateProperties.VERTICAL_DIRECTION;
+        Object kind = e.getContraption() instanceof AbstractMountedCannonContraption c ? c.getCannonType() : e.getContraption();
+        return "mount " + (state.hasProperty(updown) ? state.getValue(updown) : "?") + ", " + kind
+                + ", Big Cannons' range -" + e.maximumDepression() + ".." + e.maximumElevation();
+    }
+
     /** The shell's flight: protected in Big Cannons, so read once found. */
     /**
      * An autocannon or machine-gun round's numbers, as Big Cannons gives them: {gravity, drag (a tick), entity damage,

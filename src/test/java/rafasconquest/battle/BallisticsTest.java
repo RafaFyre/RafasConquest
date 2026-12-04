@@ -90,6 +90,17 @@ class BallisticsTest {
     }
 
     @Test
+    void aSponsonHoldsItsTurnWhenAimedStraightOutOfItsSide() {
+        // A Sponson's up lies out of the hull's side (+x): an aim just either side of it would flip the turret half round.
+        Quaterniond sponson = new Quaterniond().rotationTo(0, 1, 0, 1, 0, 0);
+        assertEquals(0, Ballistics.turretError(sponson, 90, new Vector3d(1, 0.02, 0.03)), 1e-9);
+        assertEquals(0, Ballistics.turretError(sponson, 90, new Vector3d(1, -0.02, -0.03)), 1e-9);
+        // Well off its side it turns as any turret does.
+        Quaterniond turned = new Quaterniond(sponson).rotateY(Math.toRadians(40));
+        assertEquals(40, Math.toDegrees(Ballistics.turretError(sponson, 90, Ballistics.mountBore(turned, 90, 50))), 1e-6);
+    }
+
+    @Test
     void yawFollowsBigCannonsCount() {
         // Due east (+x) is 270, due south (+z) 0, as Create: Radars lays Big Cannons' mounts.
         assertEquals(270, Ballistics.mountAngles(null, new Vector3d(1, 0, 0))[0], 1e-3);

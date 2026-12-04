@@ -354,7 +354,18 @@ final class AirTurrets {
             }
         }
         boolean auto = BigGuns.auto(t.lead);
-        double rate = clamp(wrap(want - rel) * (auto ? AUTO_GAIN : GAIN), auto ? t.turn * AUTO_TURN : t.turn);
+        Vector3d axis = restFrame == null ? new Vector3d(UP) : restFrame.transform(new Vector3d(UP));
+        // Fed forward on its aim's own swing, less its ship's turn it is spun with, so it keeps pace and doesn't trail by
+        // turn/gain (7° at a ship's 14°/s); not when held at the edge of its arc.
+        double ahead = Double.isNaN(left) || want != wrap(rel + left) ? 0
+                : BigGuns.boreSpin(t.lead, axis) - ship.getAngularVelocity(new Vector3d()).dot(axis);
+        double rate = clamp(wrap(want - rel) * (auto ? AUTO_GAIN : GAIN) + ahead, auto ? t.turn * AUTO_TURN : t.turn);
+        if (captain && level.getGameTime() % 100 == 0) { // diagnostic: each of a captain's turrets, every 5 s
+            RafasConquest.LOGGER.info("[turret aim] {}: {}, turn left {}, wants {}° from rest at {}°, asked {}°/s (ahead {}); lead gun {}",
+                    t.key, t.base == null ? "deck" : "turned", Double.isNaN(left) ? "none" : String.format("%.0f°", Math.toDegrees(left)),
+                    String.format("%.0f", Math.toDegrees(want)), String.format("%.0f", Math.toDegrees(rel)),
+                    String.format("%.0f", Math.toDegrees(rate)), String.format("%.0f", Math.toDegrees(ahead)), BigGuns.aimReport(t.lead, axis));
+        }
         seen++;
         if (!Double.isNaN(left)) {
             onShot++;
@@ -367,7 +378,6 @@ final class AirTurrets {
             unmanned++;
         }
         asked = Math.max(asked, Math.abs(rate));
-        Vector3d axis = restFrame == null ? new Vector3d(UP) : restFrame.transform(new Vector3d(UP));
         double relSpin = body.getAngularVelocity(new Vector3d()).sub(ship.getAngularVelocity(new Vector3d())).dot(axis);
         really = Math.max(really, Math.abs(relSpin));
         // Spun as its ship spins, and about its own up by its own turn; the joint holds it on its ship. Only while it
@@ -447,6 +457,24 @@ final class AirTurrets {
     static double yaw(Quaterniondc q) {
         Vector3d bow = q.transform(new Vector3d(0, 0, 1));
         return Math.atan2(bow.x, bow.z);
+    }
+
+    /**
+     * Whether the gun on {@code mount} stands in a Dorsal or Sponson turret (turned onto its hull); null when no turret's
+     * plot holds it (yet). Found by plot: a battle's turret guns are kept under their hull's id, not the turret's.
+     */
+    @Nullable
+    static Boolean turnedAt(ServerLevel level, BlockPos mount) {
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
+        for (Turret t : turrets) {
+            ServerSubLevel self = body(container, t);
+            BoundingBox3ic b = self == null ? null : self.getPlot().getBoundingBox();
+            if (b != null && mount.getX() >= b.minX() && mount.getX() <= b.maxX() && mount.getY() >= b.minY()
+                    && mount.getY() <= b.maxY() && mount.getZ() >= b.minZ() && mount.getZ() <= b.maxZ()) {
+                return t.base != null;
+            }
+        }
+        return null;
     }
 
     static double wrap(double a) {

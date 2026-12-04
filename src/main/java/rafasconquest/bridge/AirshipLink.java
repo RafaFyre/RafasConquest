@@ -476,14 +476,10 @@ public final class AirshipLink {
         return out;
     }
 
-    /** Whether a player is at the helm of Sable body {@code body}: then no AI steers it. */
+    /** Whether a player is at the helm of Sable body {@code body}'s ship (its hull, or one of its turrets): then no AI steers it. */
     static boolean piloted(UUID body) {
-        for (Craft c : crafts.values()) {
-            if (c.pilot != null && body.equals(c.body)) {
-                return true;
-            }
-        }
-        return false;
+        Craft c = craftOf(body);
+        return c != null && c.pilot != null;
     }
 
     /** A pilot's keys ({@code LevititeHelm} bits); a fire-suppression press spends a charge at once. */
@@ -533,18 +529,41 @@ public final class AirshipLink {
         c.fireAuto = auto;
     }
 
-    /** The airship known by id or body {@code ship}, or null. */
-    private static Craft craftOf(UUID ship) {
+    /** The airship known by id, hull body or turret body {@code ship}, or null. */
+    static Craft craftOf(UUID ship) {
         Craft c = crafts.get(ship);
-        if (c == null) {
-            for (Craft each : crafts.values()) {
-                if (ship.equals(each.body)) {
-                    return each;
-                }
+        if (c != null) {
+            return c;
+        }
+        // asked for every round against every fighter (friend or foe): the slow way worked out once a tick per body
+        long now = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer() == null ? 0
+                : net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer().getTickCount();
+        if (now != craftsTick) {
+            craftsTick = now;
+            CRAFT_OF.clear();
+        }
+        if (CRAFT_OF.containsKey(ship)) {
+            return CRAFT_OF.get(ship);
+        }
+        for (Craft each : crafts.values()) {
+            if (ship.equals(each.body)) {
+                c = each;
+                break;
             }
         }
+        // a turret's guns are kept under, and fire from, the turret's own body: its ship is its hull's
+        for (int i = 0; c == null && i < AirTurrets.turrets.size(); i++) {
+            AirTurrets.Turret t = AirTurrets.turrets.get(i);
+            if (ship.equals(t.body) && !ship.equals(t.hull)) {
+                c = craftOf(t.hull);
+            }
+        }
+        CRAFT_OF.put(ship, c);
         return c;
     }
+
+    private static final java.util.Map<UUID, Craft> CRAFT_OF = new java.util.HashMap<>();
+    private static long craftsTick = Long.MIN_VALUE;
 
     /**
      * Every Sable body of the ship body {@code body} is part of: its hull, its turrets and its missiles in flight (its own
@@ -569,12 +588,6 @@ public final class AirshipLink {
 
     private static java.util.Set<UUID> workOutShipBodies(UUID body) {
         Craft c = craftOf(body);
-        for (int i = 0; c == null && i < AirTurrets.turrets.size(); i++) {
-            AirTurrets.Turret t = AirTurrets.turrets.get(i);
-            if (body.equals(t.body)) {
-                c = craftOf(t.hull);
-            }
-        }
         if (c == null) {
             return java.util.Set.of(body);
         }

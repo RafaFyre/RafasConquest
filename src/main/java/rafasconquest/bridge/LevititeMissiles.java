@@ -440,8 +440,10 @@ final class LevititeMissiles {
         if (owner.equals(shooter)) {
             return true;
         }
-        AirshipLink.Craft a = AirshipLink.crafts.get(owner), b = AirshipLink.crafts.get(shooter);
-        return a != null && b != null && (a.board != null && a.board.equals(b.board) || a.leader != null && a.leader.equals(b.leader));
+        // by id, hull body or turret body: a turret's guns fire as its ship (Anterres' all do)
+        AirshipLink.Craft a = owner instanceof java.util.UUID u ? AirshipLink.craftOf(u) : null;
+        AirshipLink.Craft b = shooter instanceof java.util.UUID u ? AirshipLink.craftOf(u) : null;
+        return a != null && b != null && (a == b || a.board != null && a.board.equals(b.board) || a.leader != null && a.leader.equals(b.leader));
     }
 
     /** Every missile to players near one, and each pilot whether one is locked on them and how near. */

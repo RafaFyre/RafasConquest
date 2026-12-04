@@ -297,10 +297,15 @@ public final class CaptainMode extends Screen {
     /** The pointer's slack on a far ship's hull box either way, gui pixels (as wide as {@link #LOCK_BOX}). */
     private static final int PICK_SLACK_PX = LOCK_BOX;
 
-    /** How far the guns sway about a locked ship's centre of mass: this share of its hull's half-size each way. */
-    private static final double SWAY = 0.6;
-    /** The sway left with the cursor on the locked ship's hull, about the point it is on: near precise. */
-    private static final double CURSOR_SWAY = 0.12;
+    /**
+     * Where the guns lay on locked ship {@code p}: the point under the cursor on its hull, else its centre of mass (no
+     * sway: the user's, 2026-12-04).
+     */
+    private Vec3 aimOn(Pick p) {
+        Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();
+        var hit = p.hull().clip(p.toLocal().apply(eye), p.toLocal().apply(eye.add(cursorRay().scale(PICK_REACH))));
+        return hit.isPresent() ? p.toWorld().apply(hit.get()) : p.at();
+    }
 
     /**
      * A ship the cursor found: where to lay on (its centre of mass), which it is (a Sable body's id, or a drawn ship's
@@ -308,34 +313,6 @@ public final class CaptainMode extends Screen {
      */
     private record Pick(Vec3 at, Object key, AABB hull, java.util.function.UnaryOperator<Vec3> toLocal,
                         java.util.function.UnaryOperator<Vec3> toWorld, @Nullable DistantShips.Far far) {
-    }
-
-    /** The guns' wander over a locked hull, -1 to 1 each way of its box, and where it is heading. */
-    private Vec3 sway = Vec3.ZERO, swayTo = Vec3.ZERO;
-    private int swayTicks;
-
-    /**
-     * Where the guns lay on locked ship {@code p} this tick: about its centre of mass, wandering {@link #SWAY} of its hull
-     * each way so they don't all strike one block; with the cursor on its hull, about the point under the cursor, wandering
-     * only {@link #CURSOR_SWAY}. Kept inside the hull's box.
-     */
-    private Vec3 swayOn(Pick p) {
-        if (--swayTicks <= 0) {
-            var r = java.util.concurrent.ThreadLocalRandom.current();
-            swayTo = new Vec3(r.nextDouble(-1, 1), r.nextDouble(-1, 1), r.nextDouble(-1, 1));
-            swayTicks = r.nextInt(8, 24);
-        }
-        sway = sway.lerp(swayTo, 0.15);
-        Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();
-        AABB box = p.hull();
-        var hit = box.clip(p.toLocal().apply(eye), p.toLocal().apply(eye.add(cursorRay().scale(PICK_REACH))));
-        Vec3 base = hit.orElseGet(() -> p.toLocal().apply(p.at()));
-        double spread = hit.isPresent() ? CURSOR_SWAY : SWAY;
-        Vec3 local = new Vec3(
-                net.minecraft.util.Mth.clamp(base.x + sway.x * box.getXsize() / 2 * spread, box.minX, box.maxX),
-                net.minecraft.util.Mth.clamp(base.y + sway.y * box.getYsize() / 2 * spread, box.minY, box.maxY),
-                net.minecraft.util.Mth.clamp(base.z + sway.z * box.getZsize() / 2 * spread, box.minZ, box.maxZ));
-        return p.toWorld().apply(local);
     }
 
     /** A locked ship's side, for the TARGET monitor (as {@link rafasconquest.bridge.HelmView} sends a real one's). */
@@ -498,7 +475,7 @@ public final class CaptainMode extends Screen {
         if (locked != null) {
             locked = follow(own, locked); // lost for good: the lock is let go
             if (locked != null) {
-                return swayOn(locked);
+                return aimOn(locked);
             }
         }
         Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();

@@ -83,6 +83,32 @@ public final class CannonLink {
         }
     }
 
+    /** The highest the mount's cannon may be laid (degrees), as Big Cannons allows it; NaN with no cannon. */
+    public static float maxElevation(ServerLevel level, BlockPos pos) {
+        if (!enabled) {
+            return Float.NaN;
+        }
+        try {
+            return CannonMounts.maxElevation(level, pos);
+        } catch (LinkageError e) {
+            disable(e);
+            return Float.NaN;
+        }
+    }
+
+    /** Diagnostic: the mount's standing, its cannon's kind and Big Cannons' pitch range for it. */
+    public static String describe(ServerLevel level, BlockPos pos) {
+        if (!enabled) {
+            return "Big Cannons off";
+        }
+        try {
+            return CannonMounts.describe(level, pos);
+        } catch (LinkageError e) {
+            disable(e);
+            return "Big Cannons off";
+        }
+    }
+
     /** Fires the mount's cannon (a loaded one shoots, as with a redstone pulse); false with no cannon there. */
     public static boolean fire(ServerLevel level, BlockPos pos) {
         if (!enabled) {

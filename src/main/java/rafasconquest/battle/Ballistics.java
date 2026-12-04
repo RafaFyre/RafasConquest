@@ -2,6 +2,7 @@ package rafasconquest.battle;
 
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
+import org.joml.Vector3dc;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -227,11 +228,26 @@ public final class Ballistics {
      * {@code restYaw} in it, round to {@code bore}: positive the way a right-handed turn about its up goes.
      */
     public static double turretError(Quaterniondc turret, double restYaw, Vector3d bore) {
-        Vector3d up = turret.transform(new Vector3d(0, 1, 0));
-        Vector3d f = mountBore(turret, restYaw, 0);
-        Vector3d b = new Vector3d(bore);
+        return turnAbout(turret.transform(new Vector3d(0, 1, 0)), mountBore(turret, restYaw, 0), bore);
+    }
+
+    /**
+     * A bore this near a turret's own up (a Sponson's: straight out of the side) has no bearing worth turning to: any turn
+     * lays its barrel there by elevation alone, and chasing it would flip the turret half round as the aim crosses it.
+     */
+    public static final double TURRET_HOLD = Math.sin(Math.toRadians(5));
+
+    /**
+     * How far (radians, right-handed about unit {@code up}) direction {@code from} must turn about {@code up} to come over
+     * {@code to}, both laid flat across {@code up}; 0 when either lies within {@link #TURRET_HOLD} of it.
+     */
+    public static double turnAbout(Vector3dc up, Vector3dc from, Vector3dc to) {
+        Vector3d f = new Vector3d(from).normalize(), b = new Vector3d(to).normalize();
         f.fma(-f.dot(up), up);
         b.fma(-b.dot(up), up);
+        if (f.length() < TURRET_HOLD || b.length() < TURRET_HOLD) {
+            return 0;
+        }
         return Math.atan2(up.dot(new Vector3d(f).cross(b)), f.dot(b));
     }
 

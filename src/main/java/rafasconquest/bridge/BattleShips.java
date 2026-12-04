@@ -285,15 +285,39 @@ final class BattleShips {
         return "battle-" + h.id();
     }
 
-    /** The formation whose real ship is Sable body {@code body}; -1 for none. */
+    /** The formation whose real ship is Sable body {@code body} (its hull, or one of its turrets); -1 for none. */
     static int shipIdOf(java.util.UUID body) {
+        // asked by every round in flight every tick (AutoRounds' far-ship check): worked out once a tick per body
+        long now = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer() == null ? 0
+                : net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer().getTickCount();
+        if (now != shipIdsTick) {
+            shipIdsTick = now;
+            SHIP_IDS.clear();
+        }
+        Integer known = SHIP_IDS.get(body);
+        if (known != null) {
+            return known;
+        }
+        int id = -1;
         for (Map.Entry<String, ServerSubLevel> e : ships.entrySet()) {
             if (e.getValue().getUniqueId().equals(body)) {
-                return Integer.parseInt(e.getKey().substring("battle-".length()));
+                id = Integer.parseInt(e.getKey().substring("battle-".length()));
+                break;
             }
         }
-        return -1;
+        // a turret's guns fire from the turret's own body (Anterres' all do): its ship is its hull's
+        for (int i = 0; id < 0 && i < AirTurrets.turrets.size(); i++) {
+            AirTurrets.Turret t = AirTurrets.turrets.get(i);
+            if (body.equals(t.body) && !body.equals(t.hull)) {
+                id = shipIdOf(t.hull);
+            }
+        }
+        SHIP_IDS.put(body, id);
+        return id;
     }
+
+    private static final Map<java.util.UUID, Integer> SHIP_IDS = new java.util.HashMap<>();
+    private static long shipIdsTick = Long.MIN_VALUE;
 
     /** Where formation {@code id}'s real ship's middle (its pose's position) is now; null with none built. */
     static net.minecraft.world.phys.Vec3 middle(int id) {

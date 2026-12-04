@@ -46,6 +46,8 @@ public final class BigGuns {
     public static final int MAGAZINE = 48, AUTO_REFILL = 20 * 5;
     /** A captain's autocannons are solved this often (ticks), not {@link #AIM_EVERY}: fast enough to stay on a missile. */
     private static final int AUTO_AIM_EVERY = 2;
+    /** A captain's gun bears within this many degrees of its shot: AutoRounds sends such shots off on their exact solution (its ON_SOLUTION). */
+    private static final double CAPTAIN_ON = 10;
     private static final float ARC = 70;
     /** A crewman further than this from their post is put back on it. */
     private static final double OFF_POST = 2;
@@ -95,6 +97,15 @@ public final class BigGuns {
         boolean turret;
         /** A turret gun's last solved bore (world, unit), laid again each tick as the turret turns under it; null: none. */
         org.joml.Vector3d bore;
+        /** The bore solved before {@link #bore}, and the game ticks each was solved on: how fast its aim swings. */
+        org.joml.Vector3d lastBore;
+        long boreAt, lastBoreAt;
+        /** Whether its last solve reached its mark (else it was laid to throw as far as it can, and can't hit). */
+        boolean reaches;
+        /** The highest it is laid (degrees), once its turret is known ({@link #top}); null: not yet. */
+        Float top;
+        /** When {@link #top} may next look for its turret. */
+        long topAt;
 
         Gun(UUID ship, BlockPos mount, Direction along, AirCard card, float restYaw, float pitch, boolean auto) {
             this.auto = auto;
@@ -222,6 +233,52 @@ public final class BigGuns {
     static double turnLeft(BlockPos mount, org.joml.Quaterniondc turret) {
         Gun g = mount == null ? null : guns.get(mount);
         return g == null || g.bore == null || g.gunner == null && !AirshipLink.captained(g.ship) ? Double.NaN : rafasconquest.battle.Ballistics.turretError(turret, g.restYaw, g.bore);
+    }
+
+    /**
+     * How fast (radians a second, right-handed about unit {@code up}) the lead gun on {@code mount}'s solved bore swings
+     * about its turret's up, from its last two solves; 0 with none, or across a jump (a new mark) or a long gap.
+     */
+    static double boreSpin(BlockPos mount, org.joml.Vector3dc up) {
+        Gun g = mount == null ? null : guns.get(mount);
+        if (g == null || g.bore == null || g.lastBore == null) {
+            return 0;
+        }
+        long dt = g.boreAt - g.lastBoreAt;
+        double turned = rafasconquest.battle.Ballistics.turnAbout(up, g.lastBore, g.bore);
+        return dt <= 0 || dt > 2 * AIM_EVERY || Math.abs(turned) > 0.5 ? 0 : turned * 20 / dt;
+    }
+
+    /** Diagnostic: the gun on {@code mount}'s wanted and laid elevation, its highest, and its bore off its turret's {@code up}. */
+    static String aimReport(BlockPos mount, org.joml.Vector3dc up) {
+        Gun g = mount == null ? null : guns.get(mount);
+        if (g == null) {
+            return "no gun";
+        }
+        String off = g.bore == null ? "no bore" : String.format("bore %.0f° off its axis", Math.toDegrees(g.bore.angle(up)));
+        return String.format("pitch wanted %s laid %.0f (top %s), %s", g.want == null ? "-" : String.format("%.0f", g.want[1]), g.pitch,
+                g.top == null ? "card " + g.card.maxElevation : String.format("%.0f", g.top), off);
+    }
+
+    /**
+     * The highest gun {@code g} is laid (degrees): its card's; a Dorsal or Sponson turret's gun as high as Big Cannons'
+     * mount lets it (straight out of a Sponson's side is its zenith: at the card's 60° it could never bear there).
+     */
+    private static float top(ServerLevel level, Gun g) {
+        if (g.top == null && g.turret && level.getGameTime() >= g.topAt) {
+            g.topAt = level.getGameTime() + 20; // its turret not built yet: looked for again in a second, not every tick
+            Boolean turned = AirTurrets.turnedAt(level, g.mount);
+            float most = turned == null ? Float.NaN : CannonLink.maxElevation(level, g.mount);
+            if (turned != null && !Float.isNaN(most)) {
+                // Big Cannons' own limit, which it holds the barrel to whatever we lay: so our laid pitch is the real one
+                g.top = turned ? most : (float) g.card.maxElevation;
+                if (turned) {
+                    RafasConquest.LOGGER.info("[guns] turned turret's {} at {} lays up to {}° ({})", g.auto ? "autocannon" : "cannon",
+                            g.mount.toShortString(), g.top, CannonLink.describe(level, g.mount));
+                }
+            }
+        }
+        return g.top == null ? (float) g.card.maxElevation : g.top;
     }
 
     /** Whether soldier {@code id} works a gun now. */
@@ -438,6 +495,7 @@ public final class BigGuns {
             }
             // a captain's locked ship is led as it moves
             g.want = mark == null ? null : CannonLink.aimAt(level, g.mount, mark, captain ? AirshipLink.aimMotionOf(g.ship) : Vec3.ZERO, false);
+            g.reaches = g.want != null;
             if (g.want == null && captain && mark != null) {
                 g.want = CannonLink.farthestAt(level, g.mount, mark); // past its shot's reach: a captain's laid to throw as near as it can
             }
@@ -447,7 +505,11 @@ public final class BigGuns {
             // Its shot kept as a world bore, read again in the turret's frame each tick as the turret turns toward it.
             org.joml.Quaterniond turn = SableLink.turnAt(level, g.mount);
             if (aimNow) {
+                org.joml.Vector3d was = g.bore;
                 g.bore = g.want == null || turn == null ? null : rafasconquest.battle.Ballistics.mountBore(turn, g.want[0], g.want[1]);
+                g.lastBore = g.bore == null ? null : was;
+                g.lastBoreAt = g.boreAt;
+                g.boreAt = level.getGameTime();
             } else if (g.bore != null && turn != null) {
                 g.want = rafasconquest.battle.Ballistics.mountAngles(turn, g.bore);
             }
@@ -456,7 +518,7 @@ public final class BigGuns {
         if (want == null || !g.turret && Math.abs(net.minecraft.util.Mth.wrapDegrees(want[0] - g.restYaw)) > ARC) {
             return true; // nothing to fire on, out of range, or behind its own ship's side: the gunner waits
         }
-        float wantPitch = (float) Math.max(g.card.minElevation, Math.min(g.card.maxElevation, want[1]));
+        float wantPitch = (float) Math.max(g.card.minElevation, Math.min(top(level, g), want[1]));
         float wasYaw = g.yaw, wasPitch = g.pitch;
         float slew = g.calibre.slew; // the bigger the gun, the slower it is laid (HighFleet's rule)
         if (!g.turret) { // a turret's gun is a barrel: the turret turns it left and right, the gun only lays up and down
@@ -468,8 +530,14 @@ public final class BigGuns {
         }
         boolean laid = Math.abs(net.minecraft.util.Mth.wrapDegrees(want[0] - g.yaw)) <= (g.turret ? TURRET_ON : ON) && Math.abs(want[1] - g.pitch) <= ON;
         g.armed = true;
+        // A captain's gun fires only if it can hit (the user's, 2026-12-04): its shot reaches, its elevation is within what
+        // its mount allows (not down through its own hull), and its barrel is within CAPTAIN_ON of the shot, where
+        // AutoRounds sends the shot off on its exact solution.
+        boolean bears = !captain ? laid : g.reaches && want[1] >= g.card.minElevation && want[1] <= top(level, g)
+                && rafasconquest.battle.Ballistics.mountBore(null, want[0], want[1]).angle(rafasconquest.battle.Ballistics.mountBore(null, g.yaw, g.pitch))
+                <= Math.toRadians(CAPTAIN_ON);
         // a captain's: the main cannons fire while left-click is held, the autocannons while right-click is
-        g.ready = (laid || captain) && g.loaded && g.reload == 0 && !AirshipLink.holdsFire(g.ship, g.auto)
+        g.ready = bears && g.loaded && g.reload == 0 && !AirshipLink.holdsFire(g.ship, g.auto)
                 && (captain || !RecruitsBattle.deploying()); // crews hold fire while the armies deploy
         if (!g.ready) {
             g.held = 0;
