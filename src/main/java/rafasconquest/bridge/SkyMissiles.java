@@ -122,9 +122,7 @@ final class SkyMissiles {
         body.addLinearAndAngularVelocity(want.sub(body.getLinearVelocity(new Vector3d())), spin.sub(body.getAngularVelocity(new Vector3d())));
         SubLevelContainer.getContainer(level).physicsSystem().getPipeline().wakeUp(sub);
         Vector3d base = new Vector3d(middle).fma(-1.6, dir);
-        level.sendParticles(ParticleTypes.FLAME, base.x, base.y, base.z, 4, 0.15, 0.15, 0.15, 0.03);
-        level.sendParticles(ParticleTypes.END_ROD, base.x, base.y, base.z, 2, 0.1, 0.1, 0.1, 0.02);
-        level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, base.x, base.y, base.z, 1, 0.1, 0.1, 0.1, 0.01);
+        LevititeFx.add(level, LevititeFx.EXHAUST, base.x, base.y, base.z, 0.8F);
     }
 
     /** Its end: a blast's flash and sound on its mark (the numbers did the damage), else a puff of smoke. */
@@ -132,10 +130,10 @@ final class SkyMissiles {
         Vector3d at = sub.logicalPose().transformPosition(MissileRacks.middle(sub), new Vector3d());
         double[] mark = marks.get(m);
         if (mark != null && at.distance(mark[0], mark[1], mark[2]) < HIT_NEAR) {
-            level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+            LevititeFx.add(level, LevititeFx.BLAST, at.x, at.y, at.z, 4);
             level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 6, 0.8f);
         } else {
-            level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 8, 0.6, 0.6, 0.6, 0.02);
+            LevititeFx.add(level, LevititeFx.SMOKE, at.x, at.y, at.z, 1.5F);
         }
     }
 }

@@ -19,7 +19,7 @@ import java.util.UUID;
  * The helm's corner monitors: each pilot is sent, every {@link #EVERY} ticks, their own ship and their target's seen
  * from the side ({@link Silhouette}), read from the bodies' real blocks, and how many fires burn aboard.
  */
-final class HelmView {
+public final class HelmView {
     private static final int EVERY = 40;
     /** How far a pilot's monitor looks for a ship to show when theirs fires on none. */
     private static final double NEAREST = 400;
@@ -93,7 +93,7 @@ final class HelmView {
     }
 
     /** What a block shows as: Big Cannons' guns and their charges and shells a magazine, levitite a core, iron armour. */
-    private static int kind(BlockState s) {
+    public static int kind(BlockState s) {
         var key = BuiltInRegistries.BLOCK.getKey(s.getBlock());
         String path = key.getPath();
         if (key.getNamespace().equals("createbigcannons") && (path.contains("cartridge") || path.contains("shell")

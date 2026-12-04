@@ -121,9 +121,15 @@ final class MissileRacks {
     /** As above, a jet with its nose bearing and (hand-built) its own blocks. */
     static void add(ServerLevel level, ServerSubLevel hull, ServerSubLevel body, UUID craft, String key, boolean fighter,
                     double nose, @Nullable List<rafasconquest.style.ShipHulls.Part> parts) {
+        add(level, hull, body, craft, key, fighter, nose, parts, w -> hull.logicalPose().transformPositionInverse(w, new Vector3d()));
+    }
+
+    /** As above, {@code inHullPlot} taking a world point to the hull's plot (a body built after its hull has moved off). */
+    static void add(ServerLevel level, ServerSubLevel hull, ServerSubLevel body, UUID craft, String key, boolean fighter,
+                    double nose, @Nullable List<rafasconquest.style.ShipHulls.Part> parts, java.util.function.UnaryOperator<Vector3d> inHullPlot) {
         Vector3d own = middle(body);
         Vector3d world = body.logicalPose().transformPosition(own, new Vector3d());
-        Vector3d onHull = hull.logicalPose().transformPositionInverse(world, new Vector3d()).sub(min(hull));
+        Vector3d onHull = inHullPlot.apply(world).sub(min(hull));
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
         tag.putString(TAG, key);
         body.setUserDataTag(tag);

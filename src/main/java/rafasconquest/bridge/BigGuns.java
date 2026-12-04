@@ -180,8 +180,27 @@ public final class BigGuns {
         }
         mounts.forEach(m -> share(lead, m));
         g.turret = true;
-        g.gunnerPost = rafasconquest.content.WeaponsConsoleBlock.post(console, state);
-        g.loaderPost = g.gunnerPost.relative(state.getValue(rafasconquest.content.WeaponsConsoleBlock.FACING).getClockWise());
+        // In front of it (the user's, 2026-12-02: never on top): its slope's side if that is free, else the first free
+        // side round it, so a wall, the helm or another console there can't push its men up onto it.
+        net.minecraft.core.Direction looks = state.getValue(rafasconquest.content.WeaponsConsoleBlock.FACING);
+        net.minecraft.core.Direction side = looks.getOpposite();
+        for (net.minecraft.core.Direction d : new net.minecraft.core.Direction[]{looks.getOpposite(), looks.getClockWise(), looks.getCounterClockWise(), looks}) {
+            if (room(level, console.relative(d))) {
+                side = d;
+                break;
+            }
+        }
+        g.gunnerPost = console.relative(side);
+        net.minecraft.core.Direction beside = side.getOpposite().getClockWise(); // his right, looking at the console
+        g.loaderPost = room(level, g.gunnerPost.relative(beside)) ? g.gunnerPost.relative(beside)
+                : room(level, g.gunnerPost.relative(beside.getOpposite())) ? g.gunnerPost.relative(beside.getOpposite()) : g.gunnerPost;
+    }
+
+    /** Whether a man can stand at {@code pos} in a hull's plot: it and the block over it open, a floor under it. */
+    private static boolean room(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()
+                && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()
+                && !level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty();
     }
 
     /** The Weapons Consoles in a hull's plot box, in {@link rafasconquest.style.ShipHulls#CONSOLE_ORDER}: the i-th works its i-th turret. */
@@ -498,11 +517,16 @@ public final class BigGuns {
         Vec3 at = SableLink.outOfPlot(level, Vec3.atBottomCenterOf(post));
         man.setHoldPos(at);
         man.setFollowState(3);
-        if (man.distanceToSqr(at) > OFF_POST * OFF_POST) {
+        // Off their post, or on another floor of it: a Weapons Console's men came aboard two blocks up (RecruitsBattle.deckY),
+        // on the deck over the bridge, and could never walk down to it (the user's, 2026-12-02).
+        if (man.distanceToSqr(at) > OFF_POST * OFF_POST || Math.abs(man.getY() - at.y) > OFF_FLOOR) {
             man.teleportTo(at.x, at.y, at.z);
         }
         return man;
     }
+
+    /** More than this (blocks) above or below their post, a crewman is on another floor: put back on it. */
+    private static final double OFF_FLOOR = 1.2;
 
     /** Autocannon rounds logged so far ({@link #traceRound}): a few, not every shot of a battle. */
     private static int roundsLogged;

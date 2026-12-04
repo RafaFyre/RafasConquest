@@ -2161,6 +2161,7 @@ public final class ConquestNetwork {
                     buf.writeByte(ship.gun());
                     buf.writeByte(ship.berth());
                     buf.writeByte(ship.parked());
+                    buf.writeByte(ship.damage());
                     if (ship.sub() != null) {
                         buf.writeUUID(ship.sub());
                     }
@@ -2182,8 +2183,8 @@ public final class ConquestNetwork {
             if ((flags & 4) == 0) {
                 return null;
             }
-            int sail = buf.readByte(), stripe = buf.readByte(), hull = buf.readByte(), gun = buf.readByte(), berth = buf.readByte(), parked = buf.readByte();
-            return new FormationSnapshot.Ship(sail, stripe, hull, gun, berth, (flags & 8) == 0 ? null : buf.readUUID(), (flags & 64) != 0, parked);
+            int sail = buf.readByte(), stripe = buf.readByte(), hull = buf.readByte(), gun = buf.readByte(), berth = buf.readByte(), parked = buf.readByte(), damage = buf.readByte();
+            return new FormationSnapshot.Ship(sail, stripe, hull, gun, berth, (flags & 8) == 0 ? null : buf.readUUID(), (flags & 64) != 0, parked, damage);
         }
 
         static BattleSnapshot read(FriendlyByteBuf buf) {

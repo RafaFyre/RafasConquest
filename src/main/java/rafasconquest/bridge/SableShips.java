@@ -293,7 +293,38 @@ final class SableShips {
         tag.putDouble("y", sub.logicalPose().position().y() - 1);
         sub.setUserDataTag(tag);
         sub.setName("Ship " + ship.id());
+        lastCentre = centre;
         return sub;
+    }
+
+    /** The block the last {@link #assemble} built about (its parts' frame's 0, 0, 0), for parts of it built later ({@link #assembleAt}). */
+    static BlockPos lastCentre = BlockPos.ZERO;
+
+    /**
+     * One more body of a ship, {@code parts} (in its hull's frame) built about {@code centre} where its hull was built
+     * ({@link #lastCentre} then), after the hull has gone from there; null if it can't be yet (not loaded, or something there).
+     */
+    @org.jetbrains.annotations.Nullable
+    static ServerSubLevel assembleAt(ServerLevel level, BlockPos centre, List<ShipHulls.Part> parts) {
+        List<BlockPos> blocks = new ArrayList<>();
+        for (ShipHulls.Part part : parts) {
+            BlockPos pos = centre.offset(part.x(), part.y(), part.z());
+            if (level.isOutsideBuildHeight(pos) || !loaded(level, pos) || !level.getBlockState(pos).isAir()) {
+                return null;
+            }
+            blocks.add(pos);
+        }
+        if (blocks.isEmpty()) {
+            return null;
+        }
+        for (int i = 0; i < parts.size(); i++) {
+            level.setBlock(blocks.get(i), parts.get(i).state(), Block.UPDATE_CLIENTS);
+        }
+        ServerSubLevel body = SubLevelAssemblyHelper.assembleBlocks(level, blocks.get(0), blocks, BoundingBox3i.from(blocks));
+        if (body == null) {
+            blocks.forEach(pos -> level.removeBlock(pos, false));
+        }
+        return body;
     }
 
     /**

@@ -44,8 +44,6 @@ public final class FarSmoke {
     /** Past this the game drops non-forced particles (LevelRenderer's 32 blocks): ours take over. */
     static final double NEAR = 32;
     private static final int MAX_PUFFS = 8000;
-    /** Glow records a frame (a tracer is 2 x TRACER_DOTS): 3000 tracers, as jets now fire over a thousand at once (2026-11-28). */
-    private static final int MAX_GLOW = 60000;
     /** A far puff is never drawn smaller than this share of its distance, so smoke stays seen far off. */
     private static final float MIN_SHARE = 0.006F;
     /** A far shell's flight, Big Cannons' usual: gravity and drag a tick. shortcut: one shell's numbers for all; send them if shells differ much. */
@@ -59,40 +57,13 @@ public final class FarSmoke {
     private static final int TRACER_TICKS = 80;
     /** Nearer than this Big Cannons draws a tracked tracer itself; past it, ours. */
     private static final double TRACER_NEAR = 48;
-    /** Glowing dots along a tracer's last tick of flight, which read as one streak: a white-hot core in an orange halo. */
-    private static final int TRACER_DOTS = 10;
-    private static final int CORE_HEAD = 0xFFFFF6D0, CORE_TAIL = 0x60FFA040, HALO_HEAD = 0x80FF8A30, HALO_TAIL = 0x00FF3010;
     /** A big shell's glow against a tracer's: HighFleet's shells burn as bigger, brighter heads. */
     private static final float SHELL_GLOW = 2.5F;
-    /**
-     * A fighter's tracer's glow (the user's, 2026-11-26: never seen before): twice an autocannon tracer's, so its bursts,
-     * gone in a dozen ticks at its speed, still show as bright dashes, near and far.
-     */
-    private static final float FIGHTER_TRACER = 2F;
 
-    private static final int EXPLOSION = 0, FLAK = 1, TRAIL = 2, TRACER = 3, MUZZLE = 4;
-    private static final String[][] SETS = {
-            frames("createbigcannons:explosion_smoke", 11),
-            frames("createbigcannons:flak_smoke", 8),
-            frames("minecraft:big_smoke_", 12),
-            {"minecraft:glow"},
-            frames("createbigcannons:cannon_smoke_", 11)}; // Big Cannons' muzzle plume
-
-    private static String[] frames(String prefix, int n) {
-        String[] out = new String[n];
-        for (int i = 0; i < n; i++) {
-            out[i] = prefix + i;
-        }
-        return out;
-    }
-
-    // Puffs, as plain arrays: thousands of them, no object each.
-    private static final float[] px = new float[MAX_PUFFS], py = new float[MAX_PUFFS], pz = new float[MAX_PUFFS];
-    private static final double[] wx = new double[MAX_PUFFS], wy = new double[MAX_PUFFS], wz = new double[MAX_PUFFS];
-    private static final float[] size0 = new float[MAX_PUFFS], size1 = new float[MAX_PUFFS], rise = new float[MAX_PUFFS];
-    private static final int[] age = new int[MAX_PUFFS], life = new int[MAX_PUFFS], set = new int[MAX_PUFFS],
-            colour0 = new int[MAX_PUFFS], colour1 = new int[MAX_PUFFS];
-    private static int puffs;
+    /** Frame sets: Big Cannons' blast, flak and muzzle smoke, plain smoke for trails ({@link Puffs}). */
+    private static final int EXPLOSION = Puffs.EXPLOSION, FLAK = Puffs.FLAK, TRAIL = Puffs.SMOKE, MUZZLE = Puffs.CANNON;
+    /** A puff's drift slowing, as it did here a tick at a time (0.9 of it kept a tick), a second. */
+    private static final float DRIFT_DRAG = (float) (-Math.log(0.9) * 20);
     /** Far shells in flight: x y z, vx vy vz, ticks. */
     private static final List<double[]> SHELLS = new ArrayList<>();
     private static final RandomSource RANDOM = RandomSource.create();
@@ -102,22 +73,77 @@ public final class FarSmoke {
 
     // ---- what makes smoke ----
 
-    /** A Big Cannons blast of {@code radius} at (x, y, z); kind 1 is flak. Ends any far shell there. */
+    /** A Big Cannons blast of {@code radius} at (x, y, z), if past where its own shows; kind 1 is flak. Ends any far shell there. */
     public static void blast(double x, double y, double z, float radius, int kind) {
         SHELLS.removeIf(s -> sq(s[0] - x, s[1] - y, s[2] - z) < 144);
-        if (!far(x, y, z)) {
-            return;
+        if (far(x, y, z)) {
+            blastHere(x, y, z, radius, kind);
         }
+    }
+
+    /** A blast's flash and smoke of {@code radius} at (x, y, z), near or far (one of ours: no vanilla particles show it). */
+    static void blastHere(double x, double y, double z, float radius, int kind) {
         float r = Math.max(1.5F, radius);
         boolean flak = kind == 1;
         int smokeSet = flak ? FLAK : EXPLOSION;
         for (int i = 0; i < 5; i++) { // the flash
-            puff(x, y, z, r * 0.15, smokeSet, r * 0.8F, r * 1.6F, 10 + RANDOM.nextInt(8), 0xFFFFE6A0, 0x00FF7020, 0);
+            puff(x, y, z, r * 0.15, smokeSet, r * 0.8F, r * 1.6F, 10 + RANDOM.nextInt(8), 0xFFFFE6A0, 0x00FF7020, 0, true);
         }
         int n = Math.min(30, 8 + (int) (r * 2));
         for (int i = 0; i < n; i++) {
             puff(x, y, z, r * 0.05, smokeSet, r * 0.6F, r * 2F, 50 + RANDOM.nextInt(40),
-                    flak ? 0xF0383838 : 0xF0A08868, flak ? 0x00202020 : 0x00404040, 0.01F);
+                    flak ? 0xF0383838 : 0xF0A08868, flak ? 0x00202020 : 0x00404040, 0.01F, false);
+        }
+    }
+
+    // ---- the server's Levitite effects (bridge.LevititeFx): in place of vanilla particles, on the GPU ----
+
+    /** Effects the server names: {@code bridge.LevititeFx}'s kinds. */
+    private static final int FX_BLAST = rafasconquest.bridge.LevititeFx.BLAST, FX_SMOKE = rafasconquest.bridge.LevititeFx.SMOKE,
+            FX_FIRE = rafasconquest.bridge.LevititeFx.FIRE, FX_EXHAUST = rafasconquest.bridge.LevititeFx.EXHAUST,
+            FX_FLARE = rafasconquest.bridge.LevititeFx.FLARE, FX_SPARKS = rafasconquest.bridge.LevititeFx.SPARKS,
+            FX_JET_TAIL = rafasconquest.bridge.LevititeFx.JET_TAIL;
+
+    /** This tick's effects from the server, {kind x y z size} each. */
+    public static void effects(float[] rows) {
+        for (int k = 0; k + 4 < rows.length; k += 5) {
+            effect((int) rows[k], rows[k + 1], rows[k + 2], rows[k + 3], rows[k + 4]);
+        }
+    }
+
+    private static void effect(int kind, double x, double y, double z, float size) {
+        switch (kind) {
+            case FX_BLAST -> blastHere(x, y, z, size, 0);
+            case FX_SMOKE -> { // a wisp: a hit jet's, a spent missile's
+                for (int i = 0; i < 2 + (int) size; i++) {
+                    puff(x, y, z, 0.08 * size, TRAIL, 0.8F * size, 2.5F * size, 30 + RANDOM.nextInt(20), 0xC0505050, 0x00404040, 0.01F, false);
+                }
+            }
+            case FX_FIRE -> { // a downed jet burning as it falls: flame and thick smoke
+                puff(x, y, z, 0.05, EXPLOSION, 0.8F, 1.6F, 8 + RANDOM.nextInt(6), 0xFFFFB040, 0x00FF4000, 0.03F, true);
+                puff(x, y, z, 0.05, TRAIL, 1.2F, 3.5F, 40 + RANDOM.nextInt(20), 0xD0262626, 0x00383838, 0.02F, false);
+            }
+            case FX_EXHAUST -> { // a missile's motor: flame, a white-hot spark, a little smoke
+                puff(x, y, z, 0.04, Puffs.FLAME, 0.5F * size, 0.1F, 4 + RANDOM.nextInt(3), 0xFFFFFFFF, 0x00FF9040, 0, true);
+                puff(x, y, z, 0.03, Puffs.SPARK, 0.3F * size, 0.1F, 6 + RANDOM.nextInt(4), 0xFFFFFFFF, 0x00C0E0FF, 0, true);
+                puff(x, y, z, 0.03, TRAIL, 0.4F * size, 1.5F * size, 30 + RANDOM.nextInt(20), 0x90C8C8C8, 0x00A0A0A0, 0.005F, false);
+            }
+            case FX_FLARE -> { // a ship's flares: a shower of sparks and flame below it
+                for (int i = 0; i < 30; i++) {
+                    puff(x, y, z, 0.5, Puffs.SPARK, 0.4F, 0.15F, 20 + RANDOM.nextInt(20), 0xFFFFFFFF, 0x00FFD080, -0.02F, true);
+                }
+                for (int i = 0; i < 15; i++) {
+                    puff(x, y, z, 0.3, Puffs.FLAME, 0.6F, 0.2F, 10 + RANDOM.nextInt(10), 0xFFFFE0A0, 0x00FF6020, 0, true);
+                }
+            }
+            case FX_SPARKS -> { // a round striking: a few bright sparks
+                for (int i = 0; i < 4; i++) {
+                    puff(x, y, z, 0.15, Puffs.SPARK, 0.25F, 0.05F, 4 + RANDOM.nextInt(4), 0xFFFFF0C0, 0x00FFA040, -0.01F, true);
+                }
+            }
+            case FX_JET_TAIL -> puff(x, y, z, 0.03, Puffs.FLAME, 0.4F, 0.1F, 3 + RANDOM.nextInt(3), 0xFFFFFFFF, 0x00FF9040, 0, true);
+            default -> {
+            }
         }
     }
 
@@ -132,86 +158,89 @@ public final class FarSmoke {
     }
 
     /**
-     * This tick's autocannon and machine-gun rounds from the server ({@code bridge.AutoRounds}: ours, not Big Cannons'
-     * entities): each fired flown here as a tracer streak, near or far; each ended taken out where it ended, a flak burst
-     * drawn as one ({@code fired} {x y z vx vy vz}, {@code ended} {x y z kind} each).
+     * This tick's autocannon rounds and heavy-cannon shells from the server ({@code bridge.AutoRounds}: ours, not Big
+     * Cannons' entities): each fired flown on the GPU as a streak ({@link RoundStreaks}), near or far; each ended taken
+     * out by its id, a flak burst drawn as one ({@code fired} {x y z vx vy vz kind id gravity drag life}, {@code ended}
+     * {x y z kind id} each). The server strikes far ships and blocks for them: no checks here.
      */
     public static void rounds(float[] fired, float[] ended) {
-        for (int k = 0; k + 6 < fired.length; k += 7) {
-            shell(fired[k], fired[k + 1], fired[k + 2], fired[k + 3], fired[k + 4], fired[k + 5], true);
-            double[] s = SHELLS.get(SHELLS.size() - 1);
+        int fw = rafasconquest.bridge.AutoRounds.FIRED_WIDTH, ew = rafasconquest.bridge.AutoRounds.ENDED_WIDTH;
+        for (int k = 0; k + fw <= fired.length; k += fw) {
             float kind = fired[k + 6]; // bridge.AutoRounds: 1 a fighter's, 2 a big shell, 3 a captain's round
-            if (kind == 1) {
-                s[7] = FIGHTER_TRACER; // a fighter's: its own, bigger glow
-                s[10] = rafasconquest.battle.RoundFlight.FIGHTER_LIFE; // it burns as long as the server flies it
-            } else if (kind >= 2) { // flown without drag, as far as the server flies it: its end news takes it out
-                s[7] = kind == 2 ? SHELL_GLOW : 1;
-                s[8] = kind == 2 ? GRAVITY : TRACER_GRAVITY;
-                s[9] = 0;
-                s[10] = SHELL_TICKS;
-            }
+            RoundStreaks.fire((int) fired[k + 7], fired[k], fired[k + 1], fired[k + 2], fired[k + 3], fired[k + 4], fired[k + 5],
+                    fired[k + 8], fired[k + 9], (int) fired[k + 10], kind == 2 ? SHELL_GLOW : 1,
+                    kind == 2 ? RoundStreaks.HEAVY_WIDTH : RoundStreaks.AUTO_WIDTH, // a fighter's too (the user's, 2026-12-02)
+                    kind == 2 ? RoundStreaks.RED_EDGE : RoundStreaks.YELLOW_EDGE);
+            muzzle(fired[k], fired[k + 1], fired[k + 2], fired[k + 3], fired[k + 4], fired[k + 5], false);
         }
-        for (int k = 0; k + 3 < ended.length; k += 4) {
+        for (int k = 0; k + ew <= ended.length; k += ew) {
             double x = ended[k], y = ended[k + 1], z = ended[k + 2];
-            double[] nearest = null;
-            double best = Double.MAX_VALUE;
-            for (double[] s : SHELLS) {
-                // Within a tick and a half of its flight: a 20 b/t captain's round is a tick off the server's by 20 blocks.
-                double d = sq(s[0] - x, s[1] - y, s[2] - z), reach = Math.max(ROUND_END_REACH, 1.5 * Math.sqrt(sq(s[3], s[4], s[5])));
-                if (s[7] > 0 && d < best && d < reach * reach) {
-                    best = d;
-                    nearest = s;
-                }
-            }
-            SHELLS.remove(nearest);
+            boolean burning = RoundStreaks.end((int) ended[k + 4]);
             if (ended[k + 3] == 1) {
                 blast(x, y, z, 1.5F, 1); // flak
             } else if (ended[k + 3] == 3) { // a big shell burst on what it struck
-                if (nearest != null) { // none: its copy already burst on a far ship drawn in its way
+                if (burning) {
                     blast(x, y, z, 1.5F, 1);
                 }
                 LevititeSounds.shellHit(x, y, z);
             } else if (ended[k + 3] == 0) {
-                if (nearest != null) {
+                if (burning) {
                     blast(x, y, z, 1.5F, 1); // past Big Cannons' own sparks: the round bursts on what it struck
                 }
                 LevititeSounds.ricochet(x, y, z); // an autocannon round struck something
+            } else if (ended[k + 3] == 4) { // an autocannon round struck a sprite hull: gone, a small GPU burst
+                if (burning) {
+                    hit(x, y, z);
+                }
+                LevititeSounds.ricochet(x, y, z);
+            } else if (ended[k + 3] == 5) { // a big shell struck a sprite hull
+                if (burning) {
+                    blastHere(x, y, z, 2.5F, 0);
+                }
+                LevititeSounds.shellHit(x, y, z);
             }
         }
     }
 
-    /** How far (blocks) from where the server says a round ended this client's copy of it may be, to be taken out. */
-    private static final double ROUND_END_REACH = 8;
+    /** A round's burst on a hull: one flash and two wisps, three GPU puffs (thousands of hits a second stay cheap). */
+    static void hit(double x, double y, double z) {
+        puff(x, y, z, 0.2, EXPLOSION, 1.2F, 2.4F, 8 + RANDOM.nextInt(4), 0xFFFFE6A0, 0x00FF7020, 0, true);
+        for (int i = 0; i < 2; i++) {
+            puff(x, y, z, 0.08, EXPLOSION, 0.9F, 2.2F, 30 + RANDOM.nextInt(20), 0xE0A08868, 0x00404040, 0.01F, false);
+        }
+    }
 
     /**
      * A gun's flash and smoke as it fires from (x, y, z) along (dx, dy, dz), if past where Big Cannons' own plume shows:
      * a big gun's (a Big Cannon's), or an autocannon's, smaller.
      */
     static void muzzle(double x, double y, double z, double dx, double dy, double dz, boolean big) {
+        if (far(x, y, z)) {
+            muzzleHere(x, y, z, dx, dy, dz, big);
+        }
+    }
+
+    /** A gun's flash and smoke, near or far: a far airship's gun (no Big Cannons plume shows it). */
+    static void muzzleHere(double x, double y, double z, double dx, double dy, double dz, boolean big) {
         double length = Math.sqrt(sq(dx, dy, dz));
-        if (length < 1e-6 || !far(x, y, z)) {
+        if (length < 1e-6) {
             return;
         }
         float r = big ? 1.5F : 0.6F;
         for (int i = 0; i < (big ? 3 : 1); i++) { // the flash
-            puff(x, y, z, 0.05, MUZZLE, r, r * 1.8F, 4 + RANDOM.nextInt(3), 0xFFFFFFF0, 0x00FF9040, 0); // its plume's white-hot to orange
+            puff(x, y, z, 0.05, MUZZLE, r, r * 1.8F, 4 + RANDOM.nextInt(3), 0xFFFFFFF0, 0x00FF9040, 0, true); // its plume's white-hot to orange
         }
         for (int i = 0; i < (big ? 8 : 2); i++) { // smoke blown out the muzzle, slowing as it spreads
             double speed = (big ? 0.6 : 0.3) * (0.3 + RANDOM.nextDouble());
-            puff(x, y, z, 0.03, MUZZLE, r * 0.6F, r * 2.5F, 30 + RANDOM.nextInt(30), 0xD0C8B8A8, 0x00808080, 0.005F); // then its grey
-            int last = puffs - 1;
-            if (last >= 0 && age[last] == 0 && set[last] == MUZZLE) {
-                px[last] += (float) (dx / length * speed);
-                py[last] += (float) (dy / length * speed);
-                pz[last] += (float) (dz / length * speed);
-            }
+            puff(x, y, z, 0.03, dx / length * speed, dy / length * speed, dz / length * speed, MUZZLE, r * 0.6F, r * 2.5F,
+                    30 + RANDOM.nextInt(30), 0xD0C8B8A8, 0x00808080, 0.005F, false); // then its grey
         }
     }
 
     /** One trail puff at (x, y, z), if it is past where Big Cannons' own trail shows. */
     static void trail(double x, double y, double z) {
         if (far(x, y, z)) {
-            puff(x, y, z, 0.02, TRAIL, 1.2F, 3F, 40, 0xA0C8C8C8, 0x00A0A0A0, 0.01F);
+            puff(x, y, z, 0.02, TRAIL, 1.2F, 3F, 40, 0xA0C8C8C8, 0x00A0A0A0, 0.01F, false);
         }
     }
 
@@ -234,30 +263,62 @@ public final class FarSmoke {
         for (int k = 0; k < n; k++) {
             double t = k / (double) n;
             puff(x0 + dx * t, y0 + dy * t, z0 + dz * t, 0.004, TRAIL, 0.5F * width, 2.2F * width, ticks - RANDOM.nextInt(8),
-                    0xC0F4F6FA, 0x00E4E8EE, 0.002F);
+                    0xC0F4F6FA, 0x00E4E8EE, 0.002F, false);
         }
     }
 
-    private static void puff(double x, double y, double z, double spread, int s, float from, float to, int ticks, int c0, int c1, float up) {
-        if (puffs >= MAX_PUFFS) {
-            return;
+    /** Most fires a damaged ship burns, at its biggest craters. */
+    private static final int MAX_FIRES = 4;
+    /** About one smoke puff each fire every this many ticks, by damage stage: thicker as it gets worse. */
+    private static final int[] SMOKE_EVERY = {0, 6, 4, 2};
+
+    /**
+     * Damaged battle ships burn (the user's lightweight damage, 2026-12-02): fire and dark smoke at their biggest craters
+     * (one more fire a stage, at most {@link #MAX_FIRES}), real or far, as the ship is drawn this frame. The smoke hangs
+     * where it rose, so a ship under way trails it.
+     * shortcut: placed by heading only, not the deck's tilt; a few blocks off on a ship rolling hard.
+     */
+    private static void burning() {
+        for (DistantShips.Far ship : DistantArmyRenderer.shipsThisFrame) {
+            int stage = Math.min(ship.damage(), SMOKE_EVERY.length - 1);
+            if (stage <= 0) {
+                continue;
+            }
+            List<double[]> craters = ship.craters();
+            double sin = Math.sin(ship.yaw()), cos = Math.cos(ship.yaw());
+            double keel = ship.keelY() + ship.lift();
+            int fires = Math.min(Math.min(stage + 1, MAX_FIRES), craters.size());
+            for (int k = 0; k < fires; k++) {
+                if (RANDOM.nextInt(SMOKE_EVERY[stage]) != 0) {
+                    continue;
+                }
+                double[] c = craters.get(k);
+                // Out of its frame as Quaterniond.rotationY turns it: +z toward +x.
+                fire(ship.x() + c[0] * cos + c[2] * sin, keel + c[1] + 0.5, ship.z() - c[0] * sin + c[2] * cos, stage);
+            }
         }
-        int i = puffs++;
-        wx[i] = x;
-        wy[i] = y;
-        wz[i] = z;
-        // Its drift a tick, kept in px/py/pz until it moves (see tick).
-        px[i] = (float) (RANDOM.nextGaussian() * spread);
-        py[i] = (float) (RANDOM.nextGaussian() * spread);
-        pz[i] = (float) (RANDOM.nextGaussian() * spread);
-        size0[i] = from;
-        size1[i] = to;
-        rise[i] = up;
-        age[i] = 0;
-        life[i] = ticks;
-        set[i] = s;
-        colour0[i] = c0;
-        colour1[i] = c1;
+    }
+
+    /** One flicker of flame and a dark smoke puff at (x, y, z), the smoke the bigger the worse the {@code stage}: a ship's fire, or a wreck's. */
+    static void fire(double x, double y, double z, int stage) {
+        puff(x, y, z, 0.02, EXPLOSION, 0.8F, 1.6F, 8 + RANDOM.nextInt(6), 0xFFFFB040, 0x00FF4000, 0.03F, true); // flame
+        puff(x, y + 0.5, z, 0.03, TRAIL, 1.5F, 4F + stage, 60 + RANDOM.nextInt(30), 0xD0262626, 0x00383838, 0.04F, false); // smoke
+    }
+
+    private static void puff(double x, double y, double z, double spread, int s, float from, float to, int ticks, int c0, int c1, float up, boolean glow) {
+        puff(x, y, z, spread, 0, 0, 0, s, from, to, ticks, c0, c1, up, glow);
+    }
+
+    /**
+     * A puff at (x, y, z) blown (vx, vy, vz) blocks a tick plus a random {@code spread}, in frame set {@code s}, growing
+     * {@code from} to {@code to} over {@code ticks}, coloured {@code c0} to {@code c1}, rising toward {@code up} blocks a
+     * tick a tick as it did here; a {@code glow} is added on, full bright. On the GPU ({@link Puffs}), written once.
+     */
+    private static void puff(double x, double y, double z, double spread, double vx, double vy, double vz, int s, float from, float to,
+                             int ticks, int c0, int c1, float up, boolean glow) {
+        double bx = vx + RANDOM.nextGaussian() * spread, by = vy + RANDOM.nextGaussian() * spread, bz = vz + RANDOM.nextGaussian() * spread;
+        // Its rise as it was stepped here: added each tick to a drift keeping 0.9 of itself, so it settles at 10x a tick.
+        Puffs.puff(x, y, z, bx * 20, by * 20, bz * 20, ticks / 20F, from, to, up * 200, DRIFT_DRAG, s, glow ? Puffs.GLOW : 0, c0, c1);
     }
 
     private static boolean far(double x, double y, double z) {
@@ -269,28 +330,19 @@ public final class FarSmoke {
         return x * x + y * y + z * z;
     }
 
-    /** Each client tick: puffs drift and fade, far shells fly on, tracked big shells leave their trail. */
+    /** Each client tick: the GPU's clocks on, far shells fly on, tracked big shells leave their trail. */
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.isPaused()) {
             if (mc.level == null) {
-                puffs = 0;
+                Puffs.forget();
                 SHELLS.clear();
             }
             return;
         }
-        for (int i = 0; i < puffs; i++) {
-            if (++age[i] >= life[i]) {
-                swapOut(i--);
-                continue;
-            }
-            wx[i] += px[i];
-            wy[i] += py[i];
-            wz[i] += pz[i];
-            px[i] *= 0.9F;
-            py[i] = py[i] * 0.9F + rise[i];
-            pz[i] *= 0.9F;
-        }
+        RoundStreaks.tick();
+        Puffs.tick();
+        burning();
         hulls(mc.gameRenderer.getMainCamera().getPosition());
         List<Vec3> bursts = new ArrayList<>();
         SHELLS.removeIf(s -> {
@@ -404,127 +456,49 @@ public final class FarSmoke {
         return best;
     }
 
-    private static void swapOut(int i) {
-        int last = --puffs;
-        px[i] = px[last];
-        py[i] = py[last];
-        pz[i] = pz[last];
-        wx[i] = wx[last];
-        wy[i] = wy[last];
-        wz[i] = wz[last];
-        size0[i] = size0[last];
-        size1[i] = size1[last];
-        rise[i] = rise[last];
-        age[i] = age[last];
-        life[i] = life[last];
-        set[i] = set[last];
-        colour0[i] = colour0[last];
-        colour1[i] = colour1[last];
-    }
-
     // ---- drawing ----
-
-    /** A puff's record: x y z from the camera, size, its frame's u0 v0 u1 v1, colour (r g b a, a byte each). */
-    private static final int INSTANCE_BYTES = 40;
-    private static ByteBuffer instances;
-    private static int program = -1, vao, instanceBuffer, mvp, right, up, atlasUniform, soft;
-    private static boolean usable = true;
 
     public static void render(PoseStack pose, Camera camera, float partialTick) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !ready()) {
+        if (mc.level == null) {
             return;
         }
-        TextureAtlas atlas = (TextureAtlas) mc.getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES);
-        TextureAtlasSprite[][] sprites = new TextureAtlasSprite[SETS.length][];
-        for (int s = 0; s < SETS.length; s++) { // looked up each frame: a resource reload moves them
-            List<TextureAtlasSprite> found = new ArrayList<>();
-            for (String name : SETS[s]) {
-                TextureAtlasSprite sprite = atlas.getSprite(ResourceLocation.parse(name));
-                if (!sprite.contents().name().equals(MissingTextureAtlasSprite.getLocation())) {
-                    found.add(sprite);
-                }
-            }
-            sprites[s] = found.toArray(new TextureAtlasSprite[0]);
-        }
         Vec3 eye = camera.getPosition();
-        if (instances == null) {
-            instances = MemoryUtil.memAlloc(Math.max(MAX_PUFFS, MAX_GLOW) * INSTANCE_BYTES);
-        }
-        int n = 0;
-        for (int i = 0; i < puffs; i++) {
-            TextureAtlasSprite[] frames = sprites[set[i]];
-            if (frames.length == 0) {
-                continue;
-            }
-            float t = Math.min(1, (age[i] + partialTick) / life[i]);
-            float x = (float) (wx[i] + px[i] * partialTick - eye.x);
-            float y = (float) (wy[i] + py[i] * partialTick - eye.y);
-            float z = (float) (wz[i] + pz[i] * partialTick - eye.z);
-            float size = Math.max(size0[i] + (size1[i] - size0[i]) * t, (float) Math.sqrt(x * x + y * y + z * z) * MIN_SHARE);
-            TextureAtlasSprite f = frames[Math.min(frames.length - 1, (int) (t * frames.length))];
-            int at = n * INSTANCE_BYTES;
-            instances.putFloat(at, x).putFloat(at + 4, y).putFloat(at + 8, z).putFloat(at + 12, size);
-            instances.putFloat(at + 16, f.getU0()).putFloat(at + 20, f.getV0()).putFloat(at + 24, f.getU1()).putFloat(at + 28, f.getV1());
-            instances.putInt(at + 32, rgba(colour0[i], colour1[i], t));
-            n++;
-        }
-        if (n > 0) {
-            draw(pose.last().pose(), camera, atlas.getId(), n, false);
-        }
-        // The glow (HighFleet's, the user's 2026-11-26): tracers and big shells as white-hot cores in orange halos, added
-        // onto what is behind them so they burn, and the nearest light the hulls about them (RoundLights, Veil).
-        int g = 0;
-        List<double[]> heads = new ArrayList<>();
-        for (int k = SHELLS.size() - 1; k >= 0; k--) { // newest first: past the budget, the oldest go unseen, not fresh bursts
-            double[] s = SHELLS.get(k);
-            if (g + 2 * TRACER_DOTS <= MAX_GLOW) {
-                double x = s[0] + s[3] * partialTick, y = s[1] + s[4] * partialTick, z = s[2] + s[5] * partialTick;
-                float scale = s[7] > 0 ? (float) s[7] : SHELL_GLOW; // a tracer's own scale (1, a fighter's bigger)
-                g = streak(g, eye, x, y, z, s[3], s[4], s[5], scale);
-                heads.add(new double[]{x, y, z, scale});
-            }
+        Puffs.render(pose.last().pose(), camera, partialTick); // every puff: smoke, flashes, flames, sparks
+        // The glow (HighFleet's, the user's 2026-11-26): tracers, shells, missiles and jets as white-hot cores in orange
+        // halos, added onto what is behind them so they burn; every halo is worked out on the GPU (RoundStreaks). The
+        // server's rounds fly there too; the rest are handed over here, one record each.
+        for (double[] s : SHELLS) {
+            boolean tracer = s[7] > 0;
+            RoundStreaks.glow(s[0] + s[3] * partialTick, s[1] + s[4] * partialTick, s[2] + s[5] * partialTick, s[3], s[4], s[5],
+                    tracer ? 1 : SHELL_GLOW, tracer ? RoundStreaks.AUTO_WIDTH : RoundStreaks.HEAVY_WIDTH,
+                    tracer ? RoundStreaks.YELLOW_EDGE : RoundStreaks.RED_EDGE);
         }
         for (Entity e : mc.level.entitiesForRendering()) {
             boolean tracer = e.distanceToSqr(eye) > TRACER_NEAR * TRACER_NEAR && tracer(e);
-            if (g + 2 * TRACER_DOTS <= MAX_GLOW && (tracer || bigShell(e))) {
+            if (tracer || bigShell(e)) {
                 Vec3 v = e.getDeltaMovement();
                 Vec3 p = e.getPosition(partialTick);
-                float scale = tracer ? 1 : SHELL_GLOW;
-                g = streak(g, eye, p.x, p.y, p.z, v.x, v.y, v.z, scale);
-                heads.add(new double[]{p.x, p.y, p.z, scale});
+                RoundStreaks.glow(p.x, p.y, p.z, v.x, v.y, v.z, tracer ? 1 : SHELL_GLOW, tracer ? RoundStreaks.AUTO_WIDTH : RoundStreaks.HEAVY_WIDTH,
+                        tracer ? RoundStreaks.YELLOW_EDGE : RoundStreaks.RED_EDGE);
             }
         }
         LevititeCues.glowMissiles(partialTick);
         SkyFigures.glowJets(partialTick);
-        for (double[] s : SPRITE_SHELLS) {
-            if (g + 2 * TRACER_DOTS <= MAX_GLOW) {
-                g = streak(g, eye, s[0], s[1], s[2], s[3], s[4], s[5], (float) s[6]);
-                heads.add(new double[]{s[0], s[1], s[2], s[6]});
-            }
-        }
-        SPRITE_SHELLS.clear();
-        if (g > 0) {
-            draw(pose.last().pose(), camera, atlas.getId(), g, true);
-        }
-        heads.addAll(Thrusters.takeLights());
-        RoundLights.update(eye, heads);
+        RoundStreaks.render(pose.last().pose(), camera, partialTick);
     }
-
-    /** Far airships' sprite shells this frame ({@link ArrowVolleys#shells}), {x y z vx vy vz} each, glowing with the rest. */
-    private static final List<double[]> SPRITE_SHELLS = new ArrayList<>();
 
     /** A far airship's sprite shell at (x, y, z) moving (vx, vy, vz) a tick: glows as a real one, drawn this frame or the next. */
     static void glowShell(double x, double y, double z, double vx, double vy, double vz) {
-        glow(x, y, z, vx, vy, vz, SHELL_GLOW);
+        RoundStreaks.glow(x, y, z, vx, vy, vz, SHELL_GLOW, RoundStreaks.HEAVY_WIDTH, RoundStreaks.RED_EDGE);
     }
 
     /** A missile's glow (the user's, 2026-11-26: its glow is its look): a big shell's, bigger, its sprite near and far. */
     private static final float MISSILE_GLOW = 4.5F;
 
-    /** A missile at (x, y, z) moving (vx, vy, vz) a tick: burns as {@link #glowShell}, at {@link #MISSILE_GLOW}. */
+    /** A missile at (x, y, z) moving (vx, vy, vz) a tick: burns as {@link #glowShell}, at {@link #MISSILE_GLOW}, no edge. */
     static void glowMissile(double x, double y, double z, double vx, double vy, double vz) {
-        glow(x, y, z, vx, vy, vz, MISSILE_GLOW);
+        RoundStreaks.glow(x, y, z, vx, vy, vz, MISSILE_GLOW, 1, RoundStreaks.NO_EDGE);
     }
 
     /** A jet engine's glow: a missile's, smaller, its streak {@link #JET_TAIL} blocks back. shortcut: guesses, tune in game. */
@@ -533,13 +507,7 @@ public final class FarSmoke {
 
     /** A fighter's tail at (x, y, z), its bow along unit (bx, by, bz): its engine burns there, streaking back as a missile's. */
     static void glowJet(double x, double y, double z, double bx, double by, double bz) {
-        glow(x, y, z, bx * JET_TAIL, by * JET_TAIL, bz * JET_TAIL, JET_GLOW);
-    }
-
-    private static void glow(double x, double y, double z, double vx, double vy, double vz, float scale) {
-        if (SPRITE_SHELLS.size() < MAX_GLOW / (2 * TRACER_DOTS)) {
-            SPRITE_SHELLS.add(new double[]{x, y, z, vx, vy, vz, scale});
-        }
+        RoundStreaks.glow(x, y, z, bx * JET_TAIL, by * JET_TAIL, bz * JET_TAIL, JET_GLOW, 1, RoundStreaks.NO_EDGE);
     }
 
     /** Whether {@code e} is a Big Cannons shell (no autocannon round: those are ours, AutoRounds). */
@@ -549,30 +517,6 @@ public final class FarSmoke {
         }
         ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(e.getType());
         return id.getNamespace().equals("createbigcannons") && !id.getPath().contains("autocannon");
-    }
-
-    /**
-     * A tracer (a shell at {@code scale}) at (x, y, z) moving (vx, vy, vz) a tick, as {@link #TRACER_DOTS} soft dots
-     * back along its last tick, each a halo and a core, bright at its head and fading to its tail, put in from glow
-     * record {@code n}; the next free record.
-     */
-    private static int streak(int n, Vec3 eye, double x, double y, double z, double vx, double vy, double vz, float scale) {
-        for (int d = 0; d < TRACER_DOTS; d++) {
-            float t = d / (float) TRACER_DOTS;
-            float dx = (float) (x - vx * t - eye.x), dy = (float) (y - vy * t - eye.y), dz = (float) (z - vz * t - eye.z);
-            float far = (float) Math.sqrt(dx * dx + dy * dy + dz * dz) * MIN_SHARE;
-            n = glowDot(n, dx, dy, dz, Math.max(1.4F * scale * (1 - t * 0.6F), far * 1.5F), rgba(HALO_HEAD, HALO_TAIL, t));
-            n = glowDot(n, dx, dy, dz, Math.max(0.3F * scale * (1 - t * 0.5F), far * 0.5F), rgba(CORE_HEAD, CORE_TAIL, t));
-        }
-        return n;
-    }
-
-    private static int glowDot(int n, float x, float y, float z, float size, int colour) {
-        int at = n * INSTANCE_BYTES;
-        instances.putFloat(at, x).putFloat(at + 4, y).putFloat(at + 8, z).putFloat(at + 12, size);
-        instances.putFloat(at + 16, 0).putFloat(at + 20, 0).putFloat(at + 24, 0).putFloat(at + 28, 0); // soft: no frame
-        instances.putInt(at + 32, colour);
-        return n + 1;
     }
 
     private static boolean tracerBroken;
@@ -589,162 +533,4 @@ public final class FarSmoke {
             return false;
         }
     }
-
-    /** {@code a} to {@code b} (both ARGB) at {@code t}, as r g b a bytes for the shader. */
-    static int rgba(int a, int b, float t) {
-        int out = 0;
-        for (int shift : new int[]{16, 8, 0, 24}) { // r, g, b, a
-            int ca = a >>> shift & 255, cb = b >>> shift & 255;
-            out = out << 8 | Math.round(ca + (cb - ca) * t);
-        }
-        return out;
-    }
-
-    /** Draws {@code count} records: smoke over what is behind it, or {@code glow}, soft round dots added onto it. */
-    private static void draw(Matrix4f pose, Camera camera, int texture, int count, boolean glow) {
-        int oldProgram = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM);
-        int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
-        int oldBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
-        int oldActive = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        int oldTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
-        int oldSampler = GL11.glGetInteger(GL33.GL_SAMPLER_BINDING);
-        GL33.glBindSampler(0, 0);
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableCull();
-        RenderSystem.enableBlend();
-        if (glow) {
-            RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE); // added: light, not paint
-        } else {
-            RenderSystem.defaultBlendFunc();
-        }
-        RenderSystem.depthMask(false); // smoke is see-through: it mustn't hide what is drawn after it
-        GlStateManager._glUseProgram(program);
-        GL20.glUniform1i(soft, glow ? 1 : 0);
-        Matrix4f m = new Matrix4f(RenderSystem.getProjectionMatrix()).mul(RenderSystem.getModelViewMatrix()).mul(pose);
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer values = stack.mallocFloat(16);
-            m.get(values);
-            GL20.glUniformMatrix4fv(mvp, false, values);
-        }
-        Vector3f left = camera.getLeftVector(), upward = camera.getUpVector();
-        GL20.glUniform3f(right, -left.x, -left.y, -left.z);
-        GL20.glUniform3f(up, upward.x, upward.y, upward.z);
-        GL20.glUniform1i(atlasUniform, 0);
-        GlStateManager._glBindVertexArray(vao);
-        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, instanceBuffer);
-        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, instances.limit(count * INSTANCE_BYTES), GL15.GL_STREAM_DRAW);
-        instances.clear();
-        GL31.glDrawArraysInstanced(GL11.GL_TRIANGLES, 0, 6, count);
-        GlStateManager._glUseProgram(oldProgram);
-        GlStateManager._glBindVertexArray(oldVao);
-        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, oldBuffer);
-        BufferUploader.invalidate();
-        GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture);
-        GL33.glBindSampler(0, oldSampler);
-        GL13.glActiveTexture(oldActive);
-        RenderSystem.depthMask(true);
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
-        RenderSystem.enableCull();
-    }
-
-    private static boolean ready() {
-        if (program >= 0) {
-            return true;
-        }
-        if (!usable || !FigureBatches.ready()) { // it checks the card can instance
-            usable = false;
-            return false;
-        }
-        int vs = FigureBatches.shader(GL20.GL_VERTEX_SHADER, VERTEX);
-        int fs = FigureBatches.shader(GL20.GL_FRAGMENT_SHADER, FRAGMENT);
-        if (vs < 0 || fs < 0) {
-            usable = false;
-            return false;
-        }
-        int p = GL20.glCreateProgram();
-        GL20.glAttachShader(p, vs);
-        GL20.glAttachShader(p, fs);
-        String[] names = {"Corner", "PosSize", "Uv", "Colour"};
-        for (int a = 0; a < names.length; a++) {
-            GL20.glBindAttribLocation(p, a, names[a]);
-        }
-        GL20.glLinkProgram(p);
-        GL20.glDeleteShader(vs);
-        GL20.glDeleteShader(fs);
-        if (GL20.glGetProgrami(p, GL20.GL_LINK_STATUS) == GL11.GL_FALSE) {
-            RafasConquest.LOGGER.error("[smoke] shader didn't link: {}", GL20.glGetProgramInfoLog(p));
-            GL20.glDeleteProgram(p);
-            usable = false;
-            return false;
-        }
-        mvp = GL20.glGetUniformLocation(p, "Mvp");
-        right = GL20.glGetUniformLocation(p, "Right");
-        up = GL20.glGetUniformLocation(p, "Up");
-        atlasUniform = GL20.glGetUniformLocation(p, "Atlas");
-        soft = GL20.glGetUniformLocation(p, "Soft");
-        int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
-        int oldBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);
-        vao = GlStateManager._glGenVertexArrays();
-        GlStateManager._glBindVertexArray(vao);
-        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, GlStateManager._glGenBuffers());
-        float[] corners = {-0.5F, -0.5F, 0.5F, -0.5F, 0.5F, 0.5F, -0.5F, -0.5F, 0.5F, 0.5F, -0.5F, 0.5F};
-        ByteBuffer data = MemoryUtil.memAlloc(corners.length * 4);
-        data.asFloatBuffer().put(corners);
-        GL15.glBufferData(GL15.GL_ARRAY_BUFFER, data, GL15.GL_STATIC_DRAW);
-        MemoryUtil.memFree(data);
-        FigureBatches.floats(0, 2, 8, 0, false);
-        instanceBuffer = GlStateManager._glGenBuffers();
-        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, instanceBuffer);
-        FigureBatches.floats(1, 4, INSTANCE_BYTES, 0, true);
-        FigureBatches.floats(2, 4, INSTANCE_BYTES, 16, true);
-        FigureBatches.ints(3, 1, INSTANCE_BYTES, 32, true);
-        GlStateManager._glBindVertexArray(oldVao);
-        GlStateManager._glBindBuffer(GL15.GL_ARRAY_BUFFER, oldBuffer);
-        BufferUploader.invalidate();
-        program = p;
-        RafasConquest.LOGGER.info("[smoke] drawing far Big Cannons smoke instanced");
-        return true;
-    }
-
-    // shortcut: unlit and unfogged; tint by the sky's light if far smoke glows at night.
-    private static final String VERTEX = """
-            #version 150
-            in vec2 Corner;
-            in vec4 PosSize;
-            in vec4 Uv;
-            in uint Colour;
-            uniform mat4 Mvp;
-            uniform vec3 Right;
-            uniform vec3 Up;
-            out vec2 uv;
-            out vec4 tint;
-            out vec2 corner;
-            void main() {
-                corner = Corner;
-                vec3 p = PosSize.xyz + (Right * Corner.x + Up * Corner.y) * PosSize.w;
-                gl_Position = Mvp * vec4(p, 1.0);
-                uv = vec2(mix(Uv.x, Uv.z, Corner.x + 0.5), mix(Uv.w, Uv.y, Corner.y + 0.5));
-                tint = vec4(float((Colour >> 24) & 255u), float((Colour >> 16) & 255u), float((Colour >> 8) & 255u), float(Colour & 255u)) / 255.0;
-            }
-            """;
-    private static final String FRAGMENT = """
-            #version 150
-            uniform sampler2D Atlas;
-            uniform int Soft;
-            in vec2 uv;
-            in vec4 tint;
-            in vec2 corner;
-            out vec4 fragColor;
-            void main() {
-                // A glow dot: no frame, a round falloff, brightest at its middle (a bloom's halo).
-                vec4 c = Soft == 1 ? vec4(tint.rgb, tint.a * exp(-dot(corner, corner) * 16.0)) : texture(Atlas, uv) * tint;
-                if (c.a < 0.01) {
-                    discard;
-                }
-                fragColor = c;
-            }
-            """;
 }

@@ -145,13 +145,22 @@ final class AirTurrets {
      */
     static Turret add(ServerLevel level, ServerSubLevel hull, ServerSubLevel body, String key, double restYaw, double turnDegrees,
                       @Nullable Quaterniond base, int lift) {
+        return add(level, hull, body, key, restYaw, turnDegrees, base, lift, w -> hull.logicalPose().transformPositionInverse(w, new Vector3d()));
+    }
+
+    /**
+     * As above, for a turret built after its hull has moved off where both were built (BattleShips' turrets a few a tick):
+     * {@code inHullPlot} takes a point where it was built (world) to where that lies in its hull's plot, as built.
+     */
+    static Turret add(ServerLevel level, ServerSubLevel hull, ServerSubLevel body, String key, double restYaw, double turnDegrees,
+                      @Nullable Quaterniond base, int lift, java.util.function.UnaryOperator<Vector3d> inHullPlot) {
         Vector3d own = pivot(level, body);
         Vector3d world = body.logicalPose().transformPosition(own, new Vector3d());
         if (base != null) {
             Vector3d marker = world.add(0, 0.5 - lift, 0); // its marker's middle, where it was built on its hull
             world = marker.add(base.transform(new Vector3d(0, -0.5, 0)));
         }
-        Vector3d onHull = hull.logicalPose().transformPositionInverse(world, new Vector3d()).sub(min(hull));
+        Vector3d onHull = inHullPlot.apply(world).sub(min(hull));
         Turret t = new Turret(hull.getUniqueId(), key, restYaw, Math.toRadians(turnDegrees), onHull, own.sub(min(body), new Vector3d()), body.getUniqueId(), base);
         t.minSelf0 = min(body);
         t.minHull0 = min(hull);
@@ -387,6 +396,15 @@ final class AirTurrets {
                 continue;
             }
             seat(hull, self, body, t, position, orientation);
+        }
+    }
+
+    /** Turret {@code t}, just added to {@code hull} wherever that is now, put where it stands on it at rest. */
+    static void seat(ServerLevel level, ServerSubLevel hull, Turret t) {
+        ServerSubLevel self = body(SubLevelContainer.getContainer(level), t);
+        RigidBodyHandle body = self == null ? null : RigidBodyHandle.of(self);
+        if (body != null && body.isValid()) {
+            seat(hull, self, body, t, hull.logicalPose().position(), hull.logicalPose().orientation());
         }
     }
 

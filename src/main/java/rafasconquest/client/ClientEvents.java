@@ -120,6 +120,9 @@ public final class ClientEvents {
             // Thruster fire and smoke inside the distant pass, after the far ships: tested against their depth, so a hull
             // hides the fire under it (drawn after it, they covered the ships). Before FarSmoke: it hands their lights on.
             Thrusters.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            // Smoke, flashes and rounds inside the distant pass too, after the far ships: tested against their depth, so a
+            // sprite hull hides what is behind it (drawn after end(), they all showed over the ships).
+            FarSmoke.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             CaptainMode.renderLaser(event.getPoseStack(), event.getCamera()); // the captain's laser, 2000 blocks: the distant pass's far plane
             // The city manager's far camera sees townsfolk on Distant Horizons' city: they need its depth.
             boolean cityView = DistantHorizonsLink.lodOnly();
@@ -136,7 +139,6 @@ public final class ClientEvents {
                 ClientTownsfolk.render(event.getPoseStack(), event.getCamera(), event.getFrustum(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             }
             ArrowVolleys.render(event.getPoseStack(), event.getCamera(), event.getFrustum());
-            FarSmoke.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             BattleSpotRing.render(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             BattleScreen.renderSelection(event.getPoseStack(), event.getCamera(), event.getPartialTick().getGameTimeDeltaPartialTick(false));
             CityManagerScreen.renderWorld(event.getPoseStack(), event.getCamera());
@@ -177,19 +179,15 @@ public final class ClientEvents {
         }
         event.getDispatcher().register(figures);
 
-        // /pveroundlights [on|off]: the Veil lights tracers and shells cast (off by default: their cost is the whole frame's).
-        var roundLights = net.minecraft.commands.Commands.literal("pveroundlights").executes(c -> {
-            c.getSource().sendSuccess(() -> Component.literal("Round lights: " + (RoundLights.enabled ? "on" : "off")), false);
-            return 1;
-        });
-        for (boolean value : new boolean[]{true, false}) {
-            roundLights.then(net.minecraft.commands.Commands.literal(value ? "on" : "off").executes(c -> {
-                RoundLights.enabled = value;
-                c.getSource().sendSuccess(() -> Component.literal("Round lights: " + (value ? "on" : "off")), false);
-                return 1;
-            }));
-        }
-        event.getDispatcher().register(roundLights);
+        // /pvetracers <n>: n made-up tracers on the GPU about the camera for 20 s, to measure what rounds cost a frame.
+        event.getDispatcher().register(net.minecraft.commands.Commands.literal("pvetracers")
+                .then(net.minecraft.commands.Commands.argument("n", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, RoundStreaks.RING))
+                        .executes(c -> {
+                            int n = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(c, "n");
+                            RoundStreaks.stress(n);
+                            c.getSource().sendSuccess(() -> Component.literal(n + " tracers flying for 20 s"), false);
+                            return 1;
+                        })));
 
         // /pveposter: does Veil fill its normal layer when a figure is drawn into a picture of our own (for the posters)?
         event.getDispatcher().register(net.minecraft.commands.Commands.literal("pveposter").executes(c -> {
@@ -211,6 +209,7 @@ public final class ClientEvents {
         CannonControl.tick();
         NationInformationView.tick();
         FarSmoke.tick();
+        Wrecks.tick();
         Thrusters.tick();
     }
 

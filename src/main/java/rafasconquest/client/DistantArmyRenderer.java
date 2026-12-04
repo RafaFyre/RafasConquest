@@ -502,7 +502,7 @@ public final class DistantArmyRenderer {
         List<DistantShips.Far> ships = shipsThisFrame;
         Vector3f left = camera.getLeftVector();
         double length = Math.hypot(left.x(), left.z());
-        if (ships.isEmpty() || length < 1e-6) {
+        if (ships.isEmpty() && !Wrecks.any() || length < 1e-6) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -521,6 +521,9 @@ public final class DistantArmyRenderer {
             if (ship.shownReal(flat, distance)) {
                 continue; // Sable draws it
             }
+            if (ship.want() != null && Wrecks.gone(ship.want().key())) {
+                continue; // broken apart: its wreck is drawn instead (Wrecks)
+            }
             if (flat > DistantShips.band() && ship.want() != null && ship.want().battle() != null) {
                 continue; // past the Medium Band a battle's ship is only numbers
             }
@@ -534,9 +537,7 @@ public final class DistantArmyRenderer {
             float y = (float) dy * scale;
             float z = (float) dz * scale;
             boolean blocks = flat <= DistantShips.SPRITE_PAST;
-            // its destroyed blocks left out (ShipDamageSeen): the same ship as the real one, holes and all
-            int damaged = ship.want() != null && ship.want().battle() != null && ship.want().key() instanceof Integer k ? k : -1;
-            List<ShipHulls.Part> parts = blocks ? ShipDamageSeen.standing(damaged, ship.parts()) : null; // keyed by its parts: a lane's list is rebuilt every few seconds
+            List<ShipHulls.Part> parts = blocks ? ship.parts() : null;
             org.joml.Quaterniond turn = blocks ? ship.turn() : null; // once a frame: hull, oars, guns and thrusters share it
             if (blocks) {
                 OarFigures.hull(DistantShips.hullKey(parts), parts, ship, turn, x, y, z, scale, lit);
@@ -547,7 +548,7 @@ public final class DistantArmyRenderer {
                     OarFigures.farGuns(ship, turn, x, y, z, scale, lit, shot != null || !ship.want().airship() ? shot : DistantShips.nearestFoe(id));
                 }
             } else if (ship.body() != null || levitite(ship)) { // a Levitite airship or a fed body: its own hull side on (HullSprite)
-                HullSprite sprite = HullSprite.of(ShipDamageSeen.standing(damaged, ship.sprite()), 0);
+                HullSprite sprite = HullSprite.of(ship.sprite(), 0);
                 FigureBatches.add(sprite, sprite::model, NO_PALETTE, x, y, z, scale, rightZ, -rightX, lit, 0);
             } else { // too far for its tilt or bob to show
                 ShipSprite sprite = new ShipSprite(ship.size().length, ship.warship());
@@ -560,6 +561,7 @@ public final class DistantArmyRenderer {
                         blocks ? turn : new org.joml.Quaterniond().rotationY(Math.atan2(rightX, rightZ)), ship.yaw(), 1, scale);
             }
         }
+        Wrecks.render(eye, renderBlocks, lit, partialTick);
         FigureBatches.draw(pose.last().pose());
     }
 

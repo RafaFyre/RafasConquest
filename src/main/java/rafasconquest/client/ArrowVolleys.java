@@ -84,7 +84,7 @@ public final class ArrowVolleys {
         /** The Mons Meg's blast: a flash several blocks across. */
         BIG_BALL(70, 0.06, 12, 0, 0, 0, 0.7, 1, 5, 4, 9, 5),
         /** A far airship's Big Cannon shell: drawn as Big Cannons' solid shot, its smoke Big Cannons' plume ({@link CbcEffects}). */
-        SHELL(120, 0.02, 4, 0, 0, 0, 0, 1, 0, 0, 0, 0),
+        SHELL(108, 0.02, 4, 0, 0, 0, 0, 1, 0, 0, 0, 0), // 120 until the user's 10% slower, 2026-12-02 (FieldBattle.SHELL_SPEED follows it)
         ROCK(25, 0.3, 40, 0, 0, 0, 0.6, 1, 0, 0, 0, 0),
         BIG_ROCK(22, 0.35, 50, 0, 0, 0, 1.0, 1, 0, 0, 0, 0);
 
@@ -387,8 +387,7 @@ public final class ArrowVolleys {
                 return false;
             }
             Vec3 d = p.to().subtract(p.from()).normalize();
-            CbcEffects.plume(p.from().x, p.from().y, p.from().z, d.x, d.y, d.z);
-            FarSmoke.muzzle(p.from().x, p.from().y, p.from().z, d.x, d.y, d.z, true); // past 32 blocks the plume isn't drawn: ours is
+            FarSmoke.muzzleHere(p.from().x, p.from().y, p.from().z, d.x, d.y, d.z, true); // Big Cannons' plume look, on the GPU (Puffs)
             return true;
         });
         if (ARROWS.isEmpty() && PUFFS.isEmpty()) {

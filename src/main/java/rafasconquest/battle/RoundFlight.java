@@ -25,6 +25,56 @@ public final class RoundFlight {
     private RoundFlight() {
     }
 
+    /**
+     * This tick's grid cells ({@link #CELL} blocks) with something a round could strike in or near them: a round whose
+     * stretch of path crosses none of them skips every target check (most rounds, in open sky).
+     */
+    public static final class Cells {
+        public static final int CELL = 64;
+        /** Marked balls are this much larger: a tick's travel of the fastest thing (a jet, ~15) plus fuze and size. */
+        private final double slack;
+        private final it.unimi.dsi.fastutil.longs.LongOpenHashSet marked = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+
+        public Cells(double slack) {
+            this.slack = slack;
+        }
+
+        public void clear() {
+            marked.clear();
+        }
+
+        /** Marks the cells a ball at {@code x y z} of radius {@code r} (plus the slack) touches. */
+        public void mark(double x, double y, double z, double r) {
+            r = Math.min(r, 512) + slack; // shortcut: a body bigger than 512 is marked only 512 round, raise it if ships ever grow that big
+            fill(x - r, y - r, z - r, x + r, y + r, z + r, true);
+        }
+
+        /** Whether the box of the stretch from {@code a} to {@code b} touches a marked cell. */
+        public boolean any(double ax, double ay, double az, double bx, double by, double bz) {
+            return fill(Math.min(ax, bx), Math.min(ay, by), Math.min(az, bz), Math.max(ax, bx), Math.max(ay, by), Math.max(az, bz), false);
+        }
+
+        private boolean fill(double x0, double y0, double z0, double x1, double y1, double z1, boolean add) {
+            for (int x = cell(x0); x <= cell(x1); x++) {
+                for (int y = cell(y0); y <= cell(y1); y++) {
+                    for (int z = cell(z0); z <= cell(z1); z++) {
+                        long key = (x & 0x1FFFFFL) | (y & 0x1FFFFFL) << 21 | (z & 0x1FFFFFL) << 42;
+                        if (add) {
+                            marked.add(key);
+                        } else if (marked.contains(key)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+
+        private static int cell(double v) {
+            return Math.floorDiv((int) Math.floor(v), CELL);
+        }
+    }
+
     /** One tick of a round {x, y, z, vx, vy, vz} (blocks, blocks a tick) under {@code gravity} and {@code drag}: moved in place. */
     public static void step(double[] r, double gravity, double drag) {
         r[4] += gravity;

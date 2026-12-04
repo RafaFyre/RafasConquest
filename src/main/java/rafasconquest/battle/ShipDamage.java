@@ -1,35 +1,11 @@
 package rafasconquest.battle;
 
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
-
-/**
- * Each battle ship's destroyed blocks, the same ship near or far (the user's, 2026-11-28: a sprite is the ship at less
- * detail, so damage survives the switch): the blocks of its hull, in its own frame (bow along +z, its middle at x = z = 0,
- * its keel at y = 0, as its parts are), those gone, and its bridge (its helm). A real ship's losses are read off its blocks;
- * a sprite's are carved by the shots that strike it. Its far copy is drawn without them, and a real one is built without them.
- */
+/** A hull block's place in its ship's own frame (bow along +z, middle at x = z = 0, keel at y = 0) packed as one number. */
 public final class ShipDamage {
-    /** A ship is lost with this share of its blocks gone. */
-    public static final double LOST_BLOCKS = 0.5;
-
-    private static final class Ship {
-        final Set<Long> blocks;
-        final Set<Long> helms;
-        final Set<Long> gone = new HashSet<>();
-
-        Ship(Set<Long> blocks, Set<Long> helms) {
-            this.blocks = blocks;
-            this.helms = helms;
-        }
+    private ShipDamage() {
     }
 
-    private final Map<Integer, Ship> ships = new HashMap<>();
-
-    /** A hull block's place in its frame as one number (each of x, y, z within ±2^20). */
+    /** Packs (x, y, z), each within ±2^20. */
     public static long pack(int x, int y, int z) {
         return ((long) (x & 0x1FFFFF) << 42) | ((long) (y & 0x1FFFFF) << 21) | (z & 0x1FFFFF);
     }
@@ -46,89 +22,43 @@ public final class ShipDamage {
         return (int) (p << 43 >> 43);
     }
 
-    /** Whether ship {@code id}'s hull is known. */
-    public boolean knows(int id) {
-        return ships.containsKey(id);
-    }
+    /** A ship is wrecked with this share of its hull's toughness lost (the user's, 2026-12-02). */
+    public static final double HULL_LOST = 0.5;
+    /** Damage stages a sprite is drawn at, whole (0) to badly hurt (3), before it is wrecked. */
+    public static final int STAGES = 4;
 
-    /** Ship {@code id}'s hull: its blocks and its bridge's (helm) blocks, packed ({@link #pack}); once, the first time. */
-    public void know(int id, Collection<Long> blocks, Collection<Long> helms) {
-        ships.computeIfAbsent(id, k -> new Ship(new HashSet<>(blocks), new HashSet<>(helms)));
+    /** A block's toughness, from its blast resistance: planks 3, iron and our armour 6, obsidian and the like capped. */
+    public static double toughness(float resistance) {
+        return Math.max(1, Math.min(12, resistance));
     }
 
     /**
-     * A shot strikes ship {@code id} at ({@code x}, {@code y}, {@code z}) in its frame: its blocks within {@code radius}
-     * of there are gone (the nearest at least, if none is that near and one is within a block more). Those newly gone.
+     * A ship's hull as one number (the user's lightweight damage, 2026-12-02): its blocks' toughness when whole, and how
+     * much of it is lost. No block is tracked: a sprite shows its stage as a pre-baked damaged model.
      */
-    public Set<Long> carve(int id, double x, double y, double z, double radius) {
-        Ship s = ships.get(id);
-        Set<Long> now = new HashSet<>();
-        if (s == null) {
-            return now;
-        }
-        long nearest = 0;
-        double best = Double.MAX_VALUE;
-        for (long b : s.blocks) {
-            if (s.gone.contains(b)) {
-                continue;
-            }
-            // a block's middle: centred on its x and z, its y its bottom
-            double d = Math.sqrt(sq(x(b) - x) + sq(y(b) + 0.5 - y) + sq(z(b) - z));
-            if (d <= radius) {
-                now.add(b);
-            } else if (d < best) {
-                best = d;
-                nearest = b;
-            }
-        }
-        if (now.isEmpty() && best <= radius + 1) {
-            now.add(nearest);
-        }
-        s.gone.addAll(now);
-        return now;
-    }
+    public static final class Hull {
+        public final double max;
+        private double lost;
 
-    /** Blocks of ship {@code id} found gone (a real ship's, read off it); those newly gone. */
-    public Set<Long> gone(int id, Collection<Long> blocks) {
-        Ship s = ships.get(id);
-        Set<Long> now = new HashSet<>();
-        if (s != null) {
-            for (long b : blocks) {
-                if (s.blocks.contains(b) && s.gone.add(b)) {
-                    now.add(b);
-                }
-            }
+        public Hull(double max) {
+            this.max = max;
         }
-        return now;
-    }
 
-    /** Ship {@code id}'s blocks gone (none if unknown). */
-    public Set<Long> goneOf(int id) {
-        Ship s = ships.get(id);
-        return s == null ? Set.of() : s.gone;
-    }
-
-    /** Every damaged ship, by id, with its blocks gone. */
-    public Map<Integer, Set<Long>> damaged() {
-        Map<Integer, Set<Long>> out = new HashMap<>();
-        ships.forEach((id, s) -> {
-            if (!s.gone.isEmpty()) {
-                out.put(id, s.gone);
-            }
-        });
-        return out;
-    }
-
-    /** Whether ship {@code id} is wrecked: {@link #LOST_BLOCKS} of its blocks gone, or its bridge (every helm block it has). */
-    public boolean wrecked(int id) {
-        Ship s = ships.get(id);
-        if (s == null || s.blocks.isEmpty()) {
-            return false;
+        public void hit(double amount) {
+            lost = Math.min(max, lost + Math.max(0, amount));
         }
-        return s.gone.size() >= LOST_BLOCKS * s.blocks.size() || !s.helms.isEmpty() && s.gone.containsAll(s.helms);
-    }
 
-    private static double sq(double v) {
-        return v * v;
+        public double lost() {
+            return lost;
+        }
+
+        public boolean wrecked() {
+            return max > 0 && lost >= HULL_LOST * max;
+        }
+
+        /** Its stage, 0 (whole) to {@code STAGES - 1}, by how near it is to wrecked. */
+        public int stage() {
+            return max <= 0 ? 0 : (int) Math.min(STAGES - 1, lost / (HULL_LOST * max) * STAGES);
+        }
     }
 }

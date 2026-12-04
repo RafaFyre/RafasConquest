@@ -173,10 +173,8 @@ public final class FieldBattle {
             // does; a flagship of their own only with no other ship in the fleet.
             List<FieldBlock> command = byShip.remove(-1);
             if (command != null) {
-                List<FieldBlock> biggest = byShip.values().stream().max(Comparator.comparingInt((List<FieldBlock> c) -> {
-                    rafasconquest.core.SeaLanes.Size s = shipOf(c);
-                    return s.length * s.width;
-                }).thenComparing(c -> shipOf(c).gunship())).orElse(null); // a gunship of the same size first: it sails in a battle line
+                List<FieldBlock> biggest = byShip.values().stream().max(Comparator.comparingDouble((List<FieldBlock> c) -> bigness(shipOf(c)))
+                        .thenComparing(c -> shipOf(c).gunship())).orElse(null); // a gunship of the same size first: it sails in a battle line
                 if (biggest == null) {
                     byShip.put(-1, command);
                 } else {
@@ -375,6 +373,16 @@ public final class FieldBattle {
     private static rafasconquest.core.SeaLanes.Size shipOf(List<FieldBlock> crew) {
         rafasconquest.core.SeaLanes.Size named = crew.get(0).arm.ship();
         return named != null ? named : rafasconquest.core.SeaLanes.Size.unitShip();
+    }
+
+    /**
+     * How big a ship is, for the admiral's pick (the user's, 2026-12-02: admirals take the biggest ship): an airship by its
+     * card's hits, as the sky's own flagship is (Sky#biggest), so escorts guard the ship the admiral is on; a sea ship by
+     * its deck (length by width). A fleet is all one or the other.
+     */
+    static double bigness(rafasconquest.core.SeaLanes.Size s) {
+        AirCard card = AirCard.byId(s.id);
+        return card != null ? card.hits : s.length * s.width;
     }
 
     /** Whether {@code b} sails the admiral's ship. */
@@ -717,8 +725,8 @@ public final class FieldBattle {
         }
     }
 
-    /** Seconds from a far shell's sending to its landing, at {@code d} blocks: as clients fly it (ArrowVolleys: up to a second's wait, 0.6 s, 120 blocks a second). */
-    private static final double SHELL_WAIT = 0.5, SHELL_MIN = 0.6, SHELL_SPEED = 120;
+    /** Seconds from a far shell's sending to its landing, at {@code d} blocks: as clients fly it (ArrowVolleys: up to a second's wait, 0.6 s, 108 blocks a second). */
+    private static final double SHELL_WAIT = 0.5, SHELL_MIN = 0.6, SHELL_SPEED = 108;
 
     /**
      * Whether a shell fired now from {@code d} blocks off misses ship {@code foe}, a volley dancer only numbers, for its
@@ -4523,14 +4531,34 @@ public final class FieldBattle {
      */
     public static java.util.function.IntPredicate playerFlown = id -> false;
 
-    /** Each ship's destroyed blocks, near or far: a real ship's read off it, a sprite's carved by the shots that strike it. */
-    public final ShipDamage damage = new ShipDamage();
     /** A ship is lost with this share of its crew dead. */
     public static final double CREW_LOST = 0.6;
 
+    /** Each ship's hull by ship id, set by the live battle once it knows the hull's blocks; none in a battle only of numbers. */
+    private final java.util.Map<Integer, ShipDamage.Hull> hulls = new java.util.HashMap<>();
+
+    /** Ship {@code shipId}'s hull is {@code max} toughness when whole; once only, so damage taken is kept. */
+    public void knowHull(int shipId, double max) {
+        hulls.putIfAbsent(shipId, new ShipDamage.Hull(max));
+    }
+
+    /** {@code amount} of ship {@code shipId}'s hull toughness lost (a real blast's broken blocks, or a shell through its sprite). */
+    public void hullHit(int shipId, double amount) {
+        ShipDamage.Hull hull = hulls.get(shipId);
+        if (hull != null) {
+            hull.hit(amount);
+        }
+    }
+
+    /** Ship {@code shipId}'s damage stage (ShipDamage.Hull#stage), 0 for one not known. */
+    public int hullStage(int shipId) {
+        ShipDamage.Hull hull = hulls.get(shipId);
+        return hull == null ? 0 : hull.stage();
+    }
+
     /**
-     * Ships lost (the user's, 2026-11-28): {@link #CREW_LOST} of its crew dead, or wrecked ({@link ShipDamage#wrecked}:
-     * half its blocks gone, or its bridge): all still aboard are lost with it.
+     * Ships lost (the user's, 2026-11-28; hull 2026-12-02): {@link #CREW_LOST} of its crew dead, or its hull wrecked
+     * ({@link ShipDamage#HULL_LOST} of its toughness lost): all still aboard are lost with it.
      */
     private void loseShips() {
         for (FieldArmy army : armies) {
@@ -4543,7 +4571,8 @@ public final class FieldBattle {
                     alive += c.alive;
                     started += c.started();
                 }
-                if (started > 0 && alive <= (1 - CREW_LOST) * started || damage.wrecked(b.shipId)) {
+                ShipDamage.Hull hull = hulls.get(b.shipId);
+                if (started > 0 && alive <= (1 - CREW_LOST) * started || hull != null && hull.wrecked()) {
                     sink(b);
                 }
             }

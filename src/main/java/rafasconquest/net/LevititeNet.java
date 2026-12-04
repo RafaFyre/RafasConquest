@@ -14,13 +14,6 @@ public final class LevititeNet {
     public record HelmKeys(int keys) {
     }
 
-    /**
-     * Server → client: battle ship {@code ship}'s destroyed blocks, every one, packed in its own frame
-     * ({@link rafasconquest.battle.ShipDamage#pack}); ship -1 (a new battle): none damaged.
-     */
-    public record ShipDamageSeen(int ship, long[] gone) {
-    }
-
     /** Client → server: Levitite Captain Mode's cursor, where it points in the world, and whether fire is held. */
     public record HelmAim(double x, double y, double z, float vx, float vy, float vz, boolean main, boolean auto, java.util.UUID lock) {
     }
@@ -100,13 +93,27 @@ public final class LevititeNet {
         channel.send(player, rounds);
     }
 
+    /** Server → client: this tick's Levitite effects (bridge.LevititeFx), {kind x y z size} each, drawn on the GPU in place of vanilla particles. */
+    public record Effects(float[] rows) {
+    }
+
+    public static void effects(ServerPlayer player, Effects effects) {
+        channel.send(player, effects);
+    }
+
     static void register(SimpleChannel ch) {
+        ch.messageBuilder(Effects.class, 145, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> floats(b, m.rows()))
+                .decoder(b -> new Effects(floats(b, 5 * 50000)))
+                .consumerMainThread((m, c) -> rafasconquest.client.FarSmoke.effects(m.rows()))
+                .add();
         ch.messageBuilder(Rounds.class, 136, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((m, b) -> {
                     floats(b, m.fired());
                     floats(b, m.ended());
                 })
-                .decoder(b -> new Rounds(floats(b, 6 * 20000), floats(b, 4 * 20000)))
+                .decoder(b -> new Rounds(floats(b, rafasconquest.bridge.AutoRounds.FIRED_WIDTH * 50000),
+                        floats(b, rafasconquest.bridge.AutoRounds.ENDED_WIDTH * 50000)))
                 .consumerMainThread((m, c) -> rafasconquest.client.FarSmoke.rounds(m.fired(), m.ended()))
                 .add();
         channel = ch;
@@ -165,11 +172,6 @@ public final class LevititeNet {
                         rafasconquest.bridge.AirshipLink.helmKeys(player, m.keys());
                     }
                 })
-                .add();
-        ch.messageBuilder(ShipDamageSeen.class, 141, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((m, b) -> b.writeVarInt(m.ship()).writeLongArray(m.gone()))
-                .decoder(b -> new ShipDamageSeen(b.readVarInt(), b.readLongArray(null, 1 << 16)))
-                .consumerMainThread((m, c) -> rafasconquest.client.ShipDamageSeen.heard(m.ship(), m.gone()))
                 .add();
         ch.messageBuilder(HelmAim.class, 140, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> b.writeDouble(m.x()).writeDouble(m.y()).writeDouble(m.z())
@@ -232,10 +234,6 @@ public final class LevititeNet {
 
     public static void shipLost(ServerPlayer player, ShipLost lost) {
         channel.send(player, lost);
-    }
-
-    public static void shipDamage(ServerPlayer player, int ship, long[] gone) {
-        channel.send(player, new ShipDamageSeen(ship, gone));
     }
 
     public static void helmView(ServerPlayer player, HelmView view) {

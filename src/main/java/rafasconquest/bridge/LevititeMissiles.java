@@ -88,11 +88,10 @@ final class LevititeMissiles {
                     CarrierWings.burst(level, new Vec3(at.x, at.y, at.z), BLAST_REACH, BLAST_DAMAGE);
                 }
                 case "shot down", "burst" -> {
-                    level.sendParticles(ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0, 0, 0, 0);
-                    level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 8, 1, 1, 1, 0.02);
+                    LevititeFx.add(level, LevititeFx.BLAST, at.x, at.y, at.z, 2);
                     level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 2, 1.4f);
                 }
-                default -> level.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 6, 0.5, 0.5, 0.5, 0.02); // spent
+                default -> LevititeFx.add(level, LevititeFx.SMOKE, at.x, at.y, at.z, 1.5F); // spent
             }
             drop(level, m);
         }
@@ -198,8 +197,7 @@ final class LevititeMissiles {
         if ((keys & rafasconquest.battle.LevititeHelm.FLARE) != 0 && c.flaresLeft > 0) {
             c.flaresLeft--;
             MISSILES.flares(c.id, new double[]{c.last.x, c.last.y, c.last.z});
-            level.sendParticles(ParticleTypes.FIREWORK, c.last.x, c.last.y - 2, c.last.z, 40, 3, 2, 3, 0.15);
-            level.sendParticles(ParticleTypes.FLAME, c.last.x, c.last.y - 2, c.last.z, 20, 4, 2, 4, 0.05);
+            LevititeFx.add(level, LevititeFx.FLARE, c.last.x, c.last.y - 2, c.last.z, 1);
             level.playSound(null, c.last.x, c.last.y, c.last.z, SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.NEUTRAL, 3, 0.8f);
         }
     }
@@ -279,6 +277,13 @@ final class LevititeMissiles {
         return best;
     }
 
+    /** Marks every flying missile in {@code cells} (AutoRounds' rounds far from all skip their checks). */
+    static void mark(rafasconquest.battle.RoundFlight.Cells cells) {
+        for (Missiles.Missile m : MISSILES.flying()) {
+            cells.mark(m.x, m.y, m.z, AutoRounds.AIR_SIZE);
+        }
+    }
+
     /** Whether missile {@code m} still flies. */
     static boolean flying(Missiles.Missile m) {
         return MISSILES.flying().contains(m);
@@ -319,8 +324,7 @@ final class LevititeMissiles {
     }
 
     private static void shotDown(ServerLevel level, Missiles.Missile m) {
-        level.sendParticles(ParticleTypes.EXPLOSION, m.x, m.y, m.z, 1, 0, 0, 0, 0);
-        level.sendParticles(ParticleTypes.LARGE_SMOKE, m.x, m.y, m.z, 8, 1, 1, 1, 0.02);
+        LevititeFx.add(level, LevititeFx.BLAST, m.x, m.y, m.z, 2);
         level.playSound(null, m.x, m.y, m.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 2, 1.4f);
         drop(level, m);
     }
@@ -377,9 +381,7 @@ final class LevititeMissiles {
             body.addLinearAndAngularVelocity(want.sub(body.getLinearVelocity(new Vector3d())), spin.sub(body.getAngularVelocity(new Vector3d())));
             SubLevelContainer.getContainer(level).physicsSystem().getPipeline().wakeUp(sub);
             Vector3d base = new Vector3d(middle).fma(-1.6, dir);
-            level.sendParticles(ParticleTypes.FLAME, base.x, base.y, base.z, 6, 0.15, 0.15, 0.15, 0.03);
-            level.sendParticles(ParticleTypes.END_ROD, base.x, base.y, base.z, 3, 0.1, 0.1, 0.1, 0.02);
-            level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, base.x, base.y, base.z, 2, 0.1, 0.1, 0.1, 0.01);
+            LevititeFx.add(level, LevititeFx.EXHAUST, base.x, base.y, base.z, 1);
         }
     }
 

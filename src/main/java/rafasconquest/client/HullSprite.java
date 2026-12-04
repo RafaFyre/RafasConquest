@@ -26,11 +26,6 @@ final class HullSprite {
     }
 
     /** The sprite of hull {@code parts} (blocks centred on their x and z), its part height {@code bottom} at the sprite's foot. */
-    /** Lets go of the sprite made of {@code parts}: a damaged ship's old shape. */
-    static void forget(List<ShipHulls.Part> parts) {
-        MADE.remove(parts);
-    }
-
     static HullSprite of(List<ShipHulls.Part> parts, int bottom) {
         return MADE.computeIfAbsent(parts, p -> new HullSprite(p, bottom));
     }

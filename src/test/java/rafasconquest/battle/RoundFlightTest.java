@@ -119,4 +119,17 @@ class RoundFlightTest {
         }
         assertTrue(nearest < 1, "missed by " + nearest);
     }
+
+    /** A round's stretch finds a marked ball within its slack, across cell edges and below zero; open sky finds nothing. */
+    @Test
+    void cellsFindWhatIsNearAPath() {
+        RoundFlight.Cells cells = new RoundFlight.Cells(24);
+        cells.mark(-100, 200, -100, 30); // a ship, its blocks 30 round
+        assertTrue(cells.any(-150, 200, -100, -130, 200, -100)); // 30 off its middle: in its blocks
+        assertTrue(cells.any(-160, 200, -100, -155, 200, -100)); // 55 off: in its slack
+        assertFalse(cells.any(1000, 200, 1000, 1020, 200, 1000)); // far off
+        assertFalse(cells.any(-100, 500, -100, -100, 520, -100)); // high above it
+        cells.clear();
+        assertFalse(cells.any(-150, 200, -100, -130, 200, -100));
+    }
 }

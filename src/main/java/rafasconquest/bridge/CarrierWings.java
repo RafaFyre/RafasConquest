@@ -427,10 +427,10 @@ final class CarrierWings {
             return;
         }
         j.hp -= damage;
-        level.sendParticles(ParticleTypes.SMOKE, j.x, j.y, j.z, 4, 0.5, 0.5, 0.5, 0.02);
+        LevititeFx.add(level, LevititeFx.SMOKE, j.x, j.y, j.z, 1);
         if (j.hp <= 0) {
             j.downed = 0; // shot down: it falls burning
-            level.sendParticles(ParticleTypes.EXPLOSION, j.x, j.y, j.z, 1, 0, 0, 0, 0);
+            LevititeFx.add(level, LevititeFx.BLAST, j.x, j.y, j.z, 2);
             level.playSound(null, j.x, j.y, j.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.NEUTRAL, 2, 1.2f);
         }
     }
@@ -444,8 +444,7 @@ final class CarrierWings {
         j.x += j.vx * dt;
         j.y += j.vy * dt;
         j.z += j.vz * dt;
-        level.sendParticles(ParticleTypes.LARGE_SMOKE, j.x, j.y, j.z, 3, 0.3, 0.3, 0.3, 0.02);
-        level.sendParticles(ParticleTypes.FLAME, j.x, j.y, j.z, 2, 0.2, 0.2, 0.2, 0.02);
+        LevititeFx.add(level, LevititeFx.FIRE, j.x, j.y, j.z, 1);
         if (j.downed > FALL || j.y <= groundY(level, j) + 1) {
             if (sub != null) { // far, it blasts no unloaded chunk
                 level.explode(null, j.x, j.y, j.z, 2f, Level.ExplosionInteraction.BLOCK);
@@ -484,6 +483,15 @@ final class CarrierWings {
     static Vec3[] enemyFighter(UUID ship, Vec3 from, double reach) {
         Jet j = enemyJet(ship, new Vector3d(from.x, from.y, from.z), reach);
         return j == null ? null : new Vec3[]{new Vec3(j.x, j.y, j.z), new Vec3(j.vx / 20, j.vy / 20, j.vz / 20)};
+    }
+
+    /** Marks every flying fighter, near or far, in {@code cells} (AutoRounds' rounds far from all skip their checks). */
+    static void mark(rafasconquest.battle.RoundFlight.Cells cells) {
+        for (Jet j : jets) {
+            if (j.downed < 0) {
+                cells.mark(j.x, j.y, j.z, AutoRounds.AIR_SIZE);
+            }
+        }
     }
 
     /** Where the fighter whose body is {@code body} is, or null (a missile's target). */
@@ -704,7 +712,7 @@ final class CarrierWings {
         body.addLinearAndAngularVelocity(want.sub(body.getLinearVelocity(new Vector3d())), spin.sub(body.getAngularVelocity(new Vector3d())));
         SubLevelContainer.getContainer(level).physicsSystem().getPipeline().wakeUp(sub);
         Vector3d tail = new Vector3d(middle).fma(-6, new Vector3d(j.vx, j.vy, j.vz).normalize());
-        level.sendParticles(ParticleTypes.SMALL_FLAME, tail.x, tail.y, tail.z, 2, 0.1, 0.1, 0.1, 0.01);
+        LevititeFx.add(level, LevititeFx.JET_TAIL, tail.x, tail.y, tail.z, 1);
     }
 
     /** A burst, if its foe lies ahead within reach: a Big Cannons AP autocannon round from each of its guns (fire). */

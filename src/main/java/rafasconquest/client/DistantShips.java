@@ -66,15 +66,38 @@ final class DistantShips {
             return body != null ? body.pose()[5] : want != null && want.airship() ? want.air() : keel();
         }
 
-        /** Its hull's blocks, in its own frame, as the real one is built. */
+        /** Its hull's blocks, in its own frame, as the real one is built; a battle's ship cratered to its damage stage. */
         List<ShipHulls.Part> parts() {
+            return damaged(whole()).parts();
+        }
+
+        private List<ShipHulls.Part> whole() {
             return body != null ? body.hull().parts() : want != null && want.airship() ? airship(size, battle).hull() : lane != null ? laneHull(lane)
                     : ShipHulls.battle(size,DyeColor.byId(battle.sail()), DyeColor.byId(battle.stripe()));
         }
 
         /** Its hull as its far sprite shows it: an airship's with its deck guns and turrets in place. */
         List<ShipHulls.Part> sprite() {
-            return body == null && want != null && want.airship() ? airship(size, battle).whole() : parts();
+            return body == null && want != null && want.airship() ? damaged(airship(size, battle).whole()).parts() : parts();
+        }
+
+        /** Its damage stage, 0 whole (and for any ship not a battle's). */
+        int damage() {
+            return battle == null ? 0 : battle.damage();
+        }
+
+        /** Its hull's craters, biggest first (Craters.Baked): where it burns. None while whole. */
+        List<double[]> craters() {
+            return damage() <= 0 ? List.of() : damaged(whole()).craters();
+        }
+
+        private rafasconquest.battle.Craters.Baked<ShipHulls.Part> damaged(List<ShipHulls.Part> whole) {
+            return cratered(whole, damage());
+        }
+
+        /** Its lean toward its holes ({port, fore}, Craters.lean), added to its swell's. */
+        private double[] lean() {
+            return rafasconquest.battle.Craters.lean(craters(), damage());
         }
 
         /** An airship's deck guns, drawn apart from its hull to turn to their aim ({@link OarFigures#farGuns}); none for any other ship. */
@@ -105,7 +128,8 @@ final class DistantShips {
             double sin = Math.sin(yaw);
             double cos = Math.cos(yaw);
             // Into its own frame (as OarFigures shears the hull): +z to the bow, +x to port.
-            return lift + (dx * sin + dz * cos) * fore + (dx * cos - dz * sin) * port;
+            double[] lean = lean();
+            return lift + (dx * sin + dz * cos) * (fore + lean[1]) + (dx * cos - dz * sin) * (port + lean[0]);
         }
 
         /**
@@ -114,7 +138,8 @@ final class DistantShips {
          * {@link #deckLift}: in its own frame it rises {@code fore} along +z and {@code port} along +x.
          */
         org.joml.Quaterniond tilt() {
-            org.joml.Vector3d n = new org.joml.Vector3d(-port, 1, -fore).rotateY(yaw);
+            double[] lean = lean();
+            org.joml.Vector3d n = new org.joml.Vector3d(-(port + lean[0]), 1, -(fore + lean[1])).rotateY(yaw);
             return new org.joml.Quaterniond().rotationTo(0, 1, 0, n.x, n.y, n.z);
         }
 
@@ -581,6 +606,45 @@ final class DistantShips {
     /** Each hull list's key, by the list itself; and the one key kept for each hull, so a look-up meets the very same key. */
     private static final Map<List<ShipHulls.Part>, HullKey> HULL_KEYS = new java.util.IdentityHashMap<>();
     private static final Map<HullKey, HullKey> HULLS_KNOWN = new HashMap<>();
+
+    /** Each whole hull list's cratered stages (Craters), by the list itself: baked when a ship first shows that stage, then the same list. */
+    private static final Map<List<ShipHulls.Part>, List<rafasconquest.battle.Craters.Baked<ShipHulls.Part>>> CRATERED = new java.util.IdentityHashMap<>();
+    private static final net.minecraft.world.level.block.state.BlockState SCORCHED = net.minecraft.world.level.block.Blocks.BLACKSTONE.defaultBlockState();
+
+    /** Hull {@code whole} at damage stage {@code stage}: its own list every frame, so its model is baked once (OarFigures, HullSprite). */
+    static rafasconquest.battle.Craters.Baked<ShipHulls.Part> cratered(List<ShipHulls.Part> whole, int stage) {
+        if (stage <= 0) {
+            return new rafasconquest.battle.Craters.Baked<>(whole, List.of());
+        }
+        if (CRATERED.size() > 256) {
+            CRATERED.clear(); // shortcut: battle hull lists are kept, so this stays small; a weak identity map if it ever fills
+        }
+        List<rafasconquest.battle.Craters.Baked<ShipHulls.Part>> stages = CRATERED.computeIfAbsent(whole, k -> new ArrayList<>(java.util.Collections.nCopies(4, null)));
+        int s = Math.min(stage, stages.size() - 1);
+        rafasconquest.battle.Craters.Baked<ShipHulls.Part> baked = stages.get(s);
+        if (baked == null) {
+            // shortcut: baked on the render thread; one hull's craters are a few ms, once per stage; move off-thread if it hitches
+            baked = rafasconquest.battle.Craters.cratered(whole, s, PLACE, p -> p.state().isSolidRender(
+                    net.minecraft.world.level.EmptyBlockGetter.INSTANCE, net.minecraft.core.BlockPos.ZERO)
+                    ? new ShipHulls.Part(p.x(), p.y(), p.z(), SCORCHED) : p);
+            stages.set(s, baked);
+        }
+        return baked;
+    }
+
+    private static final rafasconquest.battle.Craters.Place<ShipHulls.Part> PLACE = new rafasconquest.battle.Craters.Place<>() {
+        public int x(ShipHulls.Part p) {
+            return p.x();
+        }
+
+        public int y(ShipHulls.Part p) {
+            return p.y();
+        }
+
+        public int z(ShipHulls.Part p) {
+            return p.z();
+        }
+    };
 
     static Object hullKey(List<ShipHulls.Part> parts) {
         if (HULL_KEYS.size() > 1024) {

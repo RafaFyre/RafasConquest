@@ -251,6 +251,21 @@ public final class SableLink {
         }
     }
 
+    /**
+     * Whether formation {@code id}'s battle ship is built, even this very tick: {@link #shipAt} has a ship just built only
+     * from the tick after, so judged by that alone it lost its slack and was taken away at once (the user's Anterres, 2026-12-02).
+     */
+    public static boolean shipBuilt(int id) {
+        if (!enabled) {
+            return false;
+        }
+        try {
+            return BattleShips.built(id);
+        } catch (LinkageError e) {
+            return false;
+        }
+    }
+
     /** Whether formation {@code id}'s battle ship is built, its body live, and has stood a moment ({@link BattleShips#settled}): its crew may come aboard. */
     public static boolean shipSettled(int id, long now) {
         if (!enabled) {
@@ -369,13 +384,64 @@ public final class SableLink {
     }
 
     /**
+     * {@code ctx} traced through {@code level}'s own blocks only. Sable's clip otherwise also traces every ship the path
+     * crosses (and, from inside a plot, the world and every ship again): AutoRounds traces ships itself (clipShips).
+     */
+    public static net.minecraft.world.phys.BlockHitResult plainClip(net.minecraft.world.level.Level level, net.minecraft.world.level.ClipContext ctx) {
+        if (enabled) {
+            try {
+                ((dev.ryanhcode.sable.mixinterface.clip_overwrite.ClipContextExtension) (Object) ctx).sable$setDoNotProject(true);
+            } catch (LinkageError err) {
+                // traced the projected way
+            }
+        }
+        return level.clip(ctx);
+    }
+
+    /** Ship body {@code sub}'s plot blocks as a ball in the world: {x, y, z, radius}. */
+    private static double[] ball(dev.ryanhcode.sable.sublevel.ServerSubLevel sub) {
+        var pb = sub.getPlot().getBoundingBox();
+        double dx = pb.maxX() + 1.0 - pb.minX(), dy = pb.maxY() + 1.0 - pb.minY(), dz = pb.maxZ() + 1.0 - pb.minZ();
+        net.minecraft.world.phys.Vec3 mid = sub.logicalPose().transformPosition(
+                new net.minecraft.world.phys.Vec3(pb.minX() + dx / 2, pb.minY() + dy / 2, pb.minZ() + dz / 2));
+        return new double[]{mid.x, mid.y, mid.z, Math.sqrt(dx * dx + dy * dy + dz * dz) / 2};
+    }
+
+    /** This tick's ship balls (markBodies), so a round near ships doesn't work out every body's again (close fighting: most rounds). */
+    private static final java.util.IdentityHashMap<Object, double[]> BALLS = new java.util.IdentityHashMap<>();
+    private static long ballsTick = Long.MIN_VALUE;
+
+    /** Marks every ship body (hulls, turrets, fighters, missiles) in {@code cells}. */
+    public static void markBodies(net.minecraft.server.level.ServerLevel level, rafasconquest.battle.RoundFlight.Cells cells) {
+        if (!enabled) {
+            return;
+        }
+        try {
+            var container = dev.ryanhcode.sable.api.sublevel.SubLevelContainer.getContainer(level);
+            if (container == null) {
+                return;
+            }
+            BALLS.clear();
+            for (var each : container.getAllSubLevels()) {
+                if (each instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel sub && !sub.isRemoved()) {
+                    double[] b = ball(sub);
+                    cells.mark(b[0], b[1], b[2], b[3]);
+                    BALLS.put(sub, b);
+                }
+            }
+            ballsTick = level.getGameTime();
+        } catch (LinkageError err) {
+            // no ships to mark
+        }
+    }
+
+    /**
      * The first ship block a straight flight from {@code from} to {@code to} (world points) meets, ship {@code skip}'s
-     * bodies (AirshipLink.shipBodies) aside: {its plot's block pos, the world point, the ship's body}; null if none. Ships whose middle is further than {@code reach} from
-     * {@code from} aren't looked at.
+     * bodies (AirshipLink.shipBodies) aside: {its plot's block pos, the world point, the ship's body}; null if none.
      */
     @org.jetbrains.annotations.Nullable
     public static Object[] clipShips(net.minecraft.server.level.ServerLevel level, net.minecraft.world.phys.Vec3 from, net.minecraft.world.phys.Vec3 to,
-                                     @org.jetbrains.annotations.Nullable java.util.UUID skip, double reach) {
+                                     @org.jetbrains.annotations.Nullable java.util.UUID skip) {
         if (!enabled) {
             return null;
         }
@@ -391,10 +457,15 @@ public final class SableLink {
                 if (!(each instanceof dev.ryanhcode.sable.sublevel.ServerSubLevel sub) || sub.isRemoved() || own.contains(sub.getUniqueId())) {
                     continue;
                 }
-                var pose = sub.logicalPose();
-                if (pose.position().distanceSquared(from.x, from.y, from.z) > reach * reach) {
+                double[] ball = ballsTick == level.getGameTime() ? BALLS.get(sub) : null;
+                if (ball == null) {
+                    ball = ball(sub); // a body come since this tick's balls (markBodies) were worked out
+                }
+                double reach = ball[3] + from.distanceTo(to); // its blocks out of the flight's reach
+                if (from.distanceToSqr(ball[0], ball[1], ball[2]) > reach * reach) {
                     continue;
                 }
+                var pose = sub.logicalPose();
                 net.minecraft.world.phys.Vec3 a = pose.transformPositionInverse(from), b = pose.transformPositionInverse(to);
                 // Trace only inside the ship's own blocks: past them lie unloaded plot chunks, and reading those loads them
                 // on the server thread (12.9 s of a two-minute air battle on 2026-11-26).
@@ -405,7 +476,7 @@ public final class SableLink {
                     continue;
                 }
                 net.minecraft.world.phys.Vec3 out = box.contains(b) ? b : box.clip(b, a).orElse(b);
-                net.minecraft.world.phys.BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(in, out,
+                net.minecraft.world.phys.BlockHitResult hit = plainClip(level, new net.minecraft.world.level.ClipContext(in, out,
                         net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
                         net.minecraft.world.phys.shapes.CollisionContext.empty()));
                 if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
@@ -671,7 +742,7 @@ public final class SableLink {
     /**
      * A battle airship's every block as its far copy shows it, in its own frame: hull, balloon or levitite case, deck guns
      * and turrets at rest, a builder's racks, a carrier's deck and its {@code parked} fighters. Clients draw its sprite from
-     * it and the server counts and carves its damage by it ({@link rafasconquest.battle.ShipDamage}), so the two agree.
+     * it, and the server finds its gun cells in it, so the two agree.
      */
     public static java.util.ArrayList<ShipHulls.Part> farAirship(SeaLanes.Size size, int sail, int stripe, boolean riding, int parked) {
         rafasconquest.battle.AirCard card = rafasconquest.battle.AirCard.byId(size.id);

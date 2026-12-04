@@ -73,6 +73,29 @@ final class BattleShips {
     private BattleShips() {
     }
 
+    private static final Set<ServerSubLevelContainer> WATCHED = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    /**
+     * Diagnostic (2026-12-02: a battle ship built real and gone 2 s later, so its player only ever saw its sprite): every
+     * battle hull's removal, its reason (UNLOADED: Sable sent it to disk) and who took it away.
+     */
+    private static final dev.ryanhcode.sable.api.sublevel.SubLevelObserver REMOVALS = new dev.ryanhcode.sable.api.sublevel.SubLevelObserver() {
+        @Override
+        public void onSubLevelRemoved(dev.ryanhcode.sable.sublevel.SubLevel sub, SubLevelRemovalReason reason) {
+            CompoundTag tag = sub instanceof ServerSubLevel s ? s.getUserDataTag() : null;
+            if (tag == null || !tag.contains(TAG)) {
+                return;
+            }
+            StringBuilder by = new StringBuilder();
+            StackTraceElement[] stack = new Throwable().getStackTrace();
+            for (int i = 1; i < Math.min(stack.length, 12); i++) {
+                by.append("\n    at ").append(stack[i]);
+            }
+            var p = sub.logicalPose().position();
+            RafasConquest.LOGGER.warn("[battle] ship {} body {} removed ({}) at {} {} {}, plot {}; by:{}", tag.getString(TAG), sub.getUniqueId(),
+                    reason, (int) p.x(), (int) p.y(), (int) p.z(), sub.getPlot().getBoundingBox(), by);
+        }
+    };
+
     /** The battle a ship was built for: its ships saved by Sable on quitting load back later with the same formation ids. */
     private static final String BATTLE = RafasConquest.MOD_ID + ":battle_run";
 
@@ -80,6 +103,9 @@ final class BattleShips {
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null) {
             return List.of();
+        }
+        if (WATCHED.add(container)) {
+            container.addObserver(REMOVALS);
         }
         // Every tick, every battle ship there is, and never two for one formation: a second one, however it came about,
         // would sit in the first, unsteered and never taken away, so it goes at once. So does one of another battle.
@@ -159,6 +185,7 @@ final class BattleShips {
             }
         }
         hulls.keySet().retainAll(sailingHulls.keySet()); // a ship just built is measured from next tick
+        buildTurrets(level); // the turrets of ships built before this tick, a few at a time
         List<SableLink.Ram> rams = new ArrayList<>();
         for (SableLink.Helm a : sailing.values()) {
             for (SableLink.Helm b : sailing.values()) {
@@ -184,12 +211,8 @@ final class BattleShips {
                 ships.remove(e.getKey());
                 builtAt.remove(e.getKey());
                 if (!e.getValue().isRemoved()) {
-                    scan(e.getKey(), e.getValue()); // its last losses, before its far copy takes over
                     container.removeSubLevel(e.getValue(), SubLevelRemovalReason.REMOVED);
                 }
-                built.remove(e.getKey());
-            } else if (level.getGameTime() % SCAN_EVERY == 0 && !e.getValue().isRemoved()) {
-                scan(e.getKey(), e.getValue());
             }
         }
         return rams;
@@ -206,6 +229,12 @@ final class BattleShips {
         ServerSubLevel sub = air == null ? null : ships.get("battle-" + id);
         double keel = sub == null ? Double.NaN : air.bottom() + sub.getUserDataTag().getDouble("keel");
         return h == null ? null : new double[]{h.x(), h.z(), h.dirX(), h.dirZ(), decks.getOrDefault(id, Double.NaN), keel};
+    }
+
+    /** Whether formation {@code id}'s ship is built and not taken away, measured yet ({@link #where}) or not. */
+    static boolean built(int id) {
+        ServerSubLevel sub = ships.get("battle-" + id);
+        return sub != null && !sub.isRemoved();
     }
 
     /** When each ship was built, by its key; a ship loaded back from a save has none, and counts as long settled. */
@@ -254,41 +283,6 @@ final class BattleShips {
 
     private static String key(SableLink.Helm h) {
         return "battle-" + h.id();
-    }
-
-    /** Each built ship's hull blocks (packed, in its frame), by its key: read back off it ({@link #scan}). */
-    private static final Map<String, List<Long>> built = new HashMap<>();
-    /** How often (ticks) the real ships' blocks are read back. */
-    private static final int SCAN_EVERY = 40;
-
-    /** Formation {@code id}'s ship's {@code parts} less those already destroyed ({@link rafasconquest.battle.ShipDamage}): built as it was left. */
-    private static List<ShipHulls.Part> whole(int id, List<ShipHulls.Part> parts) {
-        Set<Long> gone = RecruitsBattle.shipGone(id);
-        return gone.isEmpty() ? parts : parts.stream().filter(p -> !gone.contains(rafasconquest.battle.ShipDamage.pack(p.x(), p.y(), p.z()))).toList();
-    }
-
-    /**
-     * Reads real ship {@code key}'s blocks back: those of its hull now gone (shot away, burnt) are told to the battle
-     * ({@link RecruitsBattle#realDamage}), so its far copy shows them and it is built again without them.
-     */
-    private static void scan(String key, ServerSubLevel sub) {
-        List<Long> hull = built.get(key);
-        CompoundTag tag = sub.getUserDataTag();
-        if (hull == null || tag == null || !tag.contains("ox")) {
-            return;
-        }
-        net.minecraft.core.BlockPos origin = new net.minecraft.core.BlockPos(tag.getInt("ox"), tag.getInt("oy"), tag.getInt("oz"));
-        net.minecraft.world.level.Level level = sub.getLevel();
-        List<Long> gone = new ArrayList<>();
-        for (long p : hull) {
-            net.minecraft.core.BlockPos at = origin.offset(rafasconquest.battle.ShipDamage.x(p), rafasconquest.battle.ShipDamage.y(p), rafasconquest.battle.ShipDamage.z(p));
-            if (level.isLoaded(at) && level.getBlockState(at).isAir()) {
-                gone.add(p);
-            }
-        }
-        if (!gone.isEmpty()) {
-            RecruitsBattle.realDamage(Integer.parseInt(key.substring("battle-".length())), gone);
-        }
     }
 
     /** The formation whose real ship is Sable body {@code body}; -1 for none. */
@@ -365,13 +359,12 @@ final class BattleShips {
         if (h.airship()) {
             return buildAirship(level, battle, h, hull);
         }
-        List<ShipHulls.Part> seaParts = whole(h.id(), ShipHulls.battle(size(h),
-                net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe())));
+        List<ShipHulls.Part> seaParts = ShipHulls.battle(size(h),
+                net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe()));
         ServerSubLevel sub = SableShips.assemble(level, hull, TAG, seaParts, h.nation());
         if (sub == null) {
             return false;
         }
-        built.put(key(h), seaParts.stream().map(p -> rafasconquest.battle.ShipDamage.pack(p.x(), p.y(), p.z())).toList());
         long guns = ShipHulls.battle(size(h), net.minecraft.world.item.DyeColor.byId(h.sail()), net.minecraft.world.item.DyeColor.byId(h.stripe()))
                 .stream().filter(p -> ShipHulls.gunOf(p.state()) != null).count();
         if (guns > 0 || TOLD_SIZES.add(size(h).id)) { // diagnostic: a gunless kind is told once, so a hull missing its guns shows
@@ -401,6 +394,116 @@ final class BattleShips {
         return true;
     }
 
+    /** Turrets built this many a tick after their ship ({@link #buildTurrets}): an Anterres' 16 over 8 ticks. */
+    private static final int TURRETS_A_TICK = 2;
+    /** Ticks a turret is tried for (its spot not loaded, or something there) before it is given up. */
+    private static final int TURRET_TRIES = 200;
+
+    /** A ship's turret still to build: about {@code centre}, where its hull was built, its i-th, and all it needs then. */
+    private static final class PendingTurret {
+        final String ship;
+        final ServerSubLevel hull;
+        final net.minecraft.core.BlockPos centre;
+        final List<ShipHulls.Part> parts;
+        final int index;
+        final String key;
+        final double restYaw;
+        final org.joml.Quaterniond base;
+        final int lift;
+        final rafasconquest.battle.AirCard card;
+        final boolean handBuilt;
+        final net.minecraft.core.BlockPos console;
+        int tries;
+        /** Not before this tick: the hull's teleport must have reached its pose before a turret is seated on it. */
+        long from;
+        /** Set for a racked missile or parked jet instead of a turret: the craft it is racked on, and a jet's nose and build. */
+        @org.jetbrains.annotations.Nullable AirshipLink.Craft craft;
+        boolean fighter;
+        double nose;
+        @org.jetbrains.annotations.Nullable List<ShipHulls.Part> jet;
+
+        PendingTurret(String ship, ServerSubLevel hull, net.minecraft.core.BlockPos centre, List<ShipHulls.Part> parts, int index, String key,
+                      double restYaw, @org.jetbrains.annotations.Nullable org.joml.Quaterniond base, int lift, rafasconquest.battle.AirCard card,
+                      boolean handBuilt, @org.jetbrains.annotations.Nullable net.minecraft.core.BlockPos console) {
+            this.ship = ship;
+            this.hull = hull;
+            this.centre = centre;
+            this.parts = parts;
+            this.index = index;
+            this.key = key;
+            this.restYaw = restYaw;
+            this.base = base;
+            this.lift = lift;
+            this.card = card;
+            this.handBuilt = handBuilt;
+            this.console = console;
+        }
+    }
+
+    private static final List<PendingTurret> pending = new ArrayList<>();
+
+    /** Each tick: up to {@link #TURRETS_A_TICK} turrets built and put on their ships; a ship gone, its turrets with it. */
+    private static void buildTurrets(ServerLevel level) {
+        int built = 0;
+        for (java.util.Iterator<PendingTurret> it = pending.iterator(); it.hasNext() && built < TURRETS_A_TICK; ) {
+            PendingTurret p = it.next();
+            if (p.hull.isRemoved() || ships.get(p.ship) != p.hull) {
+                it.remove();
+                continue;
+            }
+            if (level.getGameTime() < p.from) continue;
+            ServerSubLevel body = SableShips.assembleAt(level, p.centre, p.parts);
+            if (body == null) {
+                if (++p.tries >= TURRET_TRIES) {
+                    RafasConquest.LOGGER.warn("[turrets] {} given up: no room to build it at {} after {} ticks", p.key, p.centre.toShortString(), p.tries);
+                    it.remove();
+                }
+                continue;
+            }
+            it.remove();
+            built++;
+            // Where it was built, in its hull's plot as the hull was built there (unturned: the plot's corner ox oy oz lies on centre).
+            CompoundTag tag = p.hull.getUserDataTag();
+            Vector3d shift = new Vector3d(tag.getInt("ox") - p.centre.getX(), tag.getInt("oy") - p.centre.getY(), tag.getInt("oz") - p.centre.getZ());
+            if (p.craft != null) { // a missile or jet: racked, then onto its ship where it now flies
+                MissileRacks.add(level, p.hull, body, p.craft.id, p.key, p.fighter, p.nose, p.jet, w -> new Vector3d(w).add(shift));
+                p.craft.missilesLeft += p.fighter ? 0 : 1;
+                Pose3dc pose = p.hull.logicalPose();
+                MissileRacks.follow(level, p.hull, pose.position(), pose.orientation());
+                continue;
+            }
+            AirTurrets.Turret t = AirTurrets.add(level, p.hull, body, p.key, p.restYaw, p.card.turretTurn, p.base, p.lift, w -> new Vector3d(w).add(shift));
+            AirTurrets.seat(level, p.hull, t); // onto its ship where it now flies
+            crew(level, p, body, t);
+        }
+    }
+
+    /** Turret {@code t}'s guns given their crew: at its Weapons Console, else inside it. */
+    private static void crew(ServerLevel level, PendingTurret p, ServerSubLevel turret, AirTurrets.Turret t) {
+        if (!CannonLink.available()) {
+            return;
+        }
+        BoundingBox3ic tb = turret.getPlot().getBoundingBox();
+        List<net.minecraft.core.BlockPos> mounts = new ArrayList<>();
+        CannonLink.fit(level, new net.minecraft.core.BlockPos(tb.minX(), tb.minY(), tb.minZ()),
+                new net.minecraft.core.BlockPos(tb.maxX(), tb.maxY(), tb.maxZ()), mounts);
+        for (net.minecraft.core.BlockPos mount : mounts) {
+            BigGuns.addCrewed(level, p.hull.getUniqueId(), mount, SkyShips.facing(level, mount), p.card);
+        }
+        t.lead = SkyShips.lead(level, mounts);
+        if (p.console != null) {
+            BigGuns.console(level, t.lead, mounts, p.console); // two men, the battle's, at its Weapons Console
+            return;
+        }
+        for (net.minecraft.core.BlockPos mount : mounts) {
+            if (p.handBuilt) {
+                BigGuns.turret(mount); // a builder's: two men to each gun, at its own posts inside the turret
+            } else {
+                BigGuns.share(t.lead, mount); // two men to a turret, the battle's, at its lead gun's posts
+            }
+        }
+    }
+
     /**
      * An air battle's airship for formation {@code h}: its card's hull, balloon (in its nation's style, {@link
      * rafasconquest.style.AirBalloons#of}) and Big Cannons, each cannon assembled and worked by the two of its crew at its
@@ -413,7 +516,6 @@ final class BattleShips {
         List<rafasconquest.battle.AirGuns.Gun> guns = card == null ? List.of()
                 : rafasconquest.battle.AirGuns.of(card).stream().filter(g -> g.big() || !card.style.isEmpty()).toList();
         List<rafasconquest.battle.AirGuns.Turret> turrets = card == null ? List.of() : rafasconquest.battle.AirGuns.turrets(card);
-        List<ServerSubLevel> turretBodies = new ArrayList<>();
         rafasconquest.battle.Calibre calibre = card == null ? rafasconquest.battle.Calibre.MEDIUM : card.bigCalibre;
         boolean levitite = card != null && card.levitite();
         if (levitite) {
@@ -461,16 +563,21 @@ final class BattleShips {
         loose.addAll(missiles);
         loose.addAll(fighters);
         List<ServerSubLevel> looseBodies = new ArrayList<>();
-        List<ShipHulls.Part> hullParts = ShipHulls.realMounts(whole(h.id(), handBuilt ? parts : SableLink.refit(parts, calibre)));
-        loose.replaceAll(group -> whole(h.id(), group));
+        List<ShipHulls.Part> hullParts = ShipHulls.realMounts(handBuilt ? parts : SableLink.refit(parts, calibre));
         // Dorsal and Sponson turrets built upright and apart (after their losses are taken, as those are by where they stand).
         int[] lifts = ShipHulls.uprightAll(builtTurrets, loose, hullParts);
-        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, hullParts, h.nation(), h.air(), loose, looseBodies);
+        // Its turrets built a few a tick after it (pending), not with it: an Anterres' 16 at once froze the server 2–4 s
+        // (the user's, 2026-12-02). Built about the same spot, so it is kept low enough for them too.
+        List<List<ShipHulls.Part>> turretGroups = new ArrayList<>(loose.subList(0, turretParts.size()));
+        // A Levitite ship's missiles and jets likewise (the user's, 2026-12-02); others still built with it.
+        List<List<ShipHulls.Part>> others = new ArrayList<>(loose.subList(turretParts.size(), loose.size()));
+        int looseTop = loose.stream().flatMap(List::stream).mapToInt(ShipHulls.Part::y).max().orElse(0);
+        double buildY = Math.min(h.air(), level.getMaxBuildHeight() - 1 - looseTop);
+        ServerSubLevel sub = SableShips.assemble(level, hull, TAG, hullParts, h.nation(), buildY, levitite ? List.of() : others, looseBodies);
         if (sub == null) {
             return false;
         }
-        built.put(key(h), hullParts.stream().map(p -> rafasconquest.battle.ShipDamage.pack(p.x(), p.y(), p.z())).toList());
-        turretBodies.addAll(looseBodies.subList(0, Math.min(turretParts.size(), looseBodies.size())));
+        net.minecraft.core.BlockPos centre = SableShips.lastCentre;
         if (levitite) {
             // Known to the missiles' and fighters' systems as a craft they fly nothing of (the battle steers it), its side
             // told by a board of its own, so missiles, flak and fighters know friend from foe.
@@ -482,20 +589,20 @@ final class BattleShips {
             craft.board = new net.minecraft.core.BlockPos(SIDE_BOARD + h.side(), 0, battle.hashCode());
             craft.last = new net.minecraft.world.phys.Vec3(hull.x(), h.air(), hull.z());
             AirshipLink.crafts.put(craft.id, craft);
-            int racked = 0;
-            for (int i = turretParts.size(); i < looseBodies.size(); i++) {
-                if (looseBodies.get(i) != null) {
-                    boolean fighter = i >= turretParts.size() + missiles.size();
-                    int jet = i - turretParts.size() - missiles.size(); // a hand-built jet keeps its nose and its build
-                    if (fighter && jet < jetRacks.size() && handBuilt) {
-                        MissileRacks.add(level, sub, looseBodies.get(i), craft.id, battle + "/" + key(h) + "@" + i, true, jetRacks.get(jet).nose(), fighters.get(jet));
-                    } else {
-                        MissileRacks.add(level, sub, looseBodies.get(i), craft.id, battle + "/" + key(h) + "@" + i, fighter);
-                    }
-                    racked += fighter ? 0 : 1;
+            craft.missilesLeft = 0; // counted up as its missiles are built (buildTurrets)
+            for (int i = 0; i < others.size(); i++) { // its missiles, then its parked fighters
+                boolean fighter = i >= missiles.size();
+                int jet = i - missiles.size(); // a hand-built jet keeps its nose and its build
+                PendingTurret p = new PendingTurret(key(h), sub, centre, others.get(i), i, battle + "/" + key(h) + "@" + i, 0, null, 0, card, handBuilt, null);
+                p.from = level.getGameTime() + 2;
+                p.craft = craft;
+                p.fighter = fighter;
+                if (fighter && jet < jetRacks.size() && handBuilt) {
+                    p.nose = jetRacks.get(jet).nose();
+                    p.jet = fighters.get(jet);
                 }
+                pending.add(p);
             }
-            craft.missilesLeft = racked;
         }
         CompoundTag tag = sub.getUserDataTag().copy();
         tag.putString(BATTLE, battle);
@@ -505,34 +612,12 @@ final class BattleShips {
         BoundingBox3ic hb = sub.getPlot().getBoundingBox();
         List<net.minecraft.core.BlockPos> consoles = handBuilt ? BigGuns.consoles(level, new net.minecraft.core.BlockPos(hb.minX(), hb.minY(), hb.minZ()),
                 new net.minecraft.core.BlockPos(hb.maxX(), hb.maxY(), hb.maxZ())) : List.of();
-        for (int i = 0; i < turretParts.size(); i++) {
-            ServerSubLevel turret = turretBodies.get(i);
-            if (turret == null) {
-                continue;
-            }
-            AirTurrets.Turret t = AirTurrets.add(level, sub, turret, battle + "/" + key(h) + "#" + i, restYaws.get(i), card.turretTurn,
-                    i < builtTurrets.size() ? builtTurrets.get(i).mounting() : null, i < lifts.length ? lifts[i] : 0);
-            if (CannonLink.available()) {
-                BoundingBox3ic tb = turret.getPlot().getBoundingBox();
-                List<net.minecraft.core.BlockPos> mounts = new ArrayList<>();
-                CannonLink.fit(level, new net.minecraft.core.BlockPos(tb.minX(), tb.minY(), tb.minZ()),
-                        new net.minecraft.core.BlockPos(tb.maxX(), tb.maxY(), tb.maxZ()), mounts);
-                for (net.minecraft.core.BlockPos mount : mounts) {
-                    BigGuns.addCrewed(level, sub.getUniqueId(), mount, SkyShips.facing(level, mount), card);
-                }
-                t.lead = SkyShips.lead(level, mounts);
-                if (i < consoles.size()) {
-                    BigGuns.console(level, t.lead, mounts, consoles.get(i)); // two men, the battle's, at its Weapons Console
-                    continue;
-                }
-                for (net.minecraft.core.BlockPos mount : mounts) {
-                    if (handBuilt) {
-                        BigGuns.turret(mount); // a builder's: two men to each gun, at its own posts inside the turret
-                    } else {
-                        BigGuns.share(t.lead, mount); // two men to a turret, the battle's, at its lead gun's posts
-                    }
-                }
-            }
+        for (int i = 0; i < turretGroups.size(); i++) {
+            PendingTurret p = new PendingTurret(key(h), sub, centre, turretGroups.get(i), i, battle + "/" + key(h) + "#" + i, restYaws.get(i),
+                    i < builtTurrets.size() ? builtTurrets.get(i).mounting() : null, i < lifts.length ? lifts[i] : 0, card, handBuilt,
+                    i < consoles.size() ? consoles.get(i) : null);
+            p.from = level.getGameTime() + 2;
+            pending.add(p);
         }
         if (card != null && CannonLink.available()) {
             BoundingBox3ic box = sub.getPlot().getBoundingBox();

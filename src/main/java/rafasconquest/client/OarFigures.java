@@ -705,16 +705,6 @@ final class OarFigures {
     }
 
     /** A model's corners ({@link RecruitFigures.Capture#triangles}) onto the graphics card, wired to the records' buffer. */
-    /** Frees far hull {@code key}'s model, if there is one: a damaged ship's old shape, which it will never have again. */
-    static void forget(Object key) {
-        Model m = HULLS.remove(key);
-        if (m != null) {
-            GlStateManager._glDeleteVertexArrays(m.vao);
-            GlStateManager._glDeleteBuffers(m.buffer);
-            MemoryUtil.memFree(m.instances);
-        }
-    }
-
     private static Model upload(float[] corners) {
         int oldVao = GL11.glGetInteger(GL30.GL_VERTEX_ARRAY_BINDING);
         int oldBuffer = GL11.glGetInteger(GL15.GL_ARRAY_BUFFER_BINDING);

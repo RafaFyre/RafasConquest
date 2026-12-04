@@ -46,8 +46,8 @@ import java.util.UUID;
 
 /**
  * HighFleet's thrusters on the Sable ships this client has: each {@link ThrusterBlock} found on a ship gets a gimballed
- * nozzle, a fire pillar ({@link ThrusterFlames}), lasting smoke ({@link ThrusterSmoke}), dust where its fire reaches the
- * ground, embers near the camera and a Veil light ({@link RoundLights}, under {@code /pveroundlights}). Nothing pushes:
+ * nozzle, a fire pillar ({@link ThrusterFlames}), lasting smoke ({@link Puffs}), dust where its fire reaches the
+ * ground and embers near the camera. Nothing pushes:
  * each ship's motion, read from its poses, says what push it would need ({@link ThrustAim}), and the nozzles aim and
  * burn to give it. The player's own ship also shows its afterburner, heat and engine cut-out from the helm.
  * Client only; ticks and draws on the render thread.
@@ -61,8 +61,8 @@ public final class Thrusters {
     private static final double BELL = 0.9, BELL_BASE = 0.3, BELL_MOUTH = 0.55;
     private static final int BELL_SIDES = 10;
     private static final ResourceLocation BELL_TEXTURE = ResourceLocation.withDefaultNamespace("textures/block/anvil.png");
-    /** Nearer than these (blocks): bells drawn, embers thrown, ground dust raised, lights lit. */
-    private static final double BELL_RANGE = 160, EMBER_RANGE = 64, DUST_RANGE = 256, LIGHT_RANGE = 192;
+    /** Nearer than these (blocks): bells drawn, embers thrown, ground dust raised. */
+    private static final double BELL_RANGE = 160, EMBER_RANGE = 64, DUST_RANGE = 256;
     /**
      * Smoke is made nearer than this (past a carrier's reach: far craft trail it too); past {@link #LOD_NEAR} its puffs
      * come sparser, up to {@link #FAR_SPARSER} times, at their true size.
@@ -79,7 +79,6 @@ public final class Thrusters {
     private static final int SCANS_A_TICK = 3, RESCAN = 40;
 
     private static final Map<UUID, Ship> SHIPS = new HashMap<>();
-    private static final List<double[]> LIGHTS = new ArrayList<>();
     private static final RandomSource RANDOM = RandomSource.create();
     private static boolean broken;
     private static long tick;
@@ -200,7 +199,6 @@ public final class Thrusters {
         if (mc.level == null) {
             SHIPS.clear();
             FAR.clear();
-            ThrusterSmoke.forget();
             return;
         }
         long now = System.nanoTime();
@@ -209,7 +207,6 @@ public final class Thrusters {
             return;
         }
         tick++;
-        ThrusterSmoke.tick();
         try {
             ClientSubLevelContainer container = SubLevelContainer.getContainer(mc.level);
             if (container == null) {
@@ -221,7 +218,7 @@ public final class Thrusters {
             rafasconquest.client.cloth.Wind.at(mc.level, eye.x, eye.y + 64, eye.z, 1, 1, wind);
             double flat = Math.hypot(wind[0], wind[2]);
             double drift = 1.5 + 3 * (mc.level.getRainLevel(1) + mc.level.getThunderLevel(1)); // blocks/s
-            ThrusterSmoke.wind(flat < 1e-6 ? 0 : wind[0] / flat * drift, flat < 1e-6 ? 0 : wind[2] / flat * drift);
+            Puffs.wind(flat < 1e-6 ? 0 : wind[0] / flat * drift, flat < 1e-6 ? 0 : wind[2] / flat * drift);
             Block thruster = ConquestContent.THRUSTER.get();
             Set<UUID> seen = new HashSet<>();
             int scans = 0;
@@ -432,7 +429,7 @@ public final class Thrusters {
             Vector3d p = new Vector3d(n.smokedAt).lerp(source, k / (double) puffs);
             double push = (6 + 10 * throttle) * Math.max(0.35, size); // blown on along the exhaust, the air slowing it
             float puff = (float) size;
-            ThrusterSmoke.puff(p.x, p.y, p.z, dir.x * push + RANDOM.nextGaussian(), dir.y * push + RANDOM.nextGaussian(),
+            Puffs.puff(p.x, p.y, p.z, dir.x * push + RANDOM.nextGaussian(), dir.y * push + RANDOM.nextGaussian(),
                     dir.z * push + RANDOM.nextGaussian(), 14 + RANDOM.nextFloat() * 8, puff * (1.2F + throttle * 1.5F),
                     puff * (5 + throttle * 4), 0.25F, 0xB4E4E2DC);
         }
@@ -453,16 +450,18 @@ public final class Thrusters {
                 Vec3 h = hit.getLocation();
                 for (int k = 0; k < 1 + (int) (strength * 5); k++) {
                     double a = RANDOM.nextDouble() * Math.PI * 2, out = 6 + 10 * strength;
-                    ThrusterSmoke.puff(h.x, h.y + 0.5, h.z, Math.cos(a) * out, 1 + RANDOM.nextDouble() * 2, Math.sin(a) * out,
+                    Puffs.puff(h.x, h.y + 0.5, h.z, Math.cos(a) * out, 1 + RANDOM.nextDouble() * 2, Math.sin(a) * out,
                             6 + RANDOM.nextFloat() * 6, 1.5F, (float) (4 + 6 * strength), 0.4F, colour);
                 }
             }
         }
-        // Embers near the camera: vanilla's own small flames, thrown out of the mouth.
+        // Embers near the camera: small flames thrown out of the mouth (vanilla's look, on the GPU: Puffs).
         if (distance < EMBER_RANGE && RANDOM.nextFloat() < throttle * 0.6F) {
             double along = RANDOM.nextDouble() * length * 0.4;
-            level.addParticle(ParticleTypes.SMALL_FLAME, mouth.x + dir.x * along, mouth.y + dir.y * along, mouth.z + dir.z * along,
-                    dir.x * 0.6 + RANDOM.nextGaussian() * 0.08, dir.y * 0.6 + RANDOM.nextGaussian() * 0.08, dir.z * 0.6 + RANDOM.nextGaussian() * 0.08);
+            Puffs.puff(mouth.x + dir.x * along, mouth.y + dir.y * along, mouth.z + dir.z * along,
+                    (dir.x * 0.6 + RANDOM.nextGaussian() * 0.08) * 20, (dir.y * 0.6 + RANDOM.nextGaussian() * 0.08) * 20,
+                    (dir.z * 0.6 + RANDOM.nextGaussian() * 0.08) * 20, 0.4F + RANDOM.nextFloat() * 0.4F, 0.25F, 0.05F, 0, 2.1F,
+                    Puffs.FLAME, Puffs.GLOW, 0xFFFFFFFF, 0x00FFC060);
         }
     }
 
@@ -583,27 +582,11 @@ public final class Thrusters {
         ThrusterFlames.pillar(x, y, z, (float) dir.x * axis, (float) dir.y * axis, (float) dir.z * axis,
                 Math.max(width, far), heat, burn, seed, throttle);
         ThrusterFlames.glow(x, y, z, Math.max(width * 2.2F, far * 2), heat, burn, throttle);
-        if (distance < LIGHT_RANGE && throttle > 0.15F) {
-            LIGHTS.add(new double[]{mouth.x + dir.x * 3, mouth.y + dir.y * 3, mouth.z + dir.z * 3, 3 * throttle});
-        }
     }
 
-    // ---- each frame: bells, pillars, smoke, lights ----
-
-    /**
-     * The thruster lights for this frame, {x y z scale} each, for {@link RoundLights} with the shells' (FarSmoke takes
-     * them): the far craft's, put in as they were drawn, and the real ones'.
-     */
-    static List<double[]> takeLights() {
-        List<double[]> out = new ArrayList<>(LIGHTS);
-        LIGHTS.clear();
-        return out;
-    }
+    // ---- each frame: bells, pillars, smoke ----
 
     public static void render(PoseStack poseStack, Camera camera, float partialTick) {
-        if (LIGHTS.size() > 4096) {
-            LIGHTS.clear(); // FarSmoke hasn't taken them for a while (its shader didn't build)
-        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || broken) {
             return;
@@ -637,7 +620,6 @@ public final class Thrusters {
             RafasConquest.LOGGER.warn("[thrusters] Sable's client API doesn't match; no thruster fire is drawn", e);
             return;
         }
-        ThrusterSmoke.render(poseStack.last().pose(), camera, partialTick);
         ThrusterFlames.render(poseStack.last().pose(), camera);
     }
 

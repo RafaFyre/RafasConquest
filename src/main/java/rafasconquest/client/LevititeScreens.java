@@ -84,8 +84,15 @@ final class LevititeScreens {
         cassette(g, font, 8, 8, h, v, dim);
         monitor(g, font, 8, ht - 86, 160, 78, "OWN  " + h.ship(), v == null ? null : v.own(), v == null ? 0 : v.ownLength(),
                 v == null ? 0 : v.ownHeight(), v == null ? null : v.ownCells(), dim);
-        monitor(g, font, w - 168, ht - 86, 160, 78, "TARGET", v == null ? null : v.foe(), v == null ? 0 : v.foeLength(),
-                v == null ? 0 : v.foeHeight(), v == null ? null : v.foeCells(), dim);
+        // a far (drawn) ship locked has no body for the server to send: its side comes from its sprite
+        CaptainMode.Side far = v != null && v.foeCells().length > 0 ? null : CaptainMode.lockedSide();
+        if (far != null) {
+            FIRST.merge(far.id(), far.cells(), (was, now2) -> was.length == now2.length ? was : now2);
+            monitor(g, font, w - 168, ht - 86, 160, 78, "TARGET", far.id(), far.length(), far.height(), far.cells(), dim);
+        } else {
+            monitor(g, font, w - 168, ht - 86, 160, 78, "TARGET", v == null ? null : v.foe(), v == null ? 0 : v.foeLength(),
+                    v == null ? 0 : v.foeHeight(), v == null ? null : v.foeCells(), dim);
+        }
         overlay(g, font, w, ht, h, mc);
         warnings(g, font, w, h, v, now);
         cockpitSounds(now, ownLoaded(), v);

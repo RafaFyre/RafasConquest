@@ -908,9 +908,6 @@ public final class RecruitsBattle {
         diplomacy.setRelation(teamA.getName(), teamB.getName(), DiplomacyStatus.ENEMY, level, false);
         diplomacy.setRelation(teamB.getName(), teamA.getName(), DiplomacyStatus.ENEMY, level, false);
         current = battle;
-        for (ServerPlayer p : level.players()) {
-            rafasconquest.net.LevititeNet.shipDamage(p, -1, new long[0]); // a new battle: no ship damaged yet
-        }
         battle.name = battleName(level, centre, field.type().title());
         String line = String.format(Locale.ROOT, "%s: %s, %d soldiers, against %s, %d soldiers, at %d, %d", battle.name,
                 battle.describe(0), field.army(0).started(), battle.describe(1), field.army(1).started(),
@@ -2560,7 +2557,7 @@ public final class RecruitsBattle {
                 }
                 // A ship sailing is kept a little further out than one is built, else a formation on the line has its ship
                 // taken away and built again over and over: ships blinking near the player.
-                double keep = SableLink.shipAt(block.shipId()) != null ? SHIPS_KEPT_PAST : 0;
+                double keep = SableLink.shipBuilt(block.shipId()) ? SHIPS_KEPT_PAST : 0; // one built this very tick too
                 boolean real = field.crew(block).stream().anyMatch(live::containsKey);
                 // real soldiers stand on it, or step across onto it: it must be there
                 boolean boarded = real || block.lashed().stream().anyMatch(o -> field.crew(o).stream().anyMatch(live::containsKey))
@@ -2570,6 +2567,9 @@ public final class RecruitsBattle {
                 // at a landing stays real near anyone, as before.
                 boolean forPlayer = moored ? near <= SHIPS_WITHIN + keep : forPlayer(block, keep, players, playerShips);
                 if (!forPlayer && !boarded) {
+                    if (keep > 0) { // real now: it is taken away this tick, say why (ships built and gone in 2 s, 2026-12-02)
+                        logTakenAway(block, keep, moored, near, players, playerShips);
+                    }
                     continue;
                 }
                 boarded |= forPlayer;
@@ -2679,7 +2679,7 @@ public final class RecruitsBattle {
     /** A ship's shell lands this far (blocks, and a share of the range) off the middle of the ship it is aimed at. */
     private static final double SHELL_SPREAD = 3, SHELL_SPREAD_PER_BLOCK = 0.008;
     /** A ship's shell's fall (blocks a tick, a tick) and least muzzle speed; it is fired fast enough to reach its mark flat. */
-    static final double SHELL_GRAVITY = 0.05, SHELL_SPEED_LEAST = 4, SHELL_SPEED_PAST_REACH = 1.6;
+    static final double SHELL_GRAVITY = 0.05, SHELL_SPEED_LEAST = 3.6, SHELL_SPEED_PAST_REACH = 1.44; // 4 and 1.6 until the user's 10% slower, 2026-12-02
     /** A sprite is struck this much (blocks) beyond its hull's own size: its drawn place lags its real one. */
     private static final double SPRITE_SLACK = 3;
     /** The share of a big shell's damage an autocannon round deals a far ship. shortcut: a guess, tune in game. */
@@ -2774,12 +2774,8 @@ public final class RecruitsBattle {
         if (guns.isEmpty()) {
             return new Vec3(x, keel + ship.hull().deck + 1, z);
         }
-        Set<Long> gone = field.damage.goneOf(ship.shipId());
         Vec3 best = null;
         for (long g : guns) {
-            if (gone.contains(g)) {
-                continue;
-            }
             int gx = rafasconquest.battle.ShipDamage.x(g), gy = rafasconquest.battle.ShipDamage.y(g), gz = rafasconquest.battle.ShipDamage.z(g);
             // the sprite's frame turned to its heading: +z to its bow, +x to (fz, -fx)
             Vec3 at = new Vec3(x + gx * fz + gz * fx, keel + gy + 0.5, z - gx * fx + gz * fz);
@@ -2820,8 +2816,10 @@ public final class RecruitsBattle {
         return best == null ? null : battle.shipPoint(best);
     }
 
-    /** Each kind of hull's blocks, bridge and guns (packed, in its frame), by hull and how it flies ({@link #knowHull}). */
-    private final Map<String, List<Long>[]> hullCells = new HashMap<>();
+    /** Each kind of hull's gun cells (packed, in its frame), by hull and how it flies ({@link #knowHull}). */
+    private final Map<String, List<Long>> hullCells = new HashMap<>();
+    /** Each kind of hull's toughness when whole (ShipDamage.toughness summed over its blocks), by the same key as {@link #hullCells}. */
+    private final Map<String, Double> hullToughness = new HashMap<>();
 
     /** Each ship's guns' blocks (packed, in its frame), by its formation: its shells leave from them ({@link #muzzle}). */
     private final Map<Integer, List<Long>> gunCells = new HashMap<>();
@@ -2862,11 +2860,13 @@ public final class RecruitsBattle {
                 offs.add(off);
             }
         }
-        int steps = Math.max(1, (int) Math.ceil(way.length()));
-        for (int i = 0; i <= steps && !near.isEmpty(); i++) { // a block a step, nearest first
+        // half a block a step, nearest first: struck where it meets its sprite's box
+        int steps = Math.max(1, (int) Math.ceil(way.length() * 2));
+        for (int i = 0; i <= steps && !near.isEmpty(); i++) {
             Vec3 p = from.add(way.scale(i / (double) steps));
             for (int k = 0; k < near.size(); k++) {
-                if (battle.inSprite(near.get(k), offs.get(k), p)) {
+                FieldBlock e = near.get(k);
+                if (battle.inSprite(e, offs.get(k), p)) {
                     return new Object[]{p, near.get(k).shipId()};
                 }
             }
@@ -2893,7 +2893,8 @@ public final class RecruitsBattle {
     /**
      * Whether ship {@code block} must be real for a player: its helm is theirs, or a player stands on it or is about to
      * board it (within {@link #BOARD_REACH} of its hull), or a player's ship is about to ram it (within {@link #RAM_REACH}).
-     * {@code keep}: the slack a ship already real is kept by, so it doesn't blink between real and sprite.
+     * {@code keep}: the slack a ship already real is kept by, across and up or down, so it doesn't blink between real and
+     * sprite (an Anterres dropped with its player 48 under its deck, then came back, 2026-12-02).
      */
     private boolean forPlayer(FieldBlock block, double keep, List<Vec3> players, List<Vec3> playerShips) {
         if (block.hull() == null) {
@@ -2904,7 +2905,7 @@ public final class RecruitsBattle {
         }
         double half = block.hull().length / 2.0, deck = seaLine(block) + block.hull().deck;
         for (Vec3 p : players) {
-            if (Math.hypot(p.x - block.pos().x(), p.z - block.pos().z()) <= half + BOARD_REACH + keep && Math.abs(p.y - deck) <= BOARD_HEIGHT) {
+            if (Math.hypot(p.x - block.pos().x(), p.z - block.pos().z()) <= half + BOARD_REACH + keep && Math.abs(p.y - deck) <= BOARD_HEIGHT + keep) {
                 return true;
             }
         }
@@ -2916,80 +2917,65 @@ public final class RecruitsBattle {
         return false;
     }
 
+    /** Diagnostic: why real ship {@code block} is no longer wanted: the nearest player against {@link #forPlayer}'s limits, and where the real ship really is. */
+    private void logTakenAway(FieldBlock block, double keep, boolean moored, double near, List<Vec3> players, List<Vec3> playerShips) {
+        double half = block.hull() == null ? 0 : block.hull().length / 2.0, deck = seaLine(block) + (block.hull() == null ? 0 : block.hull().deck);
+        Vec3 nearest = null;
+        double across = Double.MAX_VALUE;
+        for (Vec3 p : players) {
+            double d = Math.hypot(p.x - block.pos().x(), p.z - block.pos().z());
+            if (d < across) {
+                across = d;
+                nearest = p;
+            }
+        }
+        double ram = Double.MAX_VALUE;
+        for (Vec3 s : playerShips) {
+            ram = Math.min(ram, s.distanceTo(new Vec3(block.pos().x(), deck, block.pos().z())));
+        }
+        double[] real = SableLink.shipAt(block.shipId());
+        RafasConquest.LOGGER.info("[battle] took away real ship {}{}: nearest player {} across (limit {}), {} off its deck height {} (limit {}); "
+                        + "nearest player ship {} (limit {}); piloted {}; real ship at {}",
+                block.shipId(), moored ? " (moored: " + (int) near + " off, limit " + (int) (SHIPS_WITHIN + keep) + ")" : "",
+                nearest == null ? "none" : (int) across, (int) (half + BOARD_REACH + keep),
+                nearest == null ? "-" : (int) Math.abs(nearest.y - deck), (int) deck, (int) (BOARD_HEIGHT + keep),
+                ram == Double.MAX_VALUE ? "none" : (int) ram, (int) (half + RAM_REACH + keep), SableLink.pilotedShip(block.shipId()),
+                real == null ? "?" : (int) real[0] + " " + (int) real[1] + ", deck " + (int) real[4]);
+    }
+
     /**
-     * Ship {@code block}'s hull, once, for its damage ({@link rafasconquest.battle.ShipDamage}): its blocks as its far copy
-     * is drawn (an airship's as {@link SableLink#farAirship} lays it, a sea ship's its battle hull), and its bridge (helm).
+     * Ship {@code block}'s gun cells, once: where its shells leave from, in its hull as its far copy is drawn (an
+     * airship's as {@link SableLink#farAirship} lays it, a sea ship's its battle hull).
      */
     private void knowHull(FieldBlock block, int side) {
-        if (block.hull() == null || field.damage.knows(block.shipId())) {
+        if (block.hull() == null || gunCells.containsKey(block.shipId())) {
             return;
         }
         boolean air = field.type() == BattleType.AIR && rafasconquest.battle.AirCard.byId(block.hull().id) != null;
         boolean riding = air && rafasconquest.style.AirBalloons.of(sides[side].faction.id()) == rafasconquest.style.AirBalloons.Style.RIDING;
         // one of a kind (hull, riding or not) worked out once: a fleet's ships are many of a few kinds, all known at the start
-        List<Long>[] cells = hullCells.computeIfAbsent(block.hull().id + (air ? riding ? "/riding" : "/air" : "/sea"), k -> {
+        String key = block.hull().id + (air ? riding ? "/riding" : "/air" : "/sea");
+        List<Long> cells = hullCells.computeIfAbsent(key, k -> {
             List<rafasconquest.style.ShipHulls.Part> parts = air
                     // no parked fighters: they come and go, and are no part of its hull; colours change no block's place
                     ? SableLink.farAirship(block.hull(), 0, 0, riding, 0)
                     : rafasconquest.style.ShipHulls.battle(block.hull(), net.minecraft.world.item.DyeColor.WHITE, net.minecraft.world.item.DyeColor.WHITE);
-            List<Long> all = new ArrayList<>(), helms = new ArrayList<>(), guns = new ArrayList<>();
+            List<Long> guns = new ArrayList<>();
+            double toughness = 0;
             for (rafasconquest.style.ShipHulls.Part p : parts) {
+                toughness += rafasconquest.battle.ShipDamage.toughness(p.state().getBlock().getExplosionResistance());
                 long c = rafasconquest.battle.ShipDamage.pack(p.x(), p.y(), p.z());
-                all.add(c);
-                if (p.state().getBlock() instanceof rafasconquest.content.HelmBlock) {
-                    helms.add(c);
-                }
                 if (rafasconquest.style.ShipHulls.gunOf(p.state()) != null
                         || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(p.state().getBlock()).getPath().contains("cannon")) {
                     guns.add(c); // its own guns and Big Cannons: its shells leave from them
                 }
             }
-            @SuppressWarnings("unchecked")
-            List<Long>[] made = new List[]{List.copyOf(all), List.copyOf(helms), List.copyOf(guns)};
-            return made;
+            hullToughness.put(k, toughness);
+            return List.copyOf(guns);
         });
-        field.damage.know(block.shipId(), cells[0], cells[1]);
-        gunCells.put(block.shipId(), cells[2]);
+        gunCells.put(block.shipId(), cells);
+        field.knowHull(block.shipId(), hullToughness.getOrDefault(key, 0.0));
     }
-
-    /** Formation {@code ship}'s ship's blocks destroyed so far (none outside a battle): it is built again without them. */
-    static Set<Long> shipGone(int ship) {
-        RecruitsBattle battle = current;
-        return battle == null || battle.field == null ? Set.of() : battle.field.damage.goneOf(ship);
-    }
-
-    /** Real ship {@code ship}'s hull blocks found gone ({@code BattleShips.scan}): its damage, told to every client. */
-    static void realDamage(int ship, List<Long> gone) {
-        RecruitsBattle battle = current;
-        if (battle != null && battle.field != null && !battle.field.damage.gone(ship, gone).isEmpty()) {
-            battle.sendDamage(ship);
-        }
-    }
-
-    /** Ships whose damage changed since it was last told: told once a second, however many hits ({@link #tellDamage}). */
-    private final Set<Integer> damageChanged = new HashSet<>();
-
-    private void sendDamage(int ship) {
-        damageChanged.add(ship);
-    }
-
-    /**
-     * Tells every player in the battle's level the destroyed blocks of each ship hit since last time (its far copy is
-     * drawn without them); every ship's now and then, for players come since.
-     */
-    private void tellDamage(boolean all) {
-        Set<Integer> ships = all ? field.damage.damaged().keySet() : damageChanged;
-        for (int ship : ships) {
-            long[] gone = field.damage.goneOf(ship).stream().mapToLong(Long::longValue).toArray();
-            for (ServerPlayer p : level.players()) {
-                rafasconquest.net.LevititeNet.shipDamage(p, ship, gone);
-            }
-        }
-        damageChanged.clear();
-    }
-
-    /** How far (blocks) a big shell's strike on a far ship carves its hull, and an autocannon round's. */
-    private static final double SHELL_CARVE = 1.8, ROUND_CARVE = 0.6;
 
     /** The standing block that sails formation {@code ship}'s ship, or null. */
     @Nullable
@@ -3096,17 +3082,6 @@ public final class RecruitsBattle {
         if (target == null) {
             return;
         }
-        // Its hull carved where it was struck: into its own frame as its far copy is drawn (bow +z, middle at its place,
-        // keel at y 0, a dancer's dodge off it), turned by its heading.
-        double[] off = battle.dodge(target);
-        double fx = target.facingX(), fz = target.facingZ(), len = Math.max(1e-9, Math.hypot(fx, fz));
-        fx /= len;
-        fz /= len;
-        double dx = at.x - target.pos().x() - off[0], dz = at.z - target.pos().z() - off[2];
-        if (!battle.field.damage.carve(ship, dx * fz - dz * fx, at.y - (battle.seaLine(target) - 1 + off[1]), dx * fx + dz * fz,
-                (auto ? ROUND_CARVE : SHELL_CARVE) * Math.max(1, heavyClass)).isEmpty()) {
-            battle.sendDamage(ship);
-        }
         if (damage < 0) {
             FieldBlock guns = me != null && me.hull() != null ? me : target;
             double sum = 0;
@@ -3124,6 +3099,22 @@ public final class RecruitsBattle {
         }
         if (damage > 0) {
             battle.field.shellHit(me, target, damage);
+        }
+        // shortcut: a sprite hit's hull loss is a set guess at what the real blast would break; calibrate in game
+        battle.field.hullHit(ship, auto ? SPRITE_ROUND_HULL : SPRITE_SHELL_HULL * Math.max(1, heavyClass));
+    }
+
+    /** Hull toughness a big shell through a sprite takes (about a real SHELL_POWER blast's broken planks and iron). */
+    static final double SPRITE_SHELL_HULL = 30;
+    /** Hull toughness an autocannon round through a sprite takes. */
+    static final double SPRITE_ROUND_HULL = 3;
+
+    /** A real blast broke {@code toughness} worth of Sable body {@code body}'s blocks: its battle ship's hull loses as much. */
+    static void realHullHit(UUID body, double toughness) {
+        RecruitsBattle battle = current;
+        int ship = SableLink.shipIdOf(body);
+        if (battle != null && battle.field != null && ship >= 0) {
+            battle.field.hullHit(ship, toughness);
         }
     }
 
@@ -3504,7 +3495,6 @@ public final class RecruitsBattle {
         field.second();
         fieldNanos += System.nanoTime() - t;
         fireGunShots();
-        tellDamage(field.seconds() % 60 == 0); // every ship's again now and then, for players come since
         sendVolleys();
         sendChargeHits();
         for (FieldBattle.Order order : field.takeCalls()) {
@@ -7699,7 +7689,8 @@ public final class RecruitsBattle {
                 block == field.holder(block) ? block.hull().ordinal() : -1, gunCrew(block) ? block.hull().ordinal() : -1, block.berth(),
                 SableLink.shipUuid(block.shipId()), field.type() == BattleType.AIR
                 && rafasconquest.style.AirBalloons.of(sides[block.side()].faction.id()) == rafasconquest.style.AirBalloons.Style.RIDING,
-                carrier(block) ? CarrierWings.parked(CarrierWings.deckId(shipRun, block.shipId())) : 0);
+                carrier(block) ? CarrierWings.parked(CarrierWings.deckId(shipRun, block.shipId())) : 0,
+                block == field.holder(block) ? field.hullStage(block.shipId()) : 0);
     }
 
     /** Whether {@code block} sails a battle's carrier, its ship's holder. */

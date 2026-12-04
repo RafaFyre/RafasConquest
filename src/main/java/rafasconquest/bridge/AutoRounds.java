@@ -36,8 +36,10 @@ import java.util.UUID;
  */
 @EventBusSubscriber(modid = RafasConquest.MOD_ID)
 public final class AutoRounds {
-    /** How far (blocks) round news is sent to players, as far blasts are; how near a ship's middle must be to be looked at. */
-    static final double FAR = 10000, SHIP_REACH = 160; // tracers seen from 10,000 blocks (the user's, 2026-11-28)
+    /** How far (blocks) round news is sent to players, as far blasts are. */
+    static final double FAR = 10000; // tracers seen from 10,000 blocks (the user's, 2026-11-28)
+    /** This tick's cells with a ship, a living thing, a fighter or a missile in or near them ({@link #markTargets}). */
+    private static final RoundFlight.Cells targets = new RoundFlight.Cells(24);
     /** A fighter's or missile's half size, blocks: a fuze or burst reaches it this much further than its middle. */
     static final double AIR_SIZE = 4;
 
@@ -48,6 +50,7 @@ public final class AutoRounds {
         @Nullable final UUID shooter;
         /** A fighter's: spent at RoundFlight.FIGHTER_REACH blocks flown, not at RoundFlight.LIFE. */
         final boolean fighter;
+        final int id = nextId++ & 0xFFFFFF;
         int age;
         double flown;
         /**
@@ -83,6 +86,10 @@ public final class AutoRounds {
     private static int shellsLogged;
     /** This tick's news for clients, per level: rounds fired {x y z vx vy vz}, rounds ended {x y z kind (0 struck, 1 flak burst, 2 spent, 3 a big shell burst on what it struck)}. */
     private static final Map<ServerLevel, List<float[]>> fired = new HashMap<>(), ended = new HashMap<>();
+    /** Floats a fired row ({@link #tell}) and an ended row ({x y z kind id}) take. */
+    public static final int FIRED_WIDTH = 11, ENDED_WIDTH = 5;
+    /** The next round's id: 24 bits, so a float carries it exactly; clients key their copy of it by this. */
+    private static int nextId;
 
     private AutoRounds() {
     }
@@ -104,14 +111,14 @@ public final class AutoRounds {
             props = props.clone();
             props[0] = CAPTAIN_ROUND_GRAVITY;
             props[1] = 0;
+        } else {
+            v = v.scale(AUTO_SPEED);
         }
         Round r = new Round(new double[]{at.x, at.y, at.z, v.x, v.y, v.z}, props, (UUID) out[2], fighterFiring);
         if (captain) {
             r.life = (int) Math.ceil(captainReach(level) / CAPTAIN_ROUND_SPEED);
         }
-        rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(r);
-        fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, (float) v.x, (float) v.y, (float) v.z,
-                fighterFiring ? 1 : captain ? CAPTAIN_ROUND_KIND : 0});
+        tell(level, r, fighterFiring ? 1 : captain ? CAPTAIN_ROUND_KIND : 0);
         return true;
     }
 
@@ -122,7 +129,9 @@ public final class AutoRounds {
      * {@link #captainReach}. {@link CannonLink#gun} gives the aim the same numbers. shortcut: speeds are guesses (a shell
      * reaches 2000 blocks laid some 11° up in 6 s, a round 4° up in 5 s); every calibre flies alike; tune in game.
      */
-    public static final double CAPTAIN_SHELL_SPEED = 16, CAPTAIN_ROUND_SPEED = 20;
+    public static final double CAPTAIN_SHELL_SPEED = 14.4, CAPTAIN_ROUND_SPEED = 24; // 16 and 20 until the user's 2026-12-02: shells 10% slower, rounds 20% faster
+    /** Autocannon rounds fly this much faster than Big Cannons fires them (the user's, 2026-12-02); turrets aim with it (CannonMounts.autoGun). */
+    static final double AUTO_SPEED = 1.2;
     public static final double CAPTAIN_SHELL_GRAVITY = -0.05, CAPTAIN_ROUND_GRAVITY = -0.025;
     static double captainReach(ServerLevel level) { return rafasconquest.MediumBand.widest(level) * 1.2; }
     /** How a fired row names a captain's round and a big shell to clients (FarSmoke flies them without drag); 1 is a fighter's. */
@@ -190,8 +199,7 @@ public final class AutoRounds {
             r.aimAt = aim[0];
             r.aimMotion = aim[1];
         }
-        rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(r);
-        fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, (float) v.x, (float) v.y, (float) v.z, BIG_SHELL_KIND});
+        tell(level, r, BIG_SHELL_KIND);
     }
 
     /** A battle ship's shell's blast on what it strikes (a Big Cannons HE shell's, near enough), and its hurt to anyone hit square. */
@@ -212,8 +220,7 @@ public final class AutoRounds {
         r.fieldDamage = fieldDamage;
         r.life = life;
         r.big = true;
-        rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(r);
-        fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, (float) v.x, (float) v.y, (float) v.z, BIG_SHELL_KIND});
+        tell(level, r, BIG_SHELL_KIND);
     }
 
     /** Set while a fighter's burst is fired (CannonLink.fighterBurst): its rounds are told to clients as a fighter's, to glow as one. */
@@ -228,6 +235,7 @@ public final class AutoRounds {
         List<Round> flying = rounds.get(level);
         if (flying != null && !flying.isEmpty()) {
             SystemTimes.roundTicks += flying.size();
+            markTargets(level);
             flying.removeIf(r -> {
                 boolean ended = fly(level, r);
                 if (r.aimAt != null) {
@@ -246,6 +254,21 @@ public final class AutoRounds {
         SystemTimes.add(SystemTimes.ROUNDS, start);
     }
 
+    /** Fills {@link #targets} with this tick's ship bodies, living things, fighters and missiles. */
+    private static void markTargets(ServerLevel level) {
+        targets.clear();
+        SableLink.markBodies(level, targets);
+        for (Entity e : level.getAllEntities()) {
+            if (e instanceof LivingEntity l && l.isAlive() && !e.isSpectator()) {
+                AABB box = e.getBoundingBox();
+                Vec3 mid = box.getCenter();
+                targets.mark(mid.x, mid.y, mid.z, box.getSize());
+            }
+        }
+        CarrierWings.mark(targets);
+        LevititeMissiles.mark(targets);
+    }
+
     /** One tick of round {@code r}: true once it has struck, burst or is spent. */
     private static boolean fly(ServerLevel level, Round r) {
         Vec3 from = new Vec3(r.r[0], r.r[1], r.r[2]);
@@ -258,7 +281,7 @@ public final class AutoRounds {
             if (r.flak) {
                 burst(level, r, to);
             } else {
-                end(level, to, 2);
+                end(level, r, to, 2);
             }
             return true;
         }
@@ -270,9 +293,9 @@ public final class AutoRounds {
         Vec3 hitAt = null;
         BlockPos block = null;
         Entity victim = null;
-        // Over unloaded land it strikes no world block: reading them would load their chunks (far ships' and fighters' rounds).
-        BlockHitResult world = !loadedAlong(level, from, reach) ? null
-                : level.clip(new ClipContext(from, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
+        // Only the world's own blocks here (ships are clipShips' below), and only when it flies low enough to meet one.
+        BlockHitResult world = !worldAlong(level, from, reach) ? null
+                : SableLink.plainClip(level, new ClipContext(from, reach, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
         if (world != null && world.getType() == HitResult.Type.BLOCK) {
             best = world.getLocation().distanceToSqr(from);
             hitAt = world.getLocation();
@@ -280,7 +303,9 @@ public final class AutoRounds {
         }
         // Its first tick strikes no ship nor anyone: clear of its own gun, its crew and (fired off a ship's plot or not) its hull.
         boolean clear = r.age > 1;
-        Object[] ship = clear ? SableLink.clipShips(level, from, reach, r.shooter, SHIP_REACH) : null;
+        // Nothing near this stretch (no ship, living thing, fighter or missile in its cells): none of those checks.
+        boolean anyNear = clear && targets.any(from.x, from.y, from.z, reach.x, reach.y, reach.z);
+        Object[] ship = anyNear ? SableLink.clipShips(level, from, reach, r.shooter) : null;
         UUID body = null;
         if (ship != null && ((Vec3) ship[1]).distanceToSqr(from) < best) {
             hitAt = (Vec3) ship[1];
@@ -289,7 +314,7 @@ public final class AutoRounds {
             body = (UUID) ship[2];
         }
         // Flak's proximity fuze also wakes by a fighter or a missile it passes (small, fast: their blocks are easily missed).
-        if (clear && r.flak) {
+        if (anyNear && r.flak) {
             Vec3 near = AirThreats.nearPath(level, from, reach, RoundFlight.FUZE_REACH + AIR_SIZE, r.shooter);
             if (near != null && near.distanceToSqr(from) < best) {
                 hitAt = near;
@@ -299,7 +324,7 @@ public final class AutoRounds {
         }
         // A far fighter has no body to strike: a round passing within its size hits it.
         boolean farJet = false;
-        if (clear && !r.flak) {
+        if (anyNear && !r.flak) {
             Vec3 near = CarrierWings.farOnPath(from, reach, r.shooter, AIR_SIZE);
             if (near != null && near.distanceToSqr(from) < best) {
                 hitAt = near;
@@ -309,7 +334,7 @@ public final class AutoRounds {
                 farJet = true;
             }
         }
-        for (Entity e : !clear ? List.<Entity>of() : level.getEntities((Entity) null, new AABB(from, reach).inflate(1),
+        for (Entity e : !anyNear ? List.<Entity>of() : level.getEntities((Entity) null, new AABB(from, reach).inflate(1),
                 e -> e instanceof LivingEntity l && l.isAlive() && !e.isSpectator())) {
             var on = e.getBoundingBox().inflate(r.flak ? RoundFlight.FUZE_REACH : 0.2).clip(from, reach);
             if (on.isPresent() && on.get().distanceToSqr(from) < best) {
@@ -329,7 +354,7 @@ public final class AutoRounds {
             if (r.flak) {
                 burst(level, r, hitAt);
             } else {
-                end(level, hitAt, r.big ? 3 : 0);
+                end(level, r, hitAt, r.big ? 5 : 4); // struck a sprite hull: clients burst it, near or far (no blocks show it)
             }
             return true;
         }
@@ -345,7 +370,7 @@ public final class AutoRounds {
                     ShipBlasts.hullStruck(level, sub, hitAt);
                 }
             }
-            end(level, hitAt, 3);
+            end(level, r, hitAt, 3);
             return true;
         }
         if (r.flak) {
@@ -364,8 +389,8 @@ public final class AutoRounds {
                 level.destroyBlock(block, false);
             }
         }
-        level.sendParticles(ParticleTypes.CRIT, hitAt.x, hitAt.y, hitAt.z, 4, 0.1, 0.1, 0.1, 0.2);
-        end(level, hitAt, 0);
+        LevititeFx.add(level, LevititeFx.SPARKS, hitAt.x, hitAt.y, hitAt.z, 1);
+        end(level, r, hitAt, 0);
         return true;
     }
 
@@ -382,11 +407,23 @@ public final class AutoRounds {
             }
         }
         AirThreats.burst(level, at, RoundFlight.BURST_REACH + AIR_SIZE, r.damage); // fighters and missiles in it
-        end(level, at, 1);
+        end(level, r, at, 1);
     }
 
-    private static void end(ServerLevel level, Vec3 at, int kind) {
-        ended.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, kind});
+    private static void end(ServerLevel level, Round r, Vec3 at, int kind) {
+        ended.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) at.x, (float) at.y, (float) at.z, kind, r.id});
+    }
+
+    /**
+     * Round {@code r} flies from now, and clients are told it, as {@code kind}: {x y z vx vy vz kind id gravity drag life}.
+     * Its own flight numbers, so clients fly it on the GPU exactly as {@link RoundFlight#step} does here (client.RoundStreaks).
+     */
+    private static void tell(ServerLevel level, Round r, float kind) {
+        rounds.computeIfAbsent(level, l -> new ArrayList<>()).add(r);
+        double[] p = r.r;
+        int life = (r.fighter ? RoundFlight.FIGHTER_LIFE : r.life) + 1; // spent after its life's last step
+        fired.computeIfAbsent(level, l -> new ArrayList<>()).add(new float[]{(float) p[0], (float) p[1], (float) p[2],
+                (float) p[3], (float) p[4], (float) p[5], kind, r.id, (float) r.gravity, (float) r.drag, life});
     }
 
     /** This tick's rounds fired and ended, to every player within {@link #FAR} of any of them, two messages each. */
@@ -395,9 +432,9 @@ public final class AutoRounds {
         if ((f == null || f.isEmpty()) && (e == null || e.isEmpty())) {
             return;
         }
-        float[] fRows = rows(f, 7), eRows = rows(e, 4); // fired: {x y z vx vy vz fighter}
+        float[] fRows = rows(f, FIRED_WIDTH), eRows = rows(e, ENDED_WIDTH);
         for (ServerPlayer p : level.players()) {
-            if (near(p, fRows, 7) || near(p, eRows, 4)) {
+            if (near(p, fRows, FIRED_WIDTH) || near(p, eRows, ENDED_WIDTH)) {
                 LevititeNet.rounds(p, new LevititeNet.Rounds(fRows, eRows));
             }
         }
@@ -414,19 +451,28 @@ public final class AutoRounds {
         return out;
     }
 
-    private static boolean loadedAlong(ServerLevel level, Vec3 a, Vec3 b) {
+    /**
+     * Whether the path from {@code a} to {@code b} needs a world-block trace: false over unloaded land (reading it would
+     * load its chunks: far ships' and fighters' rounds) or wholly above every block of the chunks under it (most of an air battle).
+     */
+    private static boolean worldAlong(ServerLevel level, Vec3 a, Vec3 b) {
         // Every chunk under the path's box, not points along it: a point every 8 blocks skipped a corner it clipped, and
         // the clip loaded that chunk on the server thread (Spark 2026-11-28: a 24 s freeze in Captain Mode, rounds fired far).
         int x0 = net.minecraft.util.Mth.floor(Math.min(a.x, b.x)) >> 4, x1 = net.minecraft.util.Mth.floor(Math.max(a.x, b.x)) >> 4;
         int z0 = net.minecraft.util.Mth.floor(Math.min(a.z, b.z)) >> 4, z1 = net.minecraft.util.Mth.floor(Math.max(a.z, b.z)) >> 4;
+        int low = net.minecraft.util.Mth.floor(Math.min(a.y, b.y));
+        boolean blocks = false;
         for (int x = x0; x <= x1; x++) {
             for (int z = z0; z <= z1; z++) {
-                if (level.getChunkSource().getChunkNow(x, z) == null) { // ready now: one only queued would still be waited on
+                var chunk = level.getChunkSource().getChunkNow(x, z); // ready now: one only queued would still be waited on
+                if (chunk == null) {
                     return false;
                 }
+                int top = chunk.getHighestFilledSectionIndex(); // its highest section with any block, -1 if none
+                blocks |= top >= 0 && net.minecraft.core.SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(top)) + 16 > low;
             }
         }
-        return true;
+        return blocks;
     }
 
     private static boolean near(ServerPlayer p, float[] rows, int width) {

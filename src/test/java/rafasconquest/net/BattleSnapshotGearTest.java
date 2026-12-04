@@ -48,11 +48,11 @@ class BattleSnapshotGearTest {
         assertEquals(0, buf.readableBytes());
     }
 
-    /** A carrier's fighters still parked come back with its ship, and what follows reads right. */
+    /** A carrier's fighters still parked and its damage stage come back with its ship, and what follows reads right. */
     @Test
     void aCarriersParkedFightersComeBack() {
         java.util.UUID sub = java.util.UUID.randomUUID();
-        FormationSnapshot.Ship carrier = new FormationSnapshot.Ship(3, 14, 7, -1, 0, sub, false, 4);
+        FormationSnapshot.Ship carrier = new FormationSnapshot.Ship(3, 14, 7, -1, 0, sub, false, 4, 2);
         FormationSnapshot b = block(1);
         FormationSnapshot afloat = new FormationSnapshot(1, b.kind(), b.rgb(), b.mark(), b.alive(), b.x(), b.y(), b.z(), b.facingX(), b.facingZ(),
                 b.halfWidth(), b.halfDepth(), b.fighting(), b.leader(), b.soldierIds(), b.leaderId(), carrier);

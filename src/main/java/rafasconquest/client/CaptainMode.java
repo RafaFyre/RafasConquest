@@ -297,8 +297,87 @@ public final class CaptainMode extends Screen {
     /** The pointer's slack on a far ship's hull box either way, gui pixels (as wide as {@link #LOCK_BOX}). */
     private static final int PICK_SLACK_PX = LOCK_BOX;
 
-    /** A ship the cursor found: where to lay on (its middle), and which it is (a Sable body's id, or a drawn ship's key). */
-    private record Pick(Vec3 at, Object key) {
+    /** How far the guns sway about a locked ship's centre of mass: this share of its hull's half-size each way. */
+    private static final double SWAY = 0.6;
+    /** The sway left with the cursor on the locked ship's hull, about the point it is on: near precise. */
+    private static final double CURSOR_SWAY = 0.12;
+
+    /**
+     * A ship the cursor found: where to lay on (its centre of mass), which it is (a Sable body's id, or a drawn ship's
+     * key), its hull's box in its own frame and the turns into and out of that frame, and the drawn ship (null: real).
+     */
+    private record Pick(Vec3 at, Object key, AABB hull, java.util.function.UnaryOperator<Vec3> toLocal,
+                        java.util.function.UnaryOperator<Vec3> toWorld, @Nullable DistantShips.Far far) {
+    }
+
+    /** The guns' wander over a locked hull, -1 to 1 each way of its box, and where it is heading. */
+    private Vec3 sway = Vec3.ZERO, swayTo = Vec3.ZERO;
+    private int swayTicks;
+
+    /**
+     * Where the guns lay on locked ship {@code p} this tick: about its centre of mass, wandering {@link #SWAY} of its hull
+     * each way so they don't all strike one block; with the cursor on its hull, about the point under the cursor, wandering
+     * only {@link #CURSOR_SWAY}. Kept inside the hull's box.
+     */
+    private Vec3 swayOn(Pick p) {
+        if (--swayTicks <= 0) {
+            var r = java.util.concurrent.ThreadLocalRandom.current();
+            swayTo = new Vec3(r.nextDouble(-1, 1), r.nextDouble(-1, 1), r.nextDouble(-1, 1));
+            swayTicks = r.nextInt(8, 24);
+        }
+        sway = sway.lerp(swayTo, 0.15);
+        Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();
+        AABB box = p.hull();
+        var hit = box.clip(p.toLocal().apply(eye), p.toLocal().apply(eye.add(cursorRay().scale(PICK_REACH))));
+        Vec3 base = hit.orElseGet(() -> p.toLocal().apply(p.at()));
+        double spread = hit.isPresent() ? CURSOR_SWAY : SWAY;
+        Vec3 local = new Vec3(
+                net.minecraft.util.Mth.clamp(base.x + sway.x * box.getXsize() / 2 * spread, box.minX, box.maxX),
+                net.minecraft.util.Mth.clamp(base.y + sway.y * box.getYsize() / 2 * spread, box.minY, box.maxY),
+                net.minecraft.util.Mth.clamp(base.z + sway.z * box.getZsize() / 2 * spread, box.minZ, box.maxZ));
+        return p.toWorld().apply(local);
+    }
+
+    /** A locked ship's side, for the TARGET monitor (as {@link rafasconquest.bridge.HelmView} sends a real one's). */
+    public record Side(java.util.UUID id, int length, int height, byte[] cells) {
+    }
+
+    private Side side;
+    private long sideAt;
+
+    /**
+     * The locked ship's side when it is drawn far off (the server has no body to send): from its sprite's blocks, bow to
+     * the right, redone every two seconds; null with no far ship locked.
+     */
+    @Nullable
+    public static Side lockedSide() {
+        if (!(Minecraft.getInstance().screen instanceof CaptainMode c) || c.locked == null || c.locked.far() == null) {
+            return null;
+        }
+        long now = net.minecraft.Util.getMillis();
+        java.util.UUID id = java.util.UUID.nameUUIDFromBytes(c.locked.key().toString().getBytes());
+        if (c.side == null || !c.side.id().equals(id) || now - c.sideAt > 2000) {
+            var parts = c.locked.far().parts();
+            int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE, minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+            for (var part : parts) {
+                minY = Math.min(minY, part.y());
+                maxY = Math.max(maxY, part.y());
+                minZ = Math.min(minZ, part.z());
+                maxZ = Math.max(maxZ, part.z());
+            }
+            int length = parts.isEmpty() ? 0 : Math.min(rafasconquest.battle.Silhouette.MAX_LENGTH, maxZ - minZ + 1);
+            int height = parts.isEmpty() ? 0 : Math.min(rafasconquest.battle.Silhouette.MAX_HEIGHT, maxY - minY + 1);
+            byte[] cells = new byte[length * height];
+            for (var part : parts) {
+                int along = part.z() - minZ, up = part.y() - minY; // +z is its bow: to the right
+                if (along < length && up < height && !part.state().isAir()) {
+                    rafasconquest.battle.Silhouette.add(cells, (height - 1 - up) * length + along, rafasconquest.bridge.HelmView.kind(part.state()));
+                }
+            }
+            c.side = new Side(id, length, height, cells);
+            c.sideAt = now;
+        }
+        return c.side;
     }
 
     /** The ship middle-clicked to lock on (null: none): the guns stay laid on it wherever the cursor goes. */
@@ -333,7 +412,12 @@ public final class CaptainMode extends Screen {
                     * Math.hypot(f.x() - eye.x, f.z() - eye.z);
             double halfLength = f.length() / 2.0 + 2 + slack, halfWidth = (f.size() != null ? f.size().width : f.length() / 3.0) / 2 + 2 + slack;
             double keel = f.keelY(), top = keel + (f.size() != null ? f.size().deck : 8) + 6;
-            seen.ship(new Pick(new Vec3(f.x(), (keel + top) / 2, f.z()), f.want() != null ? f.want().key() : f.body().id()),
+            double hullLength = f.length() / 2.0, hullWidth = (f.size() != null ? f.size().width : f.length() / 3.0) / 2;
+            double s = Math.sin(f.yaw()), c = Math.cos(f.yaw()), x = f.x(), z = f.z();
+            seen.ship(new Pick(new Vec3(x, (keel + top) / 2, z), f.want() != null ? f.want().key() : f.body().id(),
+                            new AABB(-hullWidth, keel, -hullLength, hullWidth, top, hullLength),
+                            w -> new Vec3((w.x - x) * c - (w.z - z) * s, w.y, (w.x - x) * s + (w.z - z) * c),
+                            l -> new Vec3(x + l.x * c + l.z * s, l.y, z - l.x * s + l.z * c), f),
                     new AABB(-halfWidth, keel - 2, -halfLength, halfWidth, top, halfLength), f.yaw());
         }
         try {
@@ -342,12 +426,21 @@ public final class CaptainMode extends Screen {
                 if (sub != own && !sub.isRemoved()) {
                     BoundingBox3dc b = sub.boundingBox();
                     AABB box = new AABB(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ());
-                    seen.ship(new Pick(box.getCenter(), sub.getUniqueId()), box, Double.NaN);
+                    var plot = sub.getPlot().getBoundingBox();
+                    var mass = sub.logicalPose().position(); // the pose turns about the centre of mass
+                    seen.ship(new Pick(new Vec3(mass.x(), mass.y(), mass.z()), sub.getUniqueId(),
+                            new AABB(plot.minX(), plot.minY(), plot.minZ(), plot.maxX() + 1, plot.maxY() + 1, plot.maxZ() + 1),
+                            w -> vec(sub.logicalPose().transformPositionInverse(new Vector3d(w.x, w.y, w.z), new Vector3d())),
+                            l -> vec(sub.logicalPose().transformPosition(new Vector3d(l.x, l.y, l.z), new Vector3d())), null), box, Double.NaN);
                 }
             }
         } catch (LinkageError e) {
             // Sable's bodies unreadable: only the drawn ships
         }
+    }
+
+    private static Vec3 vec(Vector3d v) {
+        return new Vec3(v.x, v.y, v.z);
     }
 
     /** A ship {@link #eachShip} found: {@code box} in the world, or (yaw a number) about its own middle's x and z, turned by yaw. */
@@ -405,7 +498,7 @@ public final class CaptainMode extends Screen {
         if (locked != null) {
             locked = follow(own, locked); // lost for good: the lock is let go
             if (locked != null) {
-                return locked.at();
+                return swayOn(locked);
             }
         }
         Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();
@@ -438,6 +531,7 @@ public final class CaptainMode extends Screen {
      * {@link #LOCK_REGAIN}), that is a kill: counted, "kill confirmed" in the headset, and the lock let go.
      */
     public static void shipLost(Vec3 at) {
+        Wrecks.lost(at); // its far sprite breaks apart, whoever is watching
         if (Minecraft.getInstance().screen instanceof CaptainMode c && c.locked != null && c.locked.at().distanceToSqr(at) < LOCK_REGAIN * LOCK_REGAIN) {
             kills++;
             c.locked = null;
@@ -539,9 +633,31 @@ public final class CaptainMode extends Screen {
         int c = fireMain || fireAuto ? LevititeScreens.RED : LevititeScreens.AMBER;
         g.renderOutline(mouseX - 7, mouseY - 7, 15, 15, c); // the gunsight: where the guns are laid
         g.fill(mouseX - 1, mouseY - 1, mouseX + 2, mouseY + 2, c);
-        double[] on = locked == null ? null : BattleScreen.project(minecraft, locked.at(), width, height);
-        if (on != null) { // the lock: a thin yellow square on the locked ship, following it
-            g.renderOutline((int) on[0] - LOCK_BOX / 2, (int) on[1] - LOCK_BOX / 2, LOCK_BOX, LOCK_BOX, LevititeScreens.YELLOW);
+        if (locked != null) { // the lock: a thin yellow box round the whole locked ship, following it
+            double x0 = Double.MAX_VALUE, y0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y1 = -Double.MAX_VALUE;
+            AABB b = locked.hull();
+            for (int i = 0; i < 8; i++) {
+                double[] on = BattleScreen.project(minecraft, locked.toWorld().apply(new Vec3((i & 1) == 0 ? b.minX : b.maxX,
+                        (i & 2) == 0 ? b.minY : b.maxY, (i & 4) == 0 ? b.minZ : b.maxZ)), width, height);
+                if (on == null) { // a corner behind the camera: just the square on its centre
+                    on = BattleScreen.project(minecraft, locked.at(), width, height);
+                    x0 = y0 = Double.MAX_VALUE;
+                    if (on != null) {
+                        x0 = x1 = on[0];
+                        y0 = y1 = on[1];
+                    }
+                    break;
+                }
+                x0 = Math.min(x0, on[0]);
+                y0 = Math.min(y0, on[1]);
+                x1 = Math.max(x1, on[0]);
+                y1 = Math.max(y1, on[1]);
+            }
+            if (x0 != Double.MAX_VALUE) {
+                int cx = (int) ((x0 + x1) / 2), cy = (int) ((y0 + y1) / 2);
+                int bw = Math.max(LOCK_BOX, (int) (x1 - x0)), bh = Math.max(LOCK_BOX, (int) (y1 - y0));
+                g.renderOutline(cx - bw / 2, cy - bh / 2, bw, bh, LevititeScreens.YELLOW);
+            }
         }
     }
 

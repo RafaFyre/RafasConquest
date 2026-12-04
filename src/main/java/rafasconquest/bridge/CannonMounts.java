@@ -395,7 +395,7 @@ final class CannonMounts {
             }
             long barrels = cannon.presentBlockEntities.values().stream()
                     .filter(be -> be.getBlockState().getBlock() instanceof rbasamoyai.createbigcannons.cannons.autocannon.AutocannonBarrelBlock).count();
-            speed = props.baseSpeed() + props.speedIncreasePerBarrel() * Math.min(barrels, props.maxSpeedIncreases());
+            speed = (props.baseSpeed() + props.speedIncreasePerBarrel() * Math.min(barrels, props.maxSpeedIncreases())) * AutoRounds.AUTO_SPEED;
         }
         if (autoFlight == null) {
             net.minecraft.world.item.ItemStack round = autoRound();

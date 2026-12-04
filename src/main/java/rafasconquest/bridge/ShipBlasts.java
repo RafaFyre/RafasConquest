@@ -96,7 +96,7 @@ public final class ShipBlasts {
         }
         float pitch = (1 + (level.random.nextFloat() - level.random.nextFloat()) * 0.2f) * 0.7f;
         level.playSound(null, at.x, at.y, at.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 4, pitch);
-        level.sendParticles(power >= 2 ? ParticleTypes.EXPLOSION_EMITTER : ParticleTypes.EXPLOSION, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+        LevititeFx.add(level, LevititeFx.BLAST, at.x, at.y, at.z, power);
         if (hurtLiving) {
             hurt(level, at, power);
         }
@@ -120,12 +120,17 @@ public final class ShipBlasts {
         BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         Set<Long> hit = blown(c.x, c.y, c.z, power, b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ(),
                 (x, y, z) -> resistance(level.getBlockState(m.set(x, y, z))) / ap, level.random::nextDouble); // air's -1 stays below 0
+        double toughness = 0;
         for (long p : hit) {
             BlockPos pos = BlockPos.of(p);
             if (!SableLink.hitDoor(level, pos, DOOR_BLOW)) {
+                toughness += rafasconquest.battle.ShipDamage.toughness(level.getBlockState(pos).getBlock().getExplosionResistance());
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
                 broken++;
             }
+        }
+        if (toughness > 0) {
+            RecruitsBattle.realHullHit(sub.getUniqueId(), toughness);
         }
         return !hit.isEmpty() || off <= AGAINST * AGAINST;
     }
