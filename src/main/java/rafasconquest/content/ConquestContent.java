@@ -261,6 +261,8 @@ public final class ConquestContent {
                     .of(Sail::new, SAIL.get()).build(null));
     public static final DeferredHolder<Item, Item> WORLD_MAP = ITEMS.register("world_map",
             () -> new WorldMapItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredHolder<Item, Item> GUIDE_BOOK = ITEMS.register("guide_book",
+            () -> new GuideBookItem(new Item.Properties().stacksTo(1)));
 
     /** The Sea Dock Block, green obsidian (id kept as "dock_block" for worlds that have it): a docking box ships moor in. */
     public static final DeferredHolder<Block, Block> DOCK_BLOCK = BLOCKS.register("dock_block",
@@ -353,6 +355,7 @@ public final class ConquestContent {
             .displayItems((parameters, output) -> {
                 output.accept(COMMAND_TABLE_ITEM.get());
                 output.accept(WORLD_MAP.get());
+                output.accept(GUIDE_BOOK.get());
                 output.accept(QUEST_BOARD_ITEM.get());
                 output.accept(FIRST_STONE_ITEM.get());
                 output.accept(AIRFIELD_ITEM.get());

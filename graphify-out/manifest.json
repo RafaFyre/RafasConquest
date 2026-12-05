@@ -1,8 +1,8 @@
 {
   "build.gradle": {
-    "mtime": 1796427010.3577187,
-    "seen": 1796427112.3001413,
-    "ast_hash": "33ed647a93477e1c91963733bf752baa",
+    "mtime": 1796428227.7589638,
+    "seen": 1796444701.716918,
+    "ast_hash": "aca413169adb4cfc5c2355a23a59274a",
     "semantic_hash": ""
   },
   "gradlew": {
@@ -246,8 +246,8 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientEvents.java": {
-    "mtime": 1796427009.686313,
-    "seen": 1796427112.3003895,
+    "mtime": 1796446056.5852437,
+    "seen": 1796446194.7543383,
     "ast_hash": "bbb313cbb69e92c77554c1d997bf9a51",
     "semantic_hash": ""
   },
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientScreens.java": {
-    "mtime": 1796427010.360711,
-    "seen": 1796427112.300396,
-    "ast_hash": "a3d17ecb58ab85360484a10ddf6b5c54",
+    "mtime": 1796446031.4967701,
+    "seen": 1796446194.7543445,
+    "ast_hash": "09446ae0d0c5e90d19a9230ee19a9eef",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ConquestWorldScreen.java": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/command/PveCommands.java": {
-    "mtime": 1796427009.713066,
-    "seen": 1796427112.3006423,
-    "ast_hash": "7cf79882d955b231b4471c912d141133",
+    "mtime": 1796444662.4857314,
+    "seen": 1796444701.7172952,
+    "ast_hash": "978eba2e707870eaaa3b7c7a07148a7b",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/CommandTableBlock.java": {
@@ -462,9 +462,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/ConquestContent.java": {
-    "mtime": 1796427009.714552,
-    "seen": 1796427112.300661,
-    "ast_hash": "463f75a3ef3411ff39dba7f973eba849",
+    "mtime": 1796446031.7799911,
+    "seen": 1796446194.7545187,
+    "ast_hash": "d249b29f07ca256963b2e330e18d3806",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/QuestBoardBlock.java": {
@@ -1260,9 +1260,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/lang/en_us.json": {
-    "mtime": 1796427009.8220913,
-    "seen": 1796427112.301397,
-    "ast_hash": "b6ab805a1d7c875420a4483a7a106f14",
+    "mtime": 1796446041.6076367,
+    "seen": 1796446194.7551665,
+    "ast_hash": "1cb4e0f6a52884941d871508a7f50ecb",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/block/character_marker.json": {
@@ -12075,6 +12075,54 @@
     "mtime": 1796427010.358716,
     "seen": 1796427112.3003547,
     "ast_hash": "8a76be8226d44460f542ebd23e70b281",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/command/CommandBook.java": {
+    "mtime": 1796447920.4973657,
+    "seen": 1796447985.0901372,
+    "ast_hash": "abfed78bb745d9b91d63c03c4e5a6a77",
+    "semantic_hash": ""
+  },
+  "src/test/java/rafasconquest/command/CommandBookTest.java": {
+    "mtime": 1796447761.2018158,
+    "seen": 1796447815.0452585,
+    "ast_hash": "7f4f522bc2c700dd481889de5202cd7b",
+    "semantic_hash": ""
+  },
+  "src/main/resources/rafasconquest/command_book.txt": {
+    "mtime": 1796445438.7191722,
+    "seen": 1796446194.7568433,
+    "ast_hash": "65b7dcb0185ffcb3f6288ba57d6b0ec8",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/client/GuideScreen.java": {
+    "mtime": 1796447920.7766562,
+    "seen": 1796447985.0900238,
+    "ast_hash": "ceb29d9c37174b35d62fffc16eed2eaf",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/content/GuideBookItem.java": {
+    "mtime": 1796446031.2986734,
+    "seen": 1796446194.754536,
+    "ast_hash": "a5650c8551a7f15d13931fad2ef82a36",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/models/item/guide_book.json": {
+    "mtime": 1796446150.5367935,
+    "seen": 1796446194.7559025,
+    "ast_hash": "fe3b2982cb959af12ae99ef46580acd5",
+    "semantic_hash": ""
+  },
+  "src/main/resources/data/rafasconquest/recipe/guide_book.json": {
+    "mtime": 1796446041.4969316,
+    "seen": 1796446194.7563667,
+    "ast_hash": "0c37fca9d3321fe5be3be6cf942280c2",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/guide_book.png": {
+    "mtime": 1796447093.8933654,
+    "seen": 1796447355.2472677,
+    "ast_hash": "4eb5ce1df93b2741260518c2b81a8c68",
     "semantic_hash": ""
   }
 }

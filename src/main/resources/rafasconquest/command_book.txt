@@ -1,0 +1,425 @@
+Welcome to Rafas Conquest. I'm Rafa, in book form. My mod is very large and very complicated, so let me guide you through it.
+
+# Table of Contents
+## The basics
+* The world, life, and death
+* Titles and Provinces
+
+## Ages
+* Age of Bronze
+* Age of Steel
+* Age of Gunpowder
+* Age of Oil
+* Age of Apocalypse
+
+## Levels of Gameplay
+* First person, the rpg experience
+* City Manager, the citybuilder experience
+* Ruler, the grand strategy experience
+
+## Organizations
+* world organizations
+* world nations
+* world factions
+* ranks among nations, factions, and organizations
+
+## Conflict
+* how does conflict happen
+* how to participate
+* battles, first person
+* battles, Strategy View (SV)
+* battles, Captain Mode (CM)
+* battles, Admiral Mode (AM)
+* battles, Sky Captain mode (LCM)
+* battles, from the GSV
+
+## City Manager View (CMV)
+* resources
+* factions
+* laws, decrees, court, and small council
+* technology
+* districts, and buildings
+* people and tumultuation
+* colonies and expanding
+* trade
+
+## Grand Strategy View (GSV)
+* holds
+* bloodlines
+* intrigue
+* laws, decrees, court, and small council
+* technology
+* building cities
+* vassals
+* conflict between vassals
+* expanding
+
+## Quick Reference
+* giving yourself a city
+* starting a land battle
+* starting a naval battle
+* starting a sky battle
+* starting a war between two nations
+* starting a feud between two title holders
+
+## Command Glossary
+
+# The basics
+## The world, life, and death
+---
+---
+---
+---
+## Titles and Provinces
+---
+---
+---
+---
+# Ages
+## Age of Bronze
+---
+---
+## Age of Steel
+---
+---
+## Age of Gunpowder
+---
+---
+## Age of Oil
+---
+## Age of Apocalypse
+---
+# Levels of Gameplay
+## First person, the rpg experience
+---
+---
+---
+## City Manager, the citybuilder experience
+---
+---
+---
+## Ruler, the grand strategy experience
+---
+---
+# Organizations
+## World organizations
+---
+---
+## World nations
+---
+---
+## World factions
+---
+---
+## Ranks among nations, factions, and organizations
+---
+---
+# Conflict
+## How does conflict happen
+---
+## How to participate
+---
+## Battles, first person
+---
+## Battles, Strategy View (SV)
+---
+## Battles, Captain Mode (CM)
+---
+## Battles, Admiral Mode (AM)
+---
+## Battles, Sky Captain mode (LCM)
+---
+## Battles, from the GSV
+---
+# City Manager View (CMV)
+## Resources
+---
+## Factions
+---
+## Laws, decrees, court, and small council
+---
+## Technology
+---
+## Districts, and buildings
+---
+## People and tumultuation
+---
+## Colonies and expanding
+---
+## Trade
+---
+# Grand Strategy View (GSV)
+## Holds
+---
+## Bloodlines
+---
+## Intrigue
+---
+## Laws, decrees, court, and small council
+---
+## Technology
+---
+## Building cities
+---
+## Vassals
+
+## Conflict between vassals
+---
+## Expanding
+---
+# Quick Reference
+## Giving yourself a city
+---
+---
+## Starting a land battle
+---
+## Starting a naval battle
+---
+## Starting a sky battle
+---
+## Starting a war between two nations
+---
+## Starting a feud between two title holders
+---
+# Command Glossary
+## Reading this book
+<angle> arguments are needed; [square] ones are optional. Put names with spaces in quotes: "Grey Hollow". Tab suggests names.
+
+Everything under /pve needs operator level 2 (cheats on in single player). /commands, /council and /speed vote are open to all.
+
+## For everyone
+/commands
+Gives you this book.
+
+/council <topic>
+Makes a choice at the war council during a battle. You normally click these in chat.
+
+/speed vote <yes|no>
+Votes on a proposed game speed. Dukes, Kings and Emperors vote; you normally click it in chat.
+
+## Wars and politics
+/pve politics
+Reports the wars under way, the alliances, the conquests and the latest news.
+
+/pve politics day [days]
+Runs the nations' daily politics now, 1 day or up to 60. The clock does not move.
+
+/pve politics war <attacker> <defender> [attackerGeneral] [defenderGeneral]
+Forces a war. Name each side's general from its characters, or best for its best at war.
+
+/pve politics muster finish [nation]
+Ends mustering for every army, or one nation's. They march at once.
+
+/pve politics muster field [nation]
+Puts both armies of every war, or one nation's wars, straight onto their battle site.
+
+/pve politics march finish [nation]
+Armies on the march, or one nation's, arrive at their battle sites now.
+
+/pve politics feud <first> <second> [skirmish|duel]
+Two characters fall to feuding now; optionally a skirmish or duel between them in half a minute.
+
+/pve muster
+Answers your nation's call to arms: teleports you to your side's army. You must have enlisted.
+
+/pve speed <1-5> [seconds]
+Sets the game speed past any vote: a day lasts 20 min, 10 min, 5 min, 10 s or 2 s. Seconds 0 or none: until changed.
+
+/pve horn <nation> <style>
+Sets the horn a nation sounds in battle: goat or kraven.
+
+## You and your character
+/pve rank
+Shows your rank and how many you lead in battle.
+
+/pve rank set <player> <1-8>
+Sets a rank: 1 Soldier, 2 Corporal, 3 Serjeant, 4 Captain, 5 Major, 6 Colonel, 7 Marshal, 8 Grand Marshal.
+
+/pve job [job]
+Shows or sets your job in battle: cavalry, footman, archer, shieldman, heavy_infantry.
+
+/pve role [role]
+Shows or sets your unit's role: bait, support, frontline, flanker, kill_squad.
+
+/pve stat <player> <stat> <0-1000>
+Sets one of a player's attributes or weapon skills.
+
+/pve noble <player> <true|false>
+Gives a knighthood without earning it, or takes it away. A landed player keeps their county.
+
+/pve title <player> <none|knight|count>
+Gives a noble title. Count grants the county the player stands in; knight or none gives up any county.
+
+/pve give <player> gold <amount>
+Adds gold to the stockpile of the city the player holds.
+
+/pve give <player> raw <amount>
+Adds raw materials to that city's stockpile.
+
+/pve creator <player>
+Sends a player back to the character creator.
+
+/pve creator unlock titles
+Opens higher titles and ranks in this world's creator.
+
+/pve creator unlock school <school>
+Makes a fighting school found in this world, so the creator offers it.
+
+/pve holder
+Stands the holder of the nearest city before you, to talk to without travelling.
+
+## Factions and places
+/pve faction list
+Lists every faction, nearest spawn first: type, zone, origin, distance, claim radius, strength.
+
+/pve faction info nearest
+Details of the nearest faction: origin, zone, claims, strength, food, banner, places owned.
+
+/pve faction info <name>
+The same for a named faction.
+
+/pve outfits <group>
+Stands a city faction's look at each rank before you.
+
+/pve poi list [radius]
+Places of interest within the radius (500 or up to 30,000), nearest first. At most 150.
+
+## Files
+/pve data reload
+Reads the quest and dialogue files again.
+
+/pve style reload
+Reads the style folders (mods/RafasConquest/structures) again.
+
+/pve style save <style> <slot> <name>
+Moves a structure saved with a structure block (as rafasconquest:<name>) into a style's slot.
+
+## Test battles
+/pve debug battle
+A battle 45 blocks ahead between the two factions nearest you, 100 each. Deploy on the battle map (link in chat) or start at once.
+
+/pve debug battle <first> <second>
+The same between two named factions, 100 each.
+
+/pve debug battle <first> <firstSoldiers> <second> <secondSoldiers>
+The same with the numbers given (in blocks of 20).
+
+/pve debug battle type <type> [defenders attackers] [defender attacker]
+A battle of one kind: ocean, land, siege or amphibious. The second side defends.
+
+/pve debug battle type airbattle [defenders attackers] [style | defender attacker [style]]
+An air battle 200 over the ground; numbers are airships (6 each, up to 100). Styles: classic, broadside, turreted, levitite.
+
+/pve debug battle siege [castle] [strategems] [defenders attackers]
+A siege of a castle, the nearest unless named. Strategems: all, or ladders, towers, rams joined by + (ladders+rams).
+
+/pve debug battle start
+Starts the fighting once the armies have deployed.
+
+/pve debug battle end general <0|1>
+Ends the battle: that side's general falls and its army retreats. 0 is the first army.
+
+/pve debug battle end surrender <0|1>
+Ends the battle with that side's surrender.
+
+/pve debug battle clear
+Stops the battle and clears it away: soldiers, camps and all.
+
+/pve debug battle livecap [soldiers]
+Shows or sets (0-10,000) how many soldiers may be real at once. The rest fight as numbers.
+
+/pve debug battle watch <x> <z>
+Treats a spot as if a player stood there, so soldiers near it become real. watch clear removes it.
+
+/pve debug battle simulate <first> <firstSoldiers> <second> <secondSoldiers>
+Works out a battle as numbers only and reports winner, time, survivors and generals.
+
+/pve debug battle ground
+Logs the ground heights of up to 10 blocks fought as numbers on unloaded land.
+
+/pve debug display unit all <nation>
+One of each of a nation's soldiers and engines, frozen on stone in a line to your right.
+
+/pve debug display clear
+Removes the display.
+
+/pve debug castle
+Builds a castle 35 blocks ahead, its gate toward you.
+
+## Guns, ships and walkers
+/pve debug cannon info
+What the Big Cannons mount you look at reads.
+
+/pve debug cannon aim <x y z>
+Lays that cannon to land its shell on a point, low shot. lob instead of aim fires high.
+
+/pve debug cannon fire
+Fires the cannon you look at.
+
+/pve debug turret add
+Adds the mount you look at (in its own Sable body) to the test turrets.
+
+/pve debug turret aim <x y z>
+Every test turret aims at a point. lob instead of aim fires high.
+
+/pve debug turret follow
+The turrets follow you.
+
+/pve debug turret fire
+The turrets open fire. hold stops them; clear forgets them.
+
+/pve debug airship take [card]
+Takes over the airship you look at, its bow the way you look, flown as the air card says.
+
+/pve debug airship spawn [card]
+An armed airship 30 ahead of you and 15 up.
+
+/pve debug airship dummy [card]
+An unarmed, uncrewed airship to shoot at.
+
+/pve debug airship goto <x y z>
+Sends every taken airship to a point. hover stops them; release lets them go.
+
+/pve debug airship shoot <x y z>
+Every airship gun crew fires on a point. shoot stop: each on its own target again.
+
+/pve debug airship list
+Every airship flown: its body, its board and what it is doing.
+
+/pve debug walker <move> [gear]
+The nearest Let it Walk! walker (32 blocks) goes forward, back, left, right, jump or stop. Gear 1-5.
+
+## World and debugging
+/pve debug age [age]
+Shows or sets the one age the whole world is in: bronze, steel, gunpowder, steam, levitite, or none.
+
+/pve debug levitite
+The levitite vein of your province: where, how big, how pure. levitite go takes you there.
+
+/pve debug advance <days>
+Runs the economy's daily tick that many times (1-100,000). The clock does not change.
+
+/pve debug recruits
+Lists the factions this mod registered with Villager Recruits.
+
+/pve debug cityterrain
+Prints the terrain plan of the city nearest you.
+
+/pve debug column <x> <z>
+Prints the ground height at a column.
+
+/pve debug citystats [samples]
+Generates sample cities (12, up to 200) and writes their statistics to the log.
+
+## Client tests
+/pvedepth [off|on|view]
+Hides distant figures behind Distant Horizons' hills, or shows the depth.
+
+/pvefigures [mode]
+Figure colour test: normal, red, no_lightmap, no_shader_colour, white. Logs what figures are coloured from.
+
+/pvetracers <n>
+n made-up tracers about the camera for 20 s, to measure what rounds cost a frame.
+
+/pveposter
+Opens the Veil poster test screen.

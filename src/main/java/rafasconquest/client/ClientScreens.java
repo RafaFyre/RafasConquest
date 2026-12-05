@@ -70,6 +70,11 @@ public final class ClientScreens {
         Minecraft.getInstance().setScreen(new FactionMapScreen(null));
     }
 
+    /** Rafa's guide book. */
+    public static void openGuide() {
+        Minecraft.getInstance().setScreen(new GuideScreen());
+    }
+
     /** The grand strategy screen: the world map with the player's fief over it. */
     public static void openGrandStrategy(rafasconquest.peerage.GrandStrategy.View view) {
         rafasconquest.client.map.GrandStrategyScreen open = rafasconquest.client.map.GrandStrategyScreen.shown();

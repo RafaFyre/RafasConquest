@@ -62,6 +62,11 @@ public final class PveCommands {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        // The Book of Commands, for every player. Add new commands to command_book.txt too.
+        dispatcher.register(Commands.literal("commands").executes(ctx -> {
+            CommandBook.give(ctx.getSource().getPlayerOrException());
+            return 1;
+        }));
         // The war council's choices, clicked in chat: open to every player, not only operators.
         dispatcher.register(Commands.literal("council")
                 .then(Commands.argument("topic", com.mojang.brigadier.arguments.StringArgumentType.word())
