@@ -19,8 +19,8 @@ import java.util.stream.Collectors;
 
 /**
  * Peoples the cities' streets near players with townsfolk: every district within {@link #NEAR} blocks of a player
- * (the nearest {@link #MAX_DISTRICTS}) has its crowd ({@link StreetWalks}: 40 stretches on its roads, each walked by 3, the main roads twice as
- * busy). The server only names each player's districts' stretches of road; the player's client walks and draws the
+ * (the nearest {@link #MAX_DISTRICTS}) has its crowd ({@link StreetWalks}: 40 stretches on its roads, each home to a couple of groups, the main
+ * roads twice as busy). The server only names each player's districts' stretches of road; the player's client walks and draws the
  * townsfolk ({@code ClientTownsfolk}), so they cost the server nothing a tick.
  */
 public final class Townsfolk {

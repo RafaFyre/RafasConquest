@@ -54,13 +54,16 @@ public class RoadFeature extends Feature<NoneFeatureConfiguration> {
     @Override
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
         BaseMap map = ConquestRuntime.map();
-        if (map == null || map.roads().roads().isEmpty()) {
+        if (map == null) {
             return false;
         }
         WorldGenLevel level = context.level();
         int x0 = context.origin().getX() & ~15;
         int z0 = context.origin().getZ() & ~15;
         weedCities(level, x0, z0);
+        if (map.roads().roads().isEmpty()) {
+            return false;
+        }
         RoadNetwork network = RoadNetwork.of(map);
         List<int[]> stretches = network.inChunk(x0 >> 4, z0 >> 4);
         if (stretches.isEmpty()) {
@@ -253,17 +256,21 @@ public class RoadFeature extends Feature<NoneFeatureConfiguration> {
     }
 
     /**
-     * Pulls up the grass and ferns vanilla's vegetation scattered over a city after it was built (that step runs after
-     * the structures, so the city's own clearing can't stop it).
+     * Pulls up the grass and ferns and fells the trees vanilla's vegetation put over a city after it was built (that step
+     * runs after the structures, so the city's own clearing can't stop it): within its walls and the ground kept for its
+     * outside noble district.
      */
     private static void weedCities(WorldGenLevel level, int x0, int z0) {
         for (SeatCities.City c : ConquestRuntime.cities().inBox(x0, z0, x0 + 15, z0 + 15)) {
-            int half = c.size() / 2 + CityLayout.WALL_OUTSET;
-            for (int x = Math.max(x0, c.x() - half); x <= Math.min(x0 + 15, c.x() + half); x++) {
-                for (int z = Math.max(z0, c.z() - half); z <= Math.min(z0 + 15, c.z() + half); z++) {
-                    if (!built(c, x, z)) {
+            for (int x = x0; x <= x0 + 15; x++) {
+                for (int z = z0; z <= z0 + 15; z++) {
+                    int half = c.size() / 2 + CityLayout.WALL_OUTSET;
+                    int[] a = c.annex();
+                    boolean inAnnex = a != null && x >= a[0] && x <= a[2] && z >= a[1] && z <= a[3];
+                    if (!inAnnex && !(Math.abs(x - c.x()) <= half && Math.abs(z - c.z()) <= half && built(c, x, z))) {
                         continue;
                     }
+                    fellTrees(level, x, z);
                     int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, x, z);
                     for (int y = top - 1; y >= top - 2; y--) {
                         BlockPos pos = new BlockPos(x, y, z);
@@ -275,6 +282,39 @@ public class RoadFeature extends Feature<NoneFeatureConfiguration> {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Fells the tree over column (x, z), from the top down: its natural (not persistent) leaves, and the logs under
+     * them, down to the first other block. Logs with no natural leaves over them are the city's own beams and stay.
+     */
+    private static void fellTrees(WorldGenLevel level, int x, int z) {
+        int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, x, z) - 1;
+        boolean canopy = false;
+        int snow = Integer.MIN_VALUE;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = top; y > level.getMinBuildHeight(); y--) {
+            BlockState state = level.getBlockState(pos.set(x, y, z));
+            if (state.isAir()) {
+                continue;
+            }
+            if (state.is(Blocks.SNOW)) {
+                snow = y; // lying on the canopy, or on a roof: gone only with a canopy under it
+                continue;
+            }
+            boolean naturalLeaves = state.is(BlockTags.LEAVES) && state.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)
+                    && !state.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT);
+            if (naturalLeaves || canopy && state.is(BlockTags.LOGS) || state.is(Blocks.VINE) || state.is(Blocks.COCOA) || state.is(Blocks.BEE_NEST)) {
+                if (naturalLeaves && !canopy && snow != Integer.MIN_VALUE) {
+                    level.setBlock(pos.set(x, snow, z), Blocks.AIR.defaultBlockState(), 2);
+                    pos.set(x, y, z);
+                }
+                canopy |= naturalLeaves;
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                continue;
+            }
+            return;
         }
     }
 

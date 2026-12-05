@@ -316,16 +316,34 @@ final class RecruitFigures {
 
     // ---- what a block looks like ----
 
-    /** Townsfolk's looks, by skin: the body alone, no cloth or gear. */
+    /** Townsfolk's looks, by {@link #townsfolkLook}: a body and maybe a tunic, no gear. */
     private static final Map<Integer, Look> TOWNSFOLK = new HashMap<>();
+    /** Townsfolk's skins: Recruits' plain ones (not its biome ones, which are vanilla's villager outfits). */
+    static final int TOWNSFOLK_SKINS = SKINS;
+    /** Tunics townsfolk wear (indices into {@link #TEAMS}): everyday cloth, few bright colours. */
+    static final int[] TOWNSFOLK_CLOTH = {0, 2, 3, 4, 14, 15, 16, 1, 7, 10, 13, 5, 24};
 
-    /** The next figures {@link #add}ed are townsfolk in Recruits' skin {@code skin}, until the next call. False if they can't be drawn. */
-    static boolean townsfolk(int skin) {
+    /** One townsperson's look: skin {@code skin}, tunic {@code cloth} into {@link #TOWNSFOLK_CLOTH} (-1: none). */
+    static int townsfolkLook(int skin, int cloth) {
+        return skin * 32 + cloth + 1;
+    }
+
+    /** The next figures {@link #add}ed are townsfolk in {@link #townsfolkLook} {@code look}, until the next call. False if they can't be drawn. */
+    static boolean townsfolk(int look) {
         if (!usable || !ready()) {
             return false;
         }
-        RUN_LOOKS.add(TOWNSFOLK.computeIfAbsent(skin, s ->
-                new Look(null, 0, List.of(new Layer(bodyMesh(), texture(recruits("human/human_" + s)), -1)), 0)));
+        RUN_LOOKS.add(TOWNSFOLK.computeIfAbsent(look, k -> {
+            int skin = k / 32;
+            int cloth = k % 32 - 1;
+            Mesh mesh = bodyMesh();
+            List<Layer> layers = new ArrayList<>();
+            layers.add(new Layer(mesh, texture(recruits("human/human_" + skin)), -1));
+            if (cloth >= 0) {
+                layers.add(new Layer(mesh, texture(recruits("human/human_team_" + TEAMS[TOWNSFOLK_CLOTH[cloth]])), -1));
+            }
+            return new Look(null, 0, layers, 0);
+        }));
         RUNS.add(new int[]{count, 0});
         return true;
     }
