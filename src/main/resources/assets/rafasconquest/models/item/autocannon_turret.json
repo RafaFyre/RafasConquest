@@ -1,1 +1,6 @@
-{ "parent": "rafasconquest:block/turret_marker" }
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "rafasconquest:item/autocannon_turret"
+  }
+}

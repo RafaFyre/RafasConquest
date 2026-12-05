@@ -176,23 +176,23 @@ public class CharacterScreen extends Screen {
         rafasconquest.core.TitleMap.Tier seated = base.titles().seatOf(p.hold().province());
         if (!hold.isEmpty() && seated != null && p.hold().kind() != Person.Kind.LORD && p.hold().kind() != Person.Kind.RETAINER) {
             int fief = base.titles().fief(p.hold().province()).size();
-            x = info(g, x, infoY, hold, 0xFFB08850, "Hold", "Holds " + hold + ", seat of the " + base.titleName(seated, p.hold().province())
+            x = info(g, x, infoY, hold, "character/hold", "Hold", "Holds " + hold + ", seat of the " + base.titleName(seated, p.hold().province())
                     + ": a fief of " + fief + (fief == 1 ? " province." : " provinces."));
         }
-        x = info(g, x, infoY, realm.cultures().get(p.culture()).name(), 0xFF8A7CE0, "Culture", "Of the " + realm.cultures().get(p.culture()).name()
+        x = info(g, x, infoY, realm.cultures().get(p.culture()).name(), Portraits.iconKey("culture", realm.cultures().get(p.culture()).homeland()), "Culture", "Of the " + realm.cultures().get(p.culture()).name()
                 + " culture, of the " + realm.cultures().get(p.culture()).homeland().title().toLowerCase(Locale.ROOT) + " lands."
                 + (realm.cultures().get(p.culture()).rooted() ? " They put down roots: taking a greater hold, they keep its family there and marry it into their own."
                 : " They don't put down roots: taking a greater hold, they move in and put its family out."));
-        x = info(g, x, infoY, faith, 0xFFF0B020, "Faith", ownFaith ? "Keeps the faith of " + faith + "."
+        x = info(g, x, infoY, faith, Portraits.faithIcon(realm.faiths().get(p.faith())), "Faith", ownFaith ? "Keeps the faith of " + faith + "."
                 : "Keeps the faith of " + faith + ", not the nation's (" + realm.faiths().get(realm.nationFaith()[p.nation()]).name() + ").");
         Race race = Race.values()[p.race()];
-        x = info(g, x, infoY, race.title(), 0xFF3CC26A, "Race", "Of the " + race.title() + ", the people of the "
+        x = info(g, x, infoY, race.title(), Portraits.iconKey("race", race), "Race", "Of the " + race.title() + ", the people of the "
                 + race.homeland().title().toLowerCase(Locale.ROOT) + " lands.");
         String spouse = p.spouse() >= 0 && p.spouse() < realm.people().size() ? realm.people().get(p.spouse()).name() : null;
-        x = p.married(realm.people()) ? info(g, x, infoY, "Married", 0xFFE07AB0, "Marriage", "Married to " + spouse + ".")
-                : spouse != null ? info(g, x, infoY, p.female() ? "Widow" : "Widower", 0xFFE07AB0, "Marriage", "Widowed: " + spouse + " has died.")
-                : info(g, x, infoY, "Unmarried", 0xFFE07AB0, "Marriage", "Not married.");
-        info(g, x, infoY, (p.female() ? "Female, " : "Male, ") + p.age(), 0xFFE08A8A, "Age", p.age() + " years old.");
+        x = p.married(realm.people()) ? info(g, x, infoY, "Married", "character/married", "Marriage", "Married to " + spouse + ".")
+                : spouse != null ? info(g, x, infoY, p.female() ? "Widow" : "Widower", "character/widowed", "Marriage", "Widowed: " + spouse + " has died.")
+                : info(g, x, infoY, "Unmarried", "character/unmarried", "Marriage", "Not married.");
+        info(g, x, infoY, (p.female() ? "Female, " : "Male, ") + p.age(), p.female() ? "character/female" : "character/male", "Age", p.age() + " years old.");
 
         // They stand in the Nation Information View on the left (drawn above); their nation's banner on the right.
         int bannerX = (int) (width * 0.853);
@@ -202,7 +202,7 @@ public class CharacterScreen extends Screen {
             banner.draw(g, bannerX, nameY, bannerW, bannerH);
         }
 
-        // Traits, titles and feats: an icon each (blank for now).
+        // Traits, titles and feats: an icon each.
         int icon = Math.max(10, (int) (height * 0.047));
         int gap = Math.max(3, icon / 3);
         int middleX = (int) (width * 0.333);
@@ -211,14 +211,14 @@ public class CharacterScreen extends Screen {
         int iy = (int) (height * 0.186);
         for (int i = 0; i < p.traits().size(); i++) {
             Personality t = p.traits().get(i);
-            square(g, middleX + i * (icon + gap), iy, icon, new Spot(middleX + i * (icon + gap), iy, icon, icon, t.title(), t.description(), -1), mouseX, mouseY);
+            square(g, Portraits.iconKey("traits", t), middleX + i * (icon + gap), iy, icon, new Spot(middleX + i * (icon + gap), iy, icon, icon, t.title(), t.description(), -1), mouseX, mouseY);
         }
         label(g, "TITLES", rightX, (int) (height * 0.037));
         List<Honours.Honour> titles = Honours.titles(p, base.titles().seatOf(p.hold().province()), place, nation == null ? null : nation.name(), ruler);
         iy = (int) (height * 0.057);
         for (int i = 0; i < titles.size(); i++) {
             Honours.Honour h = titles.get(i);
-            square(g, rightX + i * (icon + gap), iy, icon, new Spot(rightX + i * (icon + gap), iy, icon, icon, h.name(), h.description(), -1), mouseX, mouseY);
+            square(g, h.icon(), rightX + i * (icon + gap), iy, icon, new Spot(rightX + i * (icon + gap), iy, icon, icon, h.name(), h.description(), -1), mouseX, mouseY);
         }
         if (titles.isEmpty()) {
             g.drawString(font, "None", rightX, iy + icon / 2 - 4, MUTED, false);
@@ -230,7 +230,7 @@ public class CharacterScreen extends Screen {
             Honours.Honour h = feats.get(i);
             Spot spot = new Spot(rightX + i * (icon + gap), iy, icon, icon, h.name(), h.description(), -1);
             spots.add(spot);
-            Portraits.circle(g, spot.x() + icon / 2, iy + icon / 2, icon / 2, spot.contains(mouseX, mouseY) ? Portraits.ICON_HOVER : Portraits.ICON);
+            Portraits.icon(g, h.icon(), spot.x(), iy, icon);
         }
         if (feats.isEmpty()) {
             g.drawString(font, "None yet", rightX, iy + icon / 2 - 4, MUTED, false);
@@ -257,7 +257,7 @@ public class CharacterScreen extends Screen {
             int v = p.stat(s);
             String tier = s == Stat.PROWESS ? Stat.superhumanTier(v) : "";
             int r = Math.max(4, Math.min(8, row / 3));
-            Portraits.diamond(g, rightX + 8 + r, sy + row / 2 - 1, r, STAT_COLOURS[s.ordinal()], 0xFFE8E8E8);
+            Portraits.icon(g, Portraits.iconKey("stats", s), rightX + 8, sy + row / 2 - 1 - r, 2 * r + 1);
             int textX = rightX + 16 + 2 * r;
             g.drawString(font, s.title().toUpperCase(Locale.ROOT), textX, sy + 1, TEXT, false);
             String value = v + " / " + s.max() + (tier.isEmpty() ? "" : "  " + tier);
@@ -326,10 +326,10 @@ public class CharacterScreen extends Screen {
         return (title + " " + p.given() + " of " + where).toUpperCase(Locale.ROOT);
     }
 
-    /** One of the items under the name: a diamond and a word; returns where the next goes. */
-    private int info(GuiGraphics g, int x, int y, String text, int colour, String what, String description) {
+    /** One of the items under the name: an icon and a word; returns where the next goes. */
+    private int info(GuiGraphics g, int x, int y, String text, String icon, String what, String description) {
         String shown = text.toUpperCase(Locale.ROOT);
-        Portraits.diamond(g, x + 5, y + 4, 5, colour, 0xFFF0F0F0);
+        Portraits.icon(g, icon, x, y - 1, 11);
         g.drawString(font, shown, x + 15, y, TEXT, false);
         int w = 15 + font.width(shown);
         spots.add(new Spot(x, y - 2, w, 12, what, description, -1));
@@ -340,11 +340,13 @@ public class CharacterScreen extends Screen {
         g.drawString(font, text, x, y, TEXT, false);
     }
 
-    /** A blank square icon, lighter while hovered. */
-    private void square(GuiGraphics g, int x, int y, int size, Spot spot, int mouseX, int mouseY) {
+    /** A square icon, outlined while hovered. */
+    private void square(GuiGraphics g, String icon, int x, int y, int size, Spot spot, int mouseX, int mouseY) {
         spots.add(spot);
-        g.fill(x, y, x + size, y + size, spot.contains(mouseX, mouseY) ? Portraits.ICON_HOVER : Portraits.ICON);
-        g.renderOutline(x, y, size, size, 0xFFE8FCFF);
+        Portraits.icon(g, icon, x, y, size);
+        if (spot.contains(mouseX, mouseY)) {
+            g.renderOutline(x - 1, y - 1, size + 2, size + 2, 0xFFE8FCFF);
+        }
     }
 
     /** Who they are, in words, then their liege, friends and rivals as names to click, each with what they think of them. */

@@ -16,8 +16,8 @@ public final class Honours {
     /** Living this long is a feat of its own. */
     public static final int FEAT_AGE = 60;
 
-    /** A title or feat: its name and what it means. */
-    public record Honour(String name, String description) {
+    /** A title or feat: its name, what it means, and its icon (textures/gui/icons/{@code icon}.png). */
+    public record Honour(String name, String description, String icon) {
     }
 
     private Honours() {
@@ -31,20 +31,20 @@ public final class Honours {
     public static List<Honour> titles(Person p, TitleMap.Tier seat, String place, String nation, boolean ruler) {
         List<Honour> titles = new ArrayList<>();
         if (ruler && nation != null) {
-            titles.add(new Honour("Ruler of " + nation, "They rule " + nation + " from its capital, " + place + "."));
+            titles.add(new Honour("Ruler of " + nation, "They rule " + nation + " from its capital, " + place + ".", "titles/ruler"));
         }
         if (seat != null) {
             for (int t = seat.ordinal(); t >= 0; t--) {
                 TitleMap.Tier tier = TitleMap.Tier.values()[t];
-                titles.add(new Honour(tier.title() + " of " + place, "Its seat is their hold, " + place + "."));
+                titles.add(new Honour(tier.title() + " of " + place, "Its seat is their hold, " + place + ".", "titles/" + tier.name().toLowerCase(java.util.Locale.ROOT)));
             }
         } else if (p.hold().kind() == Person.Kind.CASTLE) {
-            titles.add(new Honour("Lordship of " + place, "They keep the castle of " + place + "."));
+            titles.add(new Honour("Lordship of " + place, "They keep the castle of " + place + ".", "titles/lordship"));
         }
         int prowess = p.stat(Stat.PROWESS);
         String sword = Stat.superhumanTier(prowess);
         if (!sword.isEmpty()) {
-            titles.add(new Honour(sword, "A martial title: " + Stat.superhumanMeaning(prowess) + "."));
+            titles.add(new Honour(sword, "A martial title: " + Stat.superhumanMeaning(prowess) + ".", "titles/" + sword.toLowerCase(java.util.Locale.ROOT).replace(' ', '_')));
         }
         return titles;
     }
@@ -58,19 +58,19 @@ public final class Honours {
             }
         }
         if (p.age() >= FEAT_AGE) {
-            feats.add(new Honour("Long-Lived", "They have seen more than " + FEAT_AGE + " winters."));
+            feats.add(new Honour("Long-Lived", "They have seen more than " + FEAT_AGE + " winters.", "feats/long_lived"));
         }
         return feats;
     }
 
     private static Honour feat(Stat s) {
         return switch (s) {
-            case DIPLOMACY -> new Honour("Silver Tongue", "A diplomat of renown: few leave their table unpersuaded.");
-            case MARTIAL -> new Honour("Battle-Proven", "A commander whose armies have learned to trust them.");
-            case STEWARDSHIP -> new Honour("Master of Coin", "Their lands are kept in good order and their coffers full.");
-            case INTRIGUE -> new Honour("Spymaster", "Little is whispered near them that they don't hear.");
-            case LEARNING -> new Honour("Sage", "Learned beyond most of their age.");
-            case PROWESS -> new Honour("Famed Blade", "Their skill at arms is spoken of across the land.");
+            case DIPLOMACY -> new Honour("Silver Tongue", "A diplomat of renown: few leave their table unpersuaded.", "feats/silver_tongue");
+            case MARTIAL -> new Honour("Battle-Proven", "A commander whose armies have learned to trust them.", "feats/battle_proven");
+            case STEWARDSHIP -> new Honour("Master of Coin", "Their lands are kept in good order and their coffers full.", "feats/master_of_coin");
+            case INTRIGUE -> new Honour("Spymaster", "Little is whispered near them that they don't hear.", "feats/spymaster");
+            case LEARNING -> new Honour("Sage", "Learned beyond most of their age.", "feats/sage");
+            case PROWESS -> new Honour("Famed Blade", "Their skill at arms is spoken of across the land.", "feats/famed_blade");
         };
     }
 }

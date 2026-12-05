@@ -1,3 +1,6 @@
 {
-  "parent": "rafasconquest:block/first_stone"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "rafasconquest:item/first_stone"
+  }
 }

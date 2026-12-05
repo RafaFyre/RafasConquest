@@ -240,9 +240,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/CharacterScreen.java": {
-    "mtime": 1795309786.7526996,
-    "seen": 1796427112.3003788,
-    "ast_hash": "531ebc51cef580e9d4ef1a530366d61e",
+    "mtime": 1796450383.7183566,
+    "seen": 1796450416.8187387,
+    "ast_hash": "e766056567cba804cf30ec0e7c9bab38",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientEvents.java": {
@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientScreens.java": {
-    "mtime": 1796446031.4967701,
-    "seen": 1796446194.7543445,
-    "ast_hash": "09446ae0d0c5e90d19a9230ee19a9eef",
+    "mtime": 1796457472.9432266,
+    "seen": 1796457546.5414877,
+    "ast_hash": "99153c94f29b89effe1630b1993476b3",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ConquestWorldScreen.java": {
@@ -336,21 +336,21 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/NationScreen.java": {
-    "mtime": 1796427009.6976125,
-    "seen": 1796427112.300502,
-    "ast_hash": "c8007668ad7b78d982f21b6ca0190a24",
+    "mtime": 1796450383.7193544,
+    "seen": 1796450416.8188283,
+    "ast_hash": "77c9f33382c64c9a2695d4183df84840",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/OrganizationScreen.java": {
-    "mtime": 1795309790.9659002,
-    "seen": 1796427112.300507,
-    "ast_hash": "619c6bb3c8c9e19e2b675ef81e8fc5b5",
+    "mtime": 1796450383.7193544,
+    "seen": 1796450416.8188317,
+    "ast_hash": "d7e720663c48eac41b3799438f8747e2",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/Portraits.java": {
-    "mtime": 1795480871.1978374,
-    "seen": 1796427112.3005116,
-    "ast_hash": "6e7b2e8d0d7b77865d36d33527675216",
+    "mtime": 1796450383.7203515,
+    "seen": 1796450416.818834,
+    "ast_hash": "90ed971b4520242e06374acdd9a7fe62",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/RecruiterRenderer.java": {
@@ -462,9 +462,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/ConquestContent.java": {
-    "mtime": 1796446031.7799911,
-    "seen": 1796446194.7545187,
-    "ast_hash": "d249b29f07ca256963b2e330e18d3806",
+    "mtime": 1796457472.8236382,
+    "seen": 1796457546.5416682,
+    "ast_hash": "dda1f58e98a77fdbf67d9b733096af75",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/QuestBoardBlock.java": {
@@ -762,9 +762,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/npc/Townsfolk.java": {
-    "mtime": 1795921462.3455427,
-    "seen": 1796427112.3009498,
-    "ast_hash": "5422e133ea33e40ae5fc74d20fe25246",
+    "mtime": 1796458366.1472976,
+    "seen": 1796458447.462671,
+    "ast_hash": "9f7448d349ccc40926cb6de0fa5f3591",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/peerage/Advancement.java": {
@@ -870,9 +870,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/people/Honours.java": {
-    "mtime": 1793401841.0729225,
-    "seen": 1796427112.3010159,
-    "ast_hash": "cd4f5665f81c41601df29f7209051243",
+    "mtime": 1796450383.7203515,
+    "seen": 1796450416.8191938,
+    "ast_hash": "089529dc9c5880d3bee479d489e14a0a",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/people/Organization.java": {
@@ -978,9 +978,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/politics/PoliticsSync.java": {
-    "mtime": 1796427009.7581544,
-    "seen": 1796427112.3010583,
-    "ast_hash": "c5e9cc0dfe313af24ff518da4fb2e0a4",
+    "mtime": 1796457457.4300542,
+    "seen": 1796457546.541984,
+    "ast_hash": "3239fa658e1096623339a272959c4e55",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/politics/War.java": {
@@ -990,9 +990,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/politics/Wars.java": {
-    "mtime": 1796427009.7610264,
-    "seen": 1796427112.3010623,
-    "ast_hash": "9270f2263958be2728d51eb2355482d8",
+    "mtime": 1796457478.5401835,
+    "seen": 1796457546.5419881,
+    "ast_hash": "6573285196301ae0ee2f2c0e1cf40ba8",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/sim/CityBanners.java": {
@@ -1212,9 +1212,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/RoadFeature.java": {
-    "mtime": 1795550102.2092202,
-    "seen": 1796427112.3011491,
-    "ast_hash": "50a182cb19d4638db7b56606215edaf0",
+    "mtime": 1796459057.8076997,
+    "seen": 1796459108.5506265,
+    "ast_hash": "cfc20f8eba4a054303c1f7d7b668834e",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/worldgen/RoadNetwork.java": {
@@ -1260,9 +1260,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/lang/en_us.json": {
-    "mtime": 1796446041.6076367,
-    "seen": 1796446194.7551665,
-    "ast_hash": "1cb4e0f6a52884941d871508a7f50ecb",
+    "mtime": 1796457586.2098267,
+    "seen": 1796458233.7962618,
+    "ast_hash": "a010dc6eaf973301eebd36883d3e8de0",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/block/character_marker.json": {
@@ -1326,27 +1326,27 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/command_table.json": {
-    "mtime": 1793079629.8179018,
-    "seen": 1796427112.3020525,
-    "ast_hash": "9064c8fd53c7c5cda7f8d9a439d17389",
+    "mtime": 1796450383.7223463,
+    "seen": 1796450416.8202527,
+    "ast_hash": "d5002dde8e98dd2e1478e8799fd445e2",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/dirt_path_slab.json": {
-    "mtime": 1793389894.93221,
-    "seen": 1796427112.3020685,
-    "ast_hash": "144245154e541a484c0bf2d6d6700945",
+    "mtime": 1796450383.7223463,
+    "seen": 1796450416.8202674,
+    "ast_hash": "f8fe728b5e0eb8313e10a7a6b4c693df",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/gravel_slab.json": {
-    "mtime": 1793389894.8257074,
-    "seen": 1796427112.302086,
-    "ast_hash": "4003c84d085f38b648f8627e769faf18",
+    "mtime": 1796450383.7253382,
+    "seen": 1796450416.820283,
+    "ast_hash": "a85233460203c75254e1ca11f9fbca3a",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/quest_board.json": {
-    "mtime": 1793393007.1042085,
-    "seen": 1796427112.3022106,
-    "ast_hash": "15a68f63a0316c452f1bc89cb3ad4320",
+    "mtime": 1796450383.7283301,
+    "seen": 1796450416.820416,
+    "ast_hash": "e443ac8bc69763e1c9bee889d676bfe3",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/world_map.json": {
@@ -2832,9 +2832,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/gate_planks.json": {
-    "mtime": 1795281547.7911143,
-    "seen": 1796427112.3020802,
-    "ast_hash": "f48d865198f88a5dc534a6e5da5e1266",
+    "mtime": 1796450383.7253382,
+    "seen": 1796450416.8202772,
+    "ast_hash": "35060aab923d61079962743caa8be955",
     "semantic_hash": ""
   },
   "src/main/resources/data/rafasconquest/loot_table/blocks/gate_planks.json": {
@@ -3204,9 +3204,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/RecruitFigures.java": {
-    "mtime": 1795281547.6544802,
-    "seen": 1796427112.3005216,
-    "ast_hash": "26b436d983e42c0585f17f8f02935e49",
+    "mtime": 1796477435.5819075,
+    "seen": 1796477489.4669998,
+    "ast_hash": "50d46fb07f35a2406971b60fdc322f09",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/client/RecruitFiguresTest.java": {
@@ -3486,15 +3486,15 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/oar_left.json": {
-    "mtime": 1795281547.7941067,
-    "seen": 1796427112.3021722,
-    "ast_hash": "44a972d253224dd19e6d7f942fc7da93",
+    "mtime": 1796450383.7273328,
+    "seen": 1796450416.8203743,
+    "ast_hash": "6132f8f9c5e414f7999a4638b693769c",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/oar_right.json": {
-    "mtime": 1795281547.795104,
-    "seen": 1796427112.3021736,
-    "ast_hash": "44a972d253224dd19e6d7f942fc7da93",
+    "mtime": 1796450383.7273328,
+    "seen": 1796450416.8203754,
+    "ast_hash": "1fde80b924c5527ab0b29629846ba103",
     "semantic_hash": ""
   },
   "src/main/resources/data/rafasconquest/loot_table/blocks/oar_left.json": {
@@ -3642,15 +3642,15 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/ClientTownsfolk.java": {
-    "mtime": 1795575200.986835,
-    "seen": 1796427112.3003988,
-    "ast_hash": "4d7c363dcbfba4892cbb84a14d7d80a0",
+    "mtime": 1796458360.4430056,
+    "seen": 1796458447.4622195,
+    "ast_hash": "add7d8f3898e4ce6c9915f4399b12505",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/client/ClientTownsfolkTest.java": {
-    "mtime": 1795281548.0135207,
-    "seen": 1796427112.3028636,
-    "ast_hash": "2f3884ca5856cf8e4fff41195e5f630a",
+    "mtime": 1796458360.547819,
+    "seen": 1796458447.4646454,
+    "ast_hash": "912c18d7a8b63ad79547a27640171f31",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/bridge/ChunkWait.java": {
@@ -4590,27 +4590,27 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/ship_arcballista.json": {
-    "mtime": 1795284942.714424,
-    "seen": 1796427112.302228,
-    "ast_hash": "88450ee994fac99d10e2822714c305a2",
+    "mtime": 1796450383.7283301,
+    "seen": 1796450416.820434,
+    "ast_hash": "7963b9b2363954e189d9c241399a5af3",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/ship_catapult.json": {
-    "mtime": 1795284942.8076863,
-    "seen": 1796427112.3022292,
-    "ast_hash": "88450ee994fac99d10e2822714c305a2",
+    "mtime": 1796450383.7293277,
+    "seen": 1796450416.8204355,
+    "ast_hash": "1c3bc34cd239f23eb227b75dd3ec57cc",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/ship_onager.json": {
-    "mtime": 1795284942.6055102,
-    "seen": 1796427112.3022306,
-    "ast_hash": "88450ee994fac99d10e2822714c305a2",
+    "mtime": 1796450383.7293277,
+    "seen": 1796450416.8204367,
+    "ast_hash": "895775638ff0207623f9cf8af1fd6fcf",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/ship_trebuchet.json": {
-    "mtime": 1795284942.6655138,
-    "seen": 1796427112.3022318,
-    "ast_hash": "88450ee994fac99d10e2822714c305a2",
+    "mtime": 1796450383.7293277,
+    "seen": 1796450416.820438,
+    "ast_hash": "a2cddc7341a6afd8bbc8271c6221fac8",
     "semantic_hash": ""
   },
   "src/main/resources/data/rafasconquest/loot_table/blocks/ship_arcballista.json": {
@@ -4818,9 +4818,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/throne.json": {
-    "mtime": 1795323792.7238348,
-    "seen": 1796427112.3022428,
-    "ast_hash": "9ab1d7341401a061db838e0bce69cd8e",
+    "mtime": 1796450383.7313223,
+    "seen": 1796450416.8204494,
+    "ast_hash": "1e5311dbc2524a2f469749d948792d47",
     "semantic_hash": ""
   },
   "src/main/resources/data/rafasconquest/dimension/court.json": {
@@ -4926,9 +4926,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/first_stone.json": {
-    "mtime": 1795377846.249475,
-    "seen": 1796427112.3020768,
-    "ast_hash": "37e0d1d55ac5239da55555e58584a730",
+    "mtime": 1796450383.724341,
+    "seen": 1796450416.8202744,
+    "ast_hash": "e5b059337cb150b3b38d2b3d933d7ed5",
     "semantic_hash": ""
   },
   "src/main/resources/data/rafasconquest/loot_table/blocks/first_stone.json": {
@@ -5028,9 +5028,9 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/peerage/CharacterCreation.java": {
-    "mtime": 1796448105.2099235,
-    "seen": 1796448150.0512984,
-    "ast_hash": "2808422bd5d52d0fb393fa74aad4c9fa",
+    "mtime": 1796457473.056927,
+    "seen": 1796457546.5418904,
+    "ast_hash": "6a60b536d1c47b34f987cc3bd8a5d7ad",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/peerage/CharacterPicks.java": {
@@ -5262,9 +5262,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/airfield.json": {
-    "mtime": 1796427009.9599025,
-    "seen": 1796427112.3019974,
-    "ast_hash": "28902e1f6a0faaff35ede8622eac21ae",
+    "mtime": 1796450383.7213488,
+    "seen": 1796450416.8202055,
+    "ast_hash": "6773e6609ed228516a0d6de4912be3dd",
     "semantic_hash": ""
   },
   "src/main/resources/data/rafasconquest/loot_table/blocks/airfield.json": {
@@ -6102,9 +6102,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/thruster.json": {
-    "mtime": 1796427010.0032632,
-    "seen": 1796427112.3022444,
-    "ast_hash": "14b354122b27b8745940936b6c6dc8b0",
+    "mtime": 1796450383.7323196,
+    "seen": 1796450416.8204505,
+    "ast_hash": "07b46acecbd77e0007b0af5ddd72b2c0",
     "semantic_hash": ""
   },
   "src/main/resources/data/rafasconquest/loot_table/blocks/thruster.json": {
@@ -11256,15 +11256,15 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/autocannon_turret.json": {
-    "mtime": 1796427009.9599025,
-    "seen": 1796427112.302001,
-    "ast_hash": "e16bf45955a4a37ecf17b03d22c069d6",
+    "mtime": 1796450383.7213488,
+    "seen": 1796450416.8202074,
+    "ast_hash": "64e38cf6aa6f8df3d4f24384dbc25b37",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/main_turret.json": {
-    "mtime": 1796427009.9902394,
-    "seen": 1796427112.3021681,
-    "ast_hash": "e16bf45955a4a37ecf17b03d22c069d6",
+    "mtime": 1796450383.7263355,
+    "seen": 1796450416.8203702,
+    "ast_hash": "5c8d82f2ff865d64a9454960ae2fa48d",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/style/HullTurretsTest.java": {
@@ -11310,15 +11310,15 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/jet.json": {
-    "mtime": 1796427009.9785495,
-    "seen": 1796427112.3021157,
-    "ast_hash": "477c305d5b138c9a51199f518fca3a9f",
+    "mtime": 1796450383.7253382,
+    "seen": 1796450416.820313,
+    "ast_hash": "62f3a79b7ca9dca4054736741b048a8f",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/light_missile.json": {
-    "mtime": 1796427009.9844582,
-    "seen": 1796427112.3021438,
-    "ast_hash": "ccdde4c58740f9295b2af82b46fb1268",
+    "mtime": 1796450383.7263355,
+    "seen": 1796450416.8203437,
+    "ast_hash": "38bf36dbc288d6ed5f36644699a4dd97",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/content/ShipPartItemTest.java": {
@@ -11766,9 +11766,9 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/treasury.json": {
-    "mtime": 1796427010.0042622,
-    "seen": 1796427112.3022459,
-    "ast_hash": "7cc060484f35f465a0434e6fb98a4a53",
+    "mtime": 1796450383.7323196,
+    "seen": 1796450416.8204517,
+    "ast_hash": "46f8888b78fa3bd78daa7d990faa3a8b",
     "semantic_hash": ""
   },
   "src/main/resources/data/rafasconquest/loot_table/blocks/treasury.json": {
@@ -11856,39 +11856,39 @@
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/dorsal_autocannon_turret.json": {
-    "mtime": 1796427009.9711857,
-    "seen": 1796427112.3020713,
-    "ast_hash": "e16bf45955a4a37ecf17b03d22c069d6",
+    "mtime": 1796450383.723344,
+    "seen": 1796450416.8202703,
+    "ast_hash": "e3e5e20e6ace5ebe7a10084cee9248d7",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/dorsal_cannon_mount.json": {
-    "mtime": 1796427009.9711857,
-    "seen": 1796427112.302073,
-    "ast_hash": "4db1c5a697dc06fe325ac9a86ef28221",
+    "mtime": 1796450383.723344,
+    "seen": 1796450416.8202717,
+    "ast_hash": "78faa45b991320f708e21089c670583b",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/dorsal_main_turret.json": {
-    "mtime": 1796427009.972183,
-    "seen": 1796427112.3020754,
-    "ast_hash": "e16bf45955a4a37ecf17b03d22c069d6",
+    "mtime": 1796450383.724341,
+    "seen": 1796450416.8202732,
+    "ast_hash": "e0991249ee6cabf43580334154a03171",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/sponson_autocannon_turret.json": {
-    "mtime": 1796427010.0026178,
-    "seen": 1796427112.3022377,
-    "ast_hash": "e16bf45955a4a37ecf17b03d22c069d6",
+    "mtime": 1796450383.730325,
+    "seen": 1796450416.820444,
+    "ast_hash": "7bd2daef7aa7bc1d9e1895da882bcb42",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/sponson_cannon_mount.json": {
-    "mtime": 1796427010.0032632,
-    "seen": 1796427112.3022392,
-    "ast_hash": "b65b12a5deccf1f6e9138fb3f64e2a6d",
+    "mtime": 1796450383.730325,
+    "seen": 1796450416.8204455,
+    "ast_hash": "2c05f71814f5111ee3869f573df30773",
     "semantic_hash": ""
   },
   "src/main/resources/assets/rafasconquest/models/item/sponson_main_turret.json": {
-    "mtime": 1796427010.0032632,
-    "seen": 1796427112.3022406,
-    "ast_hash": "e16bf45955a4a37ecf17b03d22c069d6",
+    "mtime": 1796450383.7313223,
+    "seen": 1796450416.8204467,
+    "ast_hash": "7f8feae7d72b983fd3ac0fcb4d839b4c",
     "semantic_hash": ""
   },
   "src/main/resources/data/rafasconquest/loot_table/blocks/dorsal_cannon_mount.json": {
@@ -12078,27 +12078,27 @@
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/command/CommandBook.java": {
-    "mtime": 1796447920.4973657,
-    "seen": 1796447985.0901372,
-    "ast_hash": "abfed78bb745d9b91d63c03c4e5a6a77",
+    "mtime": 1796458240.4567275,
+    "seen": 1796458447.4624352,
+    "ast_hash": "74d294fcdb08af82292dd1df0f10803c",
     "semantic_hash": ""
   },
   "src/test/java/rafasconquest/command/CommandBookTest.java": {
-    "mtime": 1796447761.2018158,
-    "seen": 1796447815.0452585,
-    "ast_hash": "7f4f522bc2c700dd481889de5202cd7b",
+    "mtime": 1796458209.9335294,
+    "seen": 1796458233.7978473,
+    "ast_hash": "8ec99985b55d57ac89525e207eb03879",
     "semantic_hash": ""
   },
   "src/main/resources/rafasconquest/command_book.txt": {
-    "mtime": 1796445438.7191722,
-    "seen": 1796446194.7568433,
-    "ast_hash": "65b7dcb0185ffcb3f6288ba57d6b0ec8",
+    "mtime": 1796458076.025631,
+    "seen": 1796458233.79798,
+    "ast_hash": "cb78e1c7d31cdb026212ad50b83863da",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/client/GuideScreen.java": {
-    "mtime": 1796447920.7766562,
-    "seen": 1796447985.0900238,
-    "ast_hash": "ceb29d9c37174b35d62fffc16eed2eaf",
+    "mtime": 1796458053.9155338,
+    "seen": 1796458233.7954633,
+    "ast_hash": "eaab8c0a9d86ede11b12a9b892d641a5",
     "semantic_hash": ""
   },
   "src/main/java/rafasconquest/content/GuideBookItem.java": {
@@ -12123,6 +12123,732 @@
     "mtime": 1796447093.8933654,
     "seen": 1796447355.2472677,
     "ast_hash": "4eb5ce1df93b2741260518c2b81a8c68",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/character/female.png": {
+    "mtime": 1796456822.1204436,
+    "seen": 1796457546.5441449,
+    "ast_hash": "f5d1e183ca9ec310338c5e58e7d94d17",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/character/hold.png": {
+    "mtime": 1796456822.090493,
+    "seen": 1796457546.544146,
+    "ast_hash": "aec3b4d1faf37ee6998dadf9ab177a4d",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/character/male.png": {
+    "mtime": 1796456822.1124363,
+    "seen": 1796457546.5441477,
+    "ast_hash": "fcdebbd69c3bc46c5f6fb3e57ce2cd00",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/character/married.png": {
+    "mtime": 1796456822.095481,
+    "seen": 1796457546.544149,
+    "ast_hash": "b60e0b2f3304c10c8eb21e202d2ca2d8",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/character/unmarried.png": {
+    "mtime": 1796456822.1054533,
+    "seen": 1796457546.5441506,
+    "ast_hash": "8493cf66e6fa7f1e8f5fb1053692ceca",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/character/widowed.png": {
+    "mtime": 1796456822.1004658,
+    "seen": 1796457546.544152,
+    "ast_hash": "d60e20cff490bf5e8b39a28e3de0ec71",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/culture/desert.png": {
+    "mtime": 1796456821.712777,
+    "seen": 1796457546.5441535,
+    "ast_hash": "0dfbd67ae8e2d00f34077f416c05d7a5",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/culture/jungle.png": {
+    "mtime": 1796456821.7297294,
+    "seen": 1796457546.544155,
+    "ast_hash": "3880c901e5118c149165f70ffff04110",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/culture/plains.png": {
+    "mtime": 1796456821.746315,
+    "seen": 1796457546.544156,
+    "ast_hash": "7580a4be303c3bcd297a62adeffbd6d0",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/culture/savanna.png": {
+    "mtime": 1796456821.7633834,
+    "seen": 1796457546.5441575,
+    "ast_hash": "3ca84faaf200061beea63695050cd4b9",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/culture/snow.png": {
+    "mtime": 1796456821.7823308,
+    "seen": 1796457546.5441587,
+    "ast_hash": "89ec7f34f871da9ae77778022b86201c",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/culture/swamp.png": {
+    "mtime": 1796456821.7963274,
+    "seen": 1796457546.54416,
+    "ast_hash": "624af2063ec573db9a20845f6fe37a68",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/culture/taiga.png": {
+    "mtime": 1796456821.812385,
+    "seen": 1796457546.5441613,
+    "ast_hash": "52cc7d8303763fefc8f1d97b2fd2fa59",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/cult_ashen_star.png": {
+    "mtime": 1796456822.0061686,
+    "seen": 1796457546.5441625,
+    "ast_hash": "a1d7fa72655c90a020116e6d989b193d",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/cult_black_hound.png": {
+    "mtime": 1796456822.0785258,
+    "seen": 1796457546.5441642,
+    "ast_hash": "ff55d4114f08c4480b9efc798437e47c",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/cult_drowned_king.png": {
+    "mtime": 1796456822.0111556,
+    "seen": 1796457546.5441651,
+    "ast_hash": "2299ce186aa0aaeec606477fce5a4a2b",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/cult_green_mother.png": {
+    "mtime": 1796456822.0291088,
+    "seen": 1796457546.5441663,
+    "ast_hash": "cc0e8af91c9a8377ab3c962ff7e6489b",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/cult_hollow_moon.png": {
+    "mtime": 1796456822.0370874,
+    "seen": 1796457546.544168,
+    "ast_hash": "e544861dac469487d8c78fb00519a695",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/cult_iron_root.png": {
+    "mtime": 1796456822.0625682,
+    "seen": 1796457546.5441692,
+    "ast_hash": "5ff864188a344d5dd018fd66270a0961",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/cult_pale_flame.png": {
+    "mtime": 1796456822.0675545,
+    "seen": 1796457546.5441701,
+    "ast_hash": "466f793a270b5e3a590cc697543182a0",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/cult_red_stag.png": {
+    "mtime": 1796456822.0450654,
+    "seen": 1796457546.5441718,
+    "ast_hash": "736d7a0319b0a8f72a2f59361f33962d",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/cult_seventh_gate.png": {
+    "mtime": 1796456822.0725403,
+    "seen": 1796457546.5441732,
+    "ast_hash": "1c03e70c239fa1e2f8dcbdeb048df0cb",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/cult_silent_bell.png": {
+    "mtime": 1796456822.051595,
+    "seen": 1796457546.544175,
+    "ast_hash": "e8ae3c6bf04c4959e119fdbc0941176c",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/cult_sleeping_sun.png": {
+    "mtime": 1796456822.0855064,
+    "seen": 1796457546.544176,
+    "ast_hash": "7bcaa2c817008d0083ae345c47c871b8",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/cult_weeping_saint.png": {
+    "mtime": 1796456822.0576108,
+    "seen": 1796457546.5441778,
+    "ast_hash": "e151bb2cb551b236ac650ac92c33921e",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/faith_covenant.png": {
+    "mtime": 1796456822.001182,
+    "seen": 1796457546.5441797,
+    "ast_hash": "1420027206843b4673baceb9c7e11668",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/faith_creed.png": {
+    "mtime": 1796456821.9642804,
+    "seen": 1796457546.544181,
+    "ast_hash": "dfa8a0ec05604a20f5da846efab04923",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/faith_ism.png": {
+    "mtime": 1796456821.9463296,
+    "seen": 1796457546.5441823,
+    "ast_hash": "2d601a4902e74a898a9f4cd4fe6a5100",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/faith_rite.png": {
+    "mtime": 1796456821.981235,
+    "seen": 1796457546.544184,
+    "ast_hash": "deae592e556f8fca0d135c64f0407cf7",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/faith/faith_way.png": {
+    "mtime": 1796456821.996197,
+    "seen": 1796457546.5441854,
+    "ast_hash": "b557c134b4f20b49ca936d8137a31617",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/feats/battle_proven.png": {
+    "mtime": 1796456821.529118,
+    "seen": 1796457546.5441868,
+    "ast_hash": "dbacbe3bab2f66b7efd7b5fca4a2a130",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/feats/famed_blade.png": {
+    "mtime": 1796456821.5955195,
+    "seen": 1796457546.5441883,
+    "ast_hash": "4004af6d9ae2dcabe312b0fa9c7c8653",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/feats/long_lived.png": {
+    "mtime": 1796456821.4961832,
+    "seen": 1796457546.5441895,
+    "ast_hash": "0a2016480ac6b18bb8b0d31e2ebbf76c",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/feats/master_of_coin.png": {
+    "mtime": 1796456821.5459776,
+    "seen": 1796457546.5441906,
+    "ast_hash": "7d3c95646e0cbe3c68d7d662d983be7a",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/feats/sage.png": {
+    "mtime": 1796456821.5795743,
+    "seen": 1796457546.5441923,
+    "ast_hash": "8a4bca36ad3fc66f4b7b5216432ce8eb",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/feats/silver_tongue.png": {
+    "mtime": 1796456821.5126102,
+    "seen": 1796457546.5441937,
+    "ast_hash": "96206d596856f07fcdc14bf9f1b829de",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/feats/spymaster.png": {
+    "mtime": 1796456821.5629594,
+    "seen": 1796457546.5441952,
+    "ast_hash": "dcd0d67b0e756b3905561587e88cae22",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/nation/allied.png": {
+    "mtime": 1796456822.1320658,
+    "seen": 1796457546.5441964,
+    "ast_hash": "bb602ad2465d9f135cf4d74d0c931d67",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/nation/at_peace.png": {
+    "mtime": 1796456822.1370552,
+    "seen": 1796457546.5441976,
+    "ast_hash": "e3272ee84c070284e32c1446cf49d7a0",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/nation/at_war.png": {
+    "mtime": 1796456822.1276321,
+    "seen": 1796457546.5441992,
+    "ast_hash": "7c60cd7073c1a4f388cb4f481e05d211",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/race/bogfolk.png": {
+    "mtime": 1796456821.9126143,
+    "seen": 1796457546.5442004,
+    "ast_hash": "2e28703492623bd19e307a451512dae8",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/race/frostborn.png": {
+    "mtime": 1796456821.895372,
+    "seen": 1796457546.5442023,
+    "ast_hash": "ded08e5c73ae8a15e75d1a0b98549e61",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/race/grasswalkers.png": {
+    "mtime": 1796456821.879625,
+    "seen": 1796457546.5442035,
+    "ast_hash": "12a7c6ddfc9447cff9866cf27f4e7f89",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/race/meadowfolk.png": {
+    "mtime": 1796456821.8629494,
+    "seen": 1796457546.5442047,
+    "ast_hash": "27a8da6869ebef745304e1c346c53001",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/race/pinekin.png": {
+    "mtime": 1796456821.9298005,
+    "seen": 1796457546.5442061,
+    "ast_hash": "3d1a114adc398913f2e7e3ae55c8e8b1",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/race/sunborn.png": {
+    "mtime": 1796456821.8303695,
+    "seen": 1796457546.5442073,
+    "ast_hash": "da4a1187bd8bc71a3dea4ca20e8aa84e",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/race/vinekin.png": {
+    "mtime": 1796456821.8468995,
+    "seen": 1796457546.5442085,
+    "ast_hash": "0414b0e07ceedaf3dc008b0963b0a6a2",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/stats/diplomacy.png": {
+    "mtime": 1796456821.6128557,
+    "seen": 1796457546.54421,
+    "ast_hash": "3db54be8b16f4811c84ac6ec487f69a0",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/stats/intrigue.png": {
+    "mtime": 1796456821.6632485,
+    "seen": 1796457546.5442111,
+    "ast_hash": "9a01dac7db73dba95a52c11c67b390b3",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/stats/learning.png": {
+    "mtime": 1796456821.679821,
+    "seen": 1796457546.5442126,
+    "ast_hash": "bf2adf1f08c5515e042174717a366424",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/stats/martial.png": {
+    "mtime": 1796456821.6296875,
+    "seen": 1796457546.5442138,
+    "ast_hash": "3a54dd888bc2687242ca93da26a777a8",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/stats/prowess.png": {
+    "mtime": 1796456821.696817,
+    "seen": 1796457546.544215,
+    "ast_hash": "a45f2ad2159949737a3345c6b176a79b",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/stats/stewardship.png": {
+    "mtime": 1796456821.6461742,
+    "seen": 1796457546.5442164,
+    "ast_hash": "dfdf90e37931dc7c22ac8721ada82663",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/titles/county.png": {
+    "mtime": 1796456821.3627183,
+    "seen": 1796457546.5442178,
+    "ast_hash": "5cdcde6646556286ce6b3b8d708e0dac",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/titles/duchy.png": {
+    "mtime": 1796456821.379674,
+    "seen": 1796457546.544219,
+    "ast_hash": "60446f14bc9a883fa504cc5f1b541f14",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/titles/empire.png": {
+    "mtime": 1796456821.413582,
+    "seen": 1796457546.5442207,
+    "ast_hash": "1fe7c2a3c276190b2b8b5965ac8f36e7",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/titles/kingdom.png": {
+    "mtime": 1796456821.3966286,
+    "seen": 1796457546.5442216,
+    "ast_hash": "fbb6145fdd941951aec087985f266573",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/titles/lordship.png": {
+    "mtime": 1796456821.4305365,
+    "seen": 1796457546.544223,
+    "ast_hash": "7fe4964e5abf45ae424d5b54e8e477be",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/titles/ruler.png": {
+    "mtime": 1796456821.3457632,
+    "seen": 1796457546.544224,
+    "ast_hash": "be8d18fe6fb0119040b2e87fa0dc02d1",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/titles/sword_god.png": {
+    "mtime": 1796456821.479455,
+    "seen": 1796457546.5442252,
+    "ast_hash": "61b5a9c9a1b2a54d81721c63401e693e",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/titles/sword_king.png": {
+    "mtime": 1796456821.4624338,
+    "seen": 1796457546.5442266,
+    "ast_hash": "d042d215c7c2afb00b397de5c3d5d66a",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/titles/sword_saint.png": {
+    "mtime": 1796456821.4464777,
+    "seen": 1796457546.5442278,
+    "ast_hash": "01df1d40041c00191c1b4dbe83d5ac61",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/ambitious.png": {
+    "mtime": 1796456820.9797432,
+    "seen": 1796457546.544229,
+    "ast_hash": "8f0202efe3a0d4468c0dc6ab36dd11bf",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/arbitrary.png": {
+    "mtime": 1796456821.2131207,
+    "seen": 1796457546.5442305,
+    "ast_hash": "800cd0530e45977853780390e3ac877a",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/arrogant.png": {
+    "mtime": 1796456821.181204,
+    "seen": 1796457546.5442317,
+    "ast_hash": "82b12d9c35388212ea5886385b34f5c1",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/brave.png": {
+    "mtime": 1796456820.9059396,
+    "seen": 1796457546.5442328,
+    "ast_hash": "9211799257e128c813a809797485527f",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/callous.png": {
+    "mtime": 1796456821.3347921,
+    "seen": 1796457546.5442343,
+    "ast_hash": "3d06c1fb7515d4a693ac18a3428e7db8",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/calm.png": {
+    "mtime": 1796456820.9302783,
+    "seen": 1796457546.5442355,
+    "ast_hash": "2a383053424f4f649032c4043108ec3e",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/compassionate.png": {
+    "mtime": 1796456821.328808,
+    "seen": 1796457546.544237,
+    "ast_hash": "0600702db54353e4f34c4af9b7fb8fa6",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/content.png": {
+    "mtime": 1796456820.9627874,
+    "seen": 1796457546.544238,
+    "ast_hash": "332edbf2eadfc3b5d0694ad7647f968c",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/craven.png": {
+    "mtime": 1796456820.9129221,
+    "seen": 1796457546.5442395,
+    "ast_hash": "0cea710b162d29e73c2384920db961e6",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/cynical.png": {
+    "mtime": 1796456821.312852,
+    "seen": 1796457546.5442412,
+    "ast_hash": "ef55fb020e3c2c67ad70bebcd9e20ef2",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/deceitful.png": {
+    "mtime": 1796456821.148292,
+    "seen": 1796457546.5442424,
+    "ast_hash": "3abe11aa2e0976b204fc45f7535ecbae",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/diligent.png": {
+    "mtime": 1796456820.9956996,
+    "seen": 1796457546.5442438,
+    "ast_hash": "411dc1b6b7f0a77da08525aa596d73c1",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/forgiving.png": {
+    "mtime": 1796456821.0296097,
+    "seen": 1796457546.544245,
+    "ast_hash": "18ec353c9ab2a23a5937638487e6edb4",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/generous.png": {
+    "mtime": 1796456821.063519,
+    "seen": 1796457546.5442462,
+    "ast_hash": "7876c61e57a7a55dfcfcf4c645757ad5",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/greedy.png": {
+    "mtime": 1796456821.0804727,
+    "seen": 1796457546.5442476,
+    "ast_hash": "3f4b6e60e8ceaf7d79ace99cfa18f16e",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/gregarious.png": {
+    "mtime": 1796456821.0954328,
+    "seen": 1796457546.544249,
+    "ast_hash": "3ca508950663f94657ea630278246d81",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/honest.png": {
+    "mtime": 1796456821.13034,
+    "seen": 1796457546.5442507,
+    "ast_hash": "cb6f0645515721338531ab7cb521a0ad",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/humble.png": {
+    "mtime": 1796456821.1632512,
+    "seen": 1796457546.544252,
+    "ast_hash": "31f17642649a082567fdec83ff480203",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/impatient.png": {
+    "mtime": 1796456821.2460322,
+    "seen": 1796457546.544253,
+    "ast_hash": "90b869926463c4bf34255a8e81020813",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/just.png": {
+    "mtime": 1796456821.1961641,
+    "seen": 1796457546.5442545,
+    "ast_hash": "d0ee8846fc7b76ecb585f69d218389d0",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/lazy.png": {
+    "mtime": 1796456821.0126555,
+    "seen": 1796457546.544256,
+    "ast_hash": "022316ac44d3d93fb8cd515f254f444b",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/paranoid.png": {
+    "mtime": 1796456821.2799401,
+    "seen": 1796457546.5442572,
+    "ast_hash": "fc8f956ac8b581f05ec7cda1aabdf155",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/patient.png": {
+    "mtime": 1796456821.2290747,
+    "seen": 1796457546.5442586,
+    "ast_hash": "35738e0da16979e216d87cda076c0d6c",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/shy.png": {
+    "mtime": 1796456821.1123867,
+    "seen": 1796457546.5442595,
+    "ast_hash": "4f23c2e037e84d1c49bb4e1b0def69a1",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/trusting.png": {
+    "mtime": 1796456821.2629862,
+    "seen": 1796457546.5442612,
+    "ast_hash": "2a9ff87ecd6980efd4c91723eea039dc",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/vengeful.png": {
+    "mtime": 1796456821.0465634,
+    "seen": 1796457546.5442624,
+    "ast_hash": "e5fa76dd022a67881736d78650a09a40",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/wrathful.png": {
+    "mtime": 1796456820.9468317,
+    "seen": 1796457546.5442638,
+    "ast_hash": "649d695c229e3edbe662e7528f037efb",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/gui/icons/traits/zealous.png": {
+    "mtime": 1796456821.2958968,
+    "seen": 1796457546.5442653,
+    "ast_hash": "3256a4f69fa711dfe51a13e4a5fc708b",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/airfield.png": {
+    "mtime": 1796448920.327391,
+    "seen": 1796450416.8214865,
+    "ast_hash": "c66b5fa2226724082808ff5ddafee117",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/autocannon_turret.png": {
+    "mtime": 1796448920.3313797,
+    "seen": 1796450416.821488,
+    "ast_hash": "036a7dfeb702f47e7f661399f0d53a60",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/command_table.png": {
+    "mtime": 1796448920.3363662,
+    "seen": 1796450416.8214889,
+    "ast_hash": "ca4aaf2c03dcc264cc5712a4157d2b3f",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/dirt_path_slab.png": {
+    "mtime": 1796448920.3363662,
+    "seen": 1796450416.821492,
+    "ast_hash": "42d129c0c7aeb1db99bc45b3ff73bf3d",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/dorsal_autocannon_turret.png": {
+    "mtime": 1796448920.332377,
+    "seen": 1796450416.8214931,
+    "ast_hash": "9a605f8c7e2f8867e9357ed0709ae16c",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/dorsal_cannon_mount.png": {
+    "mtime": 1796448920.3343716,
+    "seen": 1796450416.8214943,
+    "ast_hash": "6482cc39af7f67a21aefd3a469b89d17",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/dorsal_main_turret.png": {
+    "mtime": 1796448920.332377,
+    "seen": 1796450416.8214955,
+    "ast_hash": "d7e59ccf76dbf0d3401d1542fbef627f",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/first_stone.png": {
+    "mtime": 1796448920.3383608,
+    "seen": 1796450416.8214965,
+    "ast_hash": "28effb1f929661cbb41baf5851e8ec4a",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/gate_planks.png": {
+    "mtime": 1796448920.3383608,
+    "seen": 1796450416.821498,
+    "ast_hash": "06b27c248693e907223d3b445bc3a6a0",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/gravel_slab.png": {
+    "mtime": 1796448920.3373637,
+    "seen": 1796450416.8215022,
+    "ast_hash": "04de8e9bcf851cc78e7c4904faa4da0a",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/jet.png": {
+    "mtime": 1796448920.339358,
+    "seen": 1796450416.821505,
+    "ast_hash": "4db8e4d7f6dfb0ad08589cdc27ee3dcf",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/light_missile.png": {
+    "mtime": 1796448920.339358,
+    "seen": 1796450416.821508,
+    "ast_hash": "67097e8f6a692f64297204653474d396",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/main_turret.png": {
+    "mtime": 1796448920.3303823,
+    "seen": 1796450416.8215091,
+    "ast_hash": "2c18b9b47a03e4bfd253211a0d1923c9",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/oar_left.png": {
+    "mtime": 1796448920.340356,
+    "seen": 1796450416.82151,
+    "ast_hash": "ed68c1e831f3a99d56d4ede9296164ed",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/oar_right.png": {
+    "mtime": 1796448920.341353,
+    "seen": 1796450416.8215115,
+    "ast_hash": "d043a7e6086ba629daa6be5c295fe1cb",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/quest_board.png": {
+    "mtime": 1796448920.341353,
+    "seen": 1796450416.8215141,
+    "ast_hash": "04beaa824e3c9cfbcbf0d70fbcd3355c",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/ship_arcballista.png": {
+    "mtime": 1796448920.3423502,
+    "seen": 1796450416.8215187,
+    "ast_hash": "c031576542ffbff2de228b177a8bcc8c",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/ship_catapult.png": {
+    "mtime": 1796448920.3423502,
+    "seen": 1796450416.8215196,
+    "ast_hash": "8b6077f71b515eece7eee2ccdbf2416d",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/ship_onager.png": {
+    "mtime": 1796448920.3433478,
+    "seen": 1796450416.8215208,
+    "ast_hash": "aa65458e848ef26a8111a81c22fc6a8a",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/ship_trebuchet.png": {
+    "mtime": 1796448920.344345,
+    "seen": 1796450416.8215222,
+    "ast_hash": "bd170de84c63c316edf1407cbbd3267b",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/sponson_autocannon_turret.png": {
+    "mtime": 1796448920.3333745,
+    "seen": 1796450416.821525,
+    "ast_hash": "0d45f8161bc57f266f65d635b3a3a876",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/sponson_cannon_mount.png": {
+    "mtime": 1796448920.335369,
+    "seen": 1796450416.821526,
+    "ast_hash": "f1f70a4fb40d9675b4522c3bb027c73a",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/sponson_main_turret.png": {
+    "mtime": 1796448920.3333745,
+    "seen": 1796450416.8215272,
+    "ast_hash": "220b58a8435e38010d6a093094bfda16",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/throne.png": {
+    "mtime": 1796448920.344345,
+    "seen": 1796450416.8215287,
+    "ast_hash": "cac24697a757060ea8ce09f6be9a4acf",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/thruster.png": {
+    "mtime": 1796448920.3453422,
+    "seen": 1796450416.8215296,
+    "ast_hash": "01fe012debb218f1a1cb95551372fa78",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/treasury.png": {
+    "mtime": 1796448920.3453422,
+    "seen": 1796450416.8215306,
+    "ast_hash": "3e5689c0064c2d68885234a4a22a2af4",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/client/NewspaperScreen.java": {
+    "mtime": 1796457448.0132778,
+    "seen": 1796457546.5415661,
+    "ast_hash": "71add5938a5fb137fcc3571bef94d1f6",
+    "semantic_hash": ""
+  },
+  "src/main/java/rafasconquest/content/NewspaperItem.java": {
+    "mtime": 1796457417.795267,
+    "seen": 1796457546.5416977,
+    "ast_hash": "2323b6c36a5f86ab3636f9214b8b5de6",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/models/item/newspaper.json": {
+    "mtime": 1796457457.887167,
+    "seen": 1796457546.5431254,
+    "ast_hash": "663f52088769d6b7d51e06ed8bc912ec",
+    "semantic_hash": ""
+  },
+  "src/main/resources/data/rafasconquest/recipe/newspaper.json": {
+    "mtime": 1796457457.857246,
+    "seen": 1796457546.54353,
+    "ast_hash": "909a53cce6b2e9b5b963310be53fcb91",
+    "semantic_hash": ""
+  },
+  "src/main/resources/assets/rafasconquest/textures/item/newspaper.png": {
+    "mtime": 1796457497.5802126,
+    "seen": 1796457546.5442946,
+    "ast_hash": "ad4213ab06367ed204355607ece94ee7",
     "semantic_hash": ""
   }
 }

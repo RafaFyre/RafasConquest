@@ -22,7 +22,7 @@ import java.util.List;
  */
 public final class GuideScreen extends Screen {
     /** One page's text: the vanilla book's 114 pixels by 14 lines, which CommandBook lays the pages out for. */
-    private static final int TEXT_W = 114, LINES = 14, LINE_H = 9;
+    private static final int TEXT_W = 114, LINES = 14, LINE_H = 9, CHAR_W = 6;
     private static final int PAD = 14, PAGE_W = TEXT_W + 2 * PAD, PAGE_H = PAD + LINES * LINE_H + 40, COVER = 7;
     private static final int BOOK_W = 2 * PAGE_W + 2 * COVER, BOOK_H = PAGE_H + 2 * COVER;
     private static final int ROW = 31, EXCERPT_LINES = 2, BAR = 4, SEARCH_W = 200;
@@ -38,6 +38,10 @@ public final class GuideScreen extends Screen {
             BACK_LIT = ResourceLocation.withDefaultNamespace("widget/page_backward_highlighted");
 
     private final List<Component> pages = CommandBook.components();
+    /** The same pages as lines, for the pictures and tables drawn over their blank lines. */
+    private final List<List<CommandBook.Line>> layout = CommandBook.layout();
+    /** Each picture's size in pixels, read once; {0, 0} if it is missing. */
+    private final java.util.Map<String, int[]> imageSizes = new java.util.HashMap<>();
     /** The left page of the open spread, counted in spreads: pages 2s and 2s+1. */
     private int spread;
     /** The book's top left on screen, and its size against the GUI. */
@@ -210,9 +214,60 @@ public final class GuideScreen extends Screen {
                 }
                 g.drawString(font, lines.get(l), x, ly, 0xFF000000, false);
             }
+            for (int l = 0; l < layout.get(page).size(); l++) {
+                drawSpecial(g, layout.get(page).get(l), x, y + l * LINE_H);
+            }
             String number = String.valueOf(page + 1);
             g.drawString(font, number, x + (TEXT_W - font.width(number)) / 2, y + LINES * LINE_H + 6, 0xFF7A6A50, false);
         }
+    }
+
+    /** A picture (on its first line) or a table line, drawn at the line's place; other lines are plain text. */
+    private void drawSpecial(GuiGraphics g, CommandBook.Line line, int x, int y) {
+        if (line.cells() == null) {
+            return;
+        }
+        if (line.kind() == CommandBook.Kind.IMAGE) {
+            drawImage(g, line.cells().get(0), line.widths().get(0) * LINE_H, x, y);
+            return;
+        }
+        if (line.kind() == CommandBook.Kind.TABLE_ROW) {
+            g.fill(x, y - 1, x + TEXT_W, y, PAPER_EDGE); // a rule above each row
+        }
+        int cx = x;
+        for (int c = 0; c < line.cells().size(); c++) {
+            int w = line.widths().get(c) * CHAR_W;
+            g.drawString(font, line.cells().get(c), cx, y, line.kind() == CommandBook.Kind.TABLE_HEAD ? LINK_LINE : 0xFF000000, false);
+            cx += w;
+            if (c < line.cells().size() - 1) {
+                g.fill(cx + CHAR_W / 2 - 1, y - 1, cx + CHAR_W / 2, y + LINE_H - 1, PAPER_EDGE); // the rule between columns
+                cx += CHAR_W;
+            }
+        }
+        if (line.kind() == CommandBook.Kind.TABLE_HEAD) {
+            g.fill(x, y + LINE_H - 1, x + TEXT_W, y + LINE_H, LINK_LINE);
+        }
+    }
+
+    /** A picture from textures/gui/book/{name}.png, fitted into the page's width and {@code tall} pixels, centred. */
+    private void drawImage(GuiGraphics g, String name, int tall, int x, int y) {
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("rafasconquest", "textures/gui/book/" + name + ".png");
+        int[] size = imageSizes.computeIfAbsent(name, n -> {
+            try (java.io.InputStream in = minecraft.getResourceManager().open(id);
+                 com.mojang.blaze3d.platform.NativeImage image = com.mojang.blaze3d.platform.NativeImage.read(in)) {
+                return new int[]{image.getWidth(), image.getHeight()};
+            } catch (java.io.IOException e) {
+                return new int[]{0, 0};
+            }
+        });
+        if (size[0] == 0) { // missing: a box with its name, so the gap is plain
+            g.renderOutline(x, y, TEXT_W, tall - 1, PAPER_EDGE);
+            g.drawString(font, name, x + 3, y + 3, 0xFF7A6A50, false);
+            return;
+        }
+        float fit = Math.min((float) TEXT_W / size[0], (float) (tall - 1) / size[1]);
+        int w = Math.round(size[0] * fit), h = Math.round(size[1] * fit);
+        g.blit(id, x + (TEXT_W - w) / 2, y + (tall - 1 - h) / 2, w, h, 0, 0, size[0], size[1], size[0], size[1]);
     }
 
     // ---- The search dropdown ----

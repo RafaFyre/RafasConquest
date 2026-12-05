@@ -1,1 +1,6 @@
-{ "parent": "rafasconquest:block/gate_planks" }
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "rafasconquest:item/gate_planks"
+  }
+}

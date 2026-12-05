@@ -273,6 +273,7 @@ public final class CharacterCreation {
         ItemStack weapon = Armoury.startingWeapon(Race.values()[picks.race()].homeland(), PlayerStats.WEAPONS[picks.weapon()]);
         give(player, weapon, null);
         give(player, new ItemStack(rafasconquest.content.ConquestContent.GUIDE_BOOK.get()), null); // the tutorial book
+        give(player, new ItemStack(rafasconquest.content.ConquestContent.NEWSPAPER.get()), null);
         if (!picks.headOrnament().isEmpty()) {
             give(player, Armoury.decorated("minecraft:leather_helmet", picks.headOrnament()), EquipmentSlot.HEAD);
         }

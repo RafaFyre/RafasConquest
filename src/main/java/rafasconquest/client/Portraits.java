@@ -126,6 +126,26 @@ public final class Portraits {
         }
     }
 
+    /** An information-tab icon, {@code size} across with its top left at (x, y): textures/gui/icons/{@code key}.png, e.g. "traits/brave". */
+    public static void icon(GuiGraphics g, String key, int x, int y, int size) {
+        g.blit(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("rafasconquest", "textures/gui/icons/" + key + ".png"),
+                x, y, size, size, 0, 0, 32, 32, 32, 32);
+    }
+
+    /** The icon key of an enum value in a group: ("race", SUNBORN) gives "race/sunborn". */
+    static String iconKey(String group, Enum<?> value) {
+        return group + "/" + value.name().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    /** A faith's icon: each cult its own, a broad faith by how its name ends ("-ism", "Creed", "Rite", "Way", "Covenant"). */
+    static String faithIcon(rafasconquest.people.Faith f) {
+        if (f.cult()) {
+            return "faith/cult_" + f.name().substring("Cult of the ".length()).toLowerCase(java.util.Locale.ROOT).replace(' ', '_');
+        }
+        String n = f.name();
+        return "faith/faith_" + (n.endsWith("ism") ? "ism" : n.substring(n.lastIndexOf(' ') + 1).toLowerCase(java.util.Locale.ROOT));
+    }
+
     /** A nation's banner, ready to draw at any size as a loom shows one. */
     static final class Banner {
         @Nullable

@@ -1,1 +1,6 @@
-{ "parent": "createbigcannons:block/cannon_mount/cannon_mount" }
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "rafasconquest:item/sponson_cannon_mount"
+  }
+}

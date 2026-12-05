@@ -1,1 +1,6 @@
-{ "parent": "rafasconquest:block/ship_engine" }
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "rafasconquest:item/ship_onager"
+  }
+}

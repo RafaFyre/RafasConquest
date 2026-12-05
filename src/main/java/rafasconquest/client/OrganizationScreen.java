@@ -59,14 +59,14 @@ public class OrganizationScreen extends NationScreen {
         Organization o = org();
         Realm realm = base.realm();
         List<String[]> lines = new ArrayList<>();
-        lines.add(new String[]{"Organization", "A sword sanctum: a school of the sword"});
+        lines.add(new String[]{null, "Organization", "A sword sanctum: a school of the sword"});
         if (o.head() >= 0) {
             Person head = realm.people().get(o.head());
-            lines.add(new String[]{"Headed by " + head.name(), "Sword God"});
+            lines.add(new String[]{"titles/sword_god", "Headed by " + head.name(), "Sword God"});
         }
-        lines.add(new String[]{o.kings().size() + " Sword King" + (o.kings().size() == 1 ? "" : "s"), "Trained here"});
-        lines.add(new String[]{o.saints().size() + " Sword Saint" + (o.saints().size() == 1 ? "" : "s"), "Trained here"});
-        lines.add(new String[]{"Seat: " + base.names().get(base.nations().get(o.nation()).seat())});
+        lines.add(new String[]{"titles/sword_king", o.kings().size() + " Sword King" + (o.kings().size() == 1 ? "" : "s"), "Trained here"});
+        lines.add(new String[]{"titles/sword_saint", o.saints().size() + " Sword Saint" + (o.saints().size() == 1 ? "" : "s"), "Trained here"});
+        lines.add(new String[]{"character/hold", "Seat: " + base.names().get(base.nations().get(o.nation()).seat())});
         return lines;
     }
 

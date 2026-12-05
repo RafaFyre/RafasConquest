@@ -51,6 +51,7 @@ Welcome to Rafas Conquest. I'm Rafa, in book form. My mod is very large and very
 * technology
 * building cities
 * vassals
+* feuds
 * conflict between vassals
 * expanding
 
@@ -162,6 +163,50 @@ Welcome to Rafas Conquest. I'm Rafa, in book form. My mod is very large and very
 ## Building cities
 ---
 ## Vassals
+
+## Feuds
+Feuds are private wars between lords in peacetime.
+
+A province's lord is whoever holds its county seat: a player, or the character there if they serve the province's nation. With neither, it is the nation's ruler. A feud can hand a province to another lord.
+
+How a feud starts. Each day, rival lords may fall to feuding if:
+* they think -40 or worse of each other
+* their lands touch
+* neither is already feuding, or at truce with the other
+* neither nation is at war
+* one is not the other's liege or vassal
+* a 5% roll, times the lord's aggression, succeeds: hot-heads feud sooner
+
+A neighbour may feud a landed player too, judging them by its own temper: ambitious, greedy, arrogant, wrathful, vengeful, paranoid and callous lords count against you, generous, humble, forgiving, compassionate and trusting ones for you. At -20 or worse, it may start one.
+
+Feuds can be between lords of one nation, or of two nations at peace.
+
+Each day of a feud the more warlike side moves (against a player, the other lord always does). The moves:
+
+| Move | Result |
+|---|---|
+| Raid | 1 point, 8 emeralds |
+| Skirmish | 2 points, captives |
+| Duel | 3 points |
+| Peace | Ends the feud |
+| Nothing | Waits a day |
+
+Martial lords call more skirmishes. A duel needs a champion of prowess 8 or more. Forgiving, calm and compassionate lords make peace more often.
+
+A skirmish or duel is called at dawn for midday, on the border between the two lords, and announced with its place. If a player is within 400 blocks it is fought for real; otherwise troops or prowess decide it. A player's sworn sword fights at prowess 12. A champion who wins earns their lord's favour.
+
+Most champions yield when badly hurt. Some fight to the death: wrathful, vengeful, callous and arrogant ones more often, compassionate, craven and calm ones less, and far more often if the other side has killed one of their own before. A champion who loses such a duel dies.
+
+How a feud ends:
+* One side leads by 4 points: the other yields and pays a border province (never a seat), a ransom of 32 emeralds if the winner holds captives, or 24 emeralds of tribute. Ambitious winners like land, greedy ones emeralds.
+* Either side makes peace.
+* Their ruler orders it ended, if both lords are theirs. Diplomatic and just rulers do so sooner. An arbitrary ruler makes the lord they like less pay the other 24 emeralds.
+* After 12 days it burns out.
+* Their lands no longer touch.
+
+Every feud ends in a 3 day truce between the two lords. While either lord's nation is at war, their feuds wait.
+
+A skirmish lost across a border may anger the loser's ruler into a real war against the winner's nation (20% times that ruler's aggression).
 
 ## Conflict between vassals
 ---

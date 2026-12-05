@@ -1,3 +1,6 @@
 {
-  "parent": "rafasconquest:block/gravel_slab"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "rafasconquest:item/gravel_slab"
+  }
 }

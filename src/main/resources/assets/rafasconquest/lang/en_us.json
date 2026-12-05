@@ -53,6 +53,8 @@
   "entity.rafasconquest.recruiter": "Recruiter",
   "item.rafasconquest.world_map": "World Map",
   "item.rafasconquest.guide_book": "The Great Book of Conquest",
+  "item.rafasconquest.newspaper": "The Chronicle",
+  "newspaper.rafasconquest.masthead": "The Chronicle",
   "item.rafasconquest.grapple_hook": "Grapple Hook",
   "entity.rafasconquest.grapple_hook": "Grapple Hook",
   "block.rafasconquest.oar_left": "Oar Block (Left)",

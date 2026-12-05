@@ -10,7 +10,7 @@ import java.util.List;
 /** Sends the politics to the players: on joining, and whenever a day or a battle changes them. */
 public final class PoliticsSync {
     /** How much of the news a client keeps. */
-    static final int NEWS = 12;
+    static final int NEWS = Politics.CHRONICLE; // the whole chronicle: the newspaper keeps back issues
 
     private PoliticsSync() {
     }

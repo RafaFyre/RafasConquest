@@ -20,18 +20,20 @@ class CommandBookTest {
                 assertTrue(line.text().length() <= (bold ? CommandBook.BOLD_WIDTH : CommandBook.WIDTH), "line too wide: " + line.text());
             }
         }
-        String laidOut = pages.stream().flatMap(List::stream).map(CommandBook.Line::text).collect(Collectors.joining(" "));
-        String words = text.replaceAll("(?m)^(#+ |\\* |---$)", "").replaceAll("\\s+", "");
+        // Tables (their cells' lines interleave) and pictures are left out of the word check.
+        String laidOut = pages.stream().flatMap(List::stream).filter(l -> l.kind().compareTo(CommandBook.Kind.IMAGE) < 0)
+                .map(CommandBook.Line::text).collect(Collectors.joining(" "));
+        String words = text.replaceAll("(?m)^(\\|.*|!\\[.*)$", "").replaceAll("(?m)^(#+ |\\* |---$)", "").replaceAll("\\s+", "");
         assertEquals(words, laidOut.replace("•", "").replaceAll("\\s+", ""));
     }
 
     @Test
-    void chaptersBeforeTheGlossaryTake63Pages() {
+    void chaptersBeforeTheGlossaryTake79Pages() {
         List<CommandBook.Hit> basics = CommandBook.search("The world, life, and death");
         List<CommandBook.Hit> glossary = CommandBook.search("Reading this book");
         int first = basics.get(basics.size() - 1).page(); // the chapter's page, after the contents' mention
         int last = glossary.get(0).page();
-        assertEquals(63, last - first);
+        assertEquals(79, last - first); // 63 blank chapter pages, plus the Feuds section
         assertEquals("Command Glossary", glossary.get(0).chapter());
     }
 
@@ -49,6 +51,27 @@ class CommandBookTest {
         List<Integer> laws = contents.stream().filter(l -> l.source().startsWith("laws")).map(CommandBook.Line::link).distinct().toList();
         assertEquals(2, laws.size(), "CMV and GSV laws are different pages");
         assertTrue(contents.stream().noneMatch(l -> l.text().contains("•")));
+    }
+
+    @Test
+    void tablesFitTheirColumnsAndPicturesTheirLines() {
+        List<CommandBook.Line> lines = CommandBook.pages("| Move | Result |\n|---|---|\n| Skirmish | 2 points, captives and more besides |\n\n![map](3)\n")
+                .stream().flatMap(List::stream).toList();
+        assertEquals(CommandBook.Kind.TABLE_HEAD, lines.get(0).kind());
+        assertEquals(CommandBook.Kind.TABLE_ROW, lines.get(1).kind());
+        assertEquals(CommandBook.Kind.TABLE, lines.get(2).kind());
+        List<Integer> widths = lines.get(0).widths();
+        assertTrue(widths.stream().mapToInt(Integer::intValue).sum() + widths.size() - 1 <= CommandBook.WIDTH, "widths " + widths);
+        for (CommandBook.Line line : lines) {
+            if (line.cells() != null && line.kind() != CommandBook.Kind.IMAGE) {
+                for (int c = 0; c < line.cells().size(); c++) {
+                    assertTrue(line.cells().get(c).length() <= widths.get(c), "cell too wide: " + line.cells().get(c));
+                }
+            }
+        }
+        List<CommandBook.Line> picture = lines.stream().filter(l -> l.kind() == CommandBook.Kind.IMAGE).toList();
+        assertEquals(3, picture.size());
+        assertEquals(List.of("map"), picture.get(0).cells());
     }
 
     @Test

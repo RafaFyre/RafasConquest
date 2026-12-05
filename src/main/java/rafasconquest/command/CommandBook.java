@@ -25,8 +25,12 @@ public final class CommandBook {
     /** Characters of the page kept either side of a search match. */
     private static final int AROUND = 35;
 
-    /** HEADING ("# "): a chapter, on a new page. SUBHEADING ("## "): bold, no new page. ITEM ("* "): indented. */
-    enum Kind { HEADING, SUBHEADING, ITEM, COMMAND, TEXT }
+    /**
+     * HEADING ("# "): a chapter, on a new page. SUBHEADING ("## "): bold, no new page. ITEM ("* "): indented.
+     * IMAGE ("![name](lines)"): a picture lines tall. TABLE_HEAD, TABLE_ROW, TABLE: a table's header, the first line of
+     * a row, and a row's further lines ("| a | b |" rows; a "|---|---|" line after the first makes it the header).
+     */
+    public enum Kind { HEADING, SUBHEADING, ITEM, COMMAND, TEXT, IMAGE, TABLE_HEAD, TABLE_ROW, TABLE }
 
     /** How far an item is indented. */
     static final String INDENT = "  ";
@@ -35,17 +39,25 @@ public final class CommandBook {
 
     /**
      * One line of a page. {@code source}: the whole heading or item it was wrapped from (null for other lines);
-     * {@code link}: the page (from 0) it turns to when clicked, or -1.
+     * {@code link}: the page (from 0) it turns to when clicked, or -1. {@code cells}, {@code widths}: a table line's
+     * cell texts and column widths (in characters); an image's first line: its name and height in lines. Else null.
      */
-    record Line(String text, Kind kind, String source, int link) {
+    public record Line(String text, Kind kind, String source, int link, List<String> cells, List<Integer> widths) {
         Line(String text, Kind kind) {
             this(text, kind, null, -1);
         }
 
+        Line(String text, Kind kind, String source, int link) {
+            this(text, kind, source, link, null, null);
+        }
+
         Line linked(int page) {
-            return new Line(text, kind, source, page);
+            return new Line(text, kind, source, page, cells, widths);
         }
     }
+
+    /** The default height of a picture, in lines. */
+    static final int IMAGE_LINES = 6;
 
     /** A mention of a searched word: the text about it, its page (from 1) and the chapter it is in. */
     public record Hit(String excerpt, int page, String chapter) {
@@ -67,6 +79,10 @@ public final class CommandBook {
         for (List<Line> page : pages(read())) {
             MutableComponent text = Component.empty();
             for (Line line : page) {
+                if (line.kind().compareTo(Kind.IMAGE) >= 0) { // pictures and tables: GuideScreen draws them over a blank line
+                    text.append("\n");
+                    continue;
+                }
                 String words = line.text();
                 if (line.kind() == Kind.ITEM) { // the indent is never underlined
                     text.append(INDENT);
@@ -75,7 +91,7 @@ public final class CommandBook {
                 MutableComponent part = Component.literal(words).withStyle(switch (line.kind()) {
                     case HEADING, SUBHEADING -> ChatFormatting.BOLD;
                     case COMMAND -> ChatFormatting.DARK_BLUE;
-                    case ITEM, TEXT -> ChatFormatting.RESET;
+                    default -> ChatFormatting.RESET;
                 });
                 if (line.link() >= 0) { // looks plain; GuideScreen highlights it under the cursor and turns there on a click
                     part.withStyle(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.CHANGE_PAGE, String.valueOf(line.link() + 1)))
@@ -94,6 +110,11 @@ public final class CommandBook {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /** Every page of the book as its lines, for GuideScreen to draw the pictures and tables. */
+    public static List<List<Line>> layout() {
+        return pages(read());
     }
 
     /** Every mention of {@code query} in the book, in page order. */
@@ -154,14 +175,40 @@ public final class CommandBook {
 
     /**
      * Lays the text out in pages: "# " lines are chapters (each starts a page), "## " bold headings, "* " bullets,
-     * "/" lines commands, blank lines end an entry, "---" ends the page (blank pages too, for chapters to be written).
+     * "/" lines commands, blank lines end an entry, "---" ends the page (blank pages too, for chapters to be written),
+     * "| a | b |" lines a table, "![name](lines)" a picture from textures/gui/book/name.png.
      * An entry that fits on one page is never split across two.
      */
     static List<List<Line>> pages(String text) {
         List<List<Line>> pages = new ArrayList<>();
         List<List<Line>> page = new ArrayList<>(List.of(new ArrayList<>())); // the page being filled, boxed for the helper
         List<Line> entry = new ArrayList<>();
+        List<String[]> table = new ArrayList<>();
+        boolean[] header = {false};
         for (String raw : (text + "\n\n").split("\r?\n", -1)) { // -1 keeps the closing blank lines that flush the last entry
+            if (raw.startsWith("|")) {
+                if (raw.matches("\\|[-:| ]*-[-:| ]*")) { // |---|---|: the row above is the header
+                    header[0] = table.size() == 1;
+                } else {
+                    table.add(raw.replaceAll("^\\||\\|\\s*$", "").split("\\|", -1));
+                }
+                continue;
+            }
+            if (!table.isEmpty()) {
+                table(table, header[0], entry);
+                table.clear();
+                header[0] = false;
+            }
+            if (raw.startsWith("![") && raw.contains("]")) { // ![name](lines)
+                String name = raw.substring(2, raw.indexOf(']')).trim();
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\]\\((\\d+)\\)").matcher(raw);
+                int tall = Math.max(1, Math.min(LINES, m.find() ? Integer.parseInt(m.group(1)) : IMAGE_LINES));
+                entry.add(new Line("", Kind.IMAGE, null, -1, List.of(name), List.of(tall)));
+                for (int i = 1; i < tall; i++) {
+                    entry.add(new Line("", Kind.IMAGE));
+                }
+                continue;
+            }
             if (raw.isBlank() || raw.equals("---")) {
                 place(entry, page, pages);
                 if (raw.equals("---")) {
@@ -276,6 +323,61 @@ public final class CommandBook {
         }
         current.set(0, page);
         entry.clear();
+    }
+
+    /**
+     * A table's lines: each column as wide as its longest word, the room left shared by how much more its cells hold,
+     * a character's gap between columns for the rule; each cell wrapped to its column, a row as tall as its tallest.
+     */
+    static void table(List<String[]> rows, boolean header, List<Line> entry) {
+        int n = rows.stream().mapToInt(r -> r.length).max().orElse(1);
+        int room = WIDTH - (n - 1);
+        int[] w = new int[n];
+        int[] longest = new int[n];
+        for (String[] row : rows) {
+            for (int c = 0; c < row.length; c++) {
+                String cell = row[c].trim();
+                longest[c] = Math.max(longest[c], cell.length());
+                for (String word : cell.split(" +")) {
+                    w[c] = Math.max(w[c], word.length());
+                }
+            }
+        }
+        int sum = 0;
+        for (int c = 0; c < n; c++) {
+            w[c] = Math.max(1, w[c]);
+            sum += w[c];
+        }
+        if (sum > room) { // long words: shrink every column (wrap cuts the words)
+            for (int c = 0; c < n; c++) {
+                w[c] = Math.max(1, w[c] * room / sum);
+            }
+        }
+        int left = room - java.util.Arrays.stream(w).sum(), want = 0;
+        for (int c = 0; c < n; c++) {
+            want += Math.max(0, longest[c] - w[c]);
+        }
+        for (int c = 0; c < n && want > 0; c++) {
+            w[c] += left * Math.max(0, longest[c] - w[c]) / want;
+        }
+        List<Integer> widths = java.util.Arrays.stream(w).boxed().toList();
+        for (int r = 0; r < rows.size(); r++) {
+            List<List<String>> cells = new ArrayList<>();
+            int tall = 1;
+            for (int c = 0; c < n; c++) {
+                List<String> wrapped = c < rows.get(r).length && !rows.get(r)[c].isBlank() ? wrap(rows.get(r)[c].trim(), w[c]) : List.of();
+                cells.add(wrapped);
+                tall = Math.max(tall, wrapped.size());
+            }
+            for (int i = 0; i < tall; i++) {
+                List<String> line = new ArrayList<>();
+                for (List<String> cell : cells) {
+                    line.add(i < cell.size() ? cell.get(i) : "");
+                }
+                Kind kind = r == 0 && header ? Kind.TABLE_HEAD : i == 0 ? Kind.TABLE_ROW : Kind.TABLE;
+                entry.add(new Line(String.join(" ", line).trim(), kind, null, -1, line, widths));
+            }
+        }
     }
 
     static List<String> wrap(String text, int width) {

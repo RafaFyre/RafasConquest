@@ -128,11 +128,11 @@ public class NationScreen extends Screen {
         List<String[]> bullets = facts();
         int listWidth = 0;
         for (String[] b : bullets) {
-            listWidth = Math.max(listWidth, Math.max(font.width(b[0]) + 30, b.length > 1 ? font.width(b[1]) + 30 : 0));
+            listWidth = Math.max(listWidth, Math.max(font.width(b[1]) + 30, b.length > 2 ? font.width(b[2]) + 30 : 0));
         }
         int listHeight = 8;
         for (String[] b : bullets) {
-            listHeight += b.length > 1 ? 22 : 13;
+            listHeight += b.length > 2 ? 22 : 13;
         }
         int listTop = 42;
         g.fill(boxX, listTop, boxX + listWidth, listTop + listHeight, BOX);
@@ -177,7 +177,7 @@ public class NationScreen extends Screen {
         return "Population " + String.format("%,d", base.realm().demographics(nation).population());
     }
 
-    /** The lines beside the diamonds: each a line, and maybe a quieter one under it. */
+    /** The lines beside the icons: each an icon (null for a plain diamond), a line, and maybe a quieter one under it. */
     protected List<String[]> facts() {
         List<String[]> lines = bullets(base.realm(), base.nations().get(nation), base.realm().demographics(nation));
         lines.addAll(politics());
@@ -208,7 +208,7 @@ public class NationScreen extends Screen {
                 }
             }
             String army = forces.isEmpty() ? "no army in the field" : String.join("; ", forces);
-            lines.add(new String[]{"At war with " + base.nations().get(attacking ? w[1] : w[0]).name(),
+            lines.add(new String[]{"nation/at_war", "At war with " + base.nations().get(attacking ? w[1] : w[0]).name(),
                     (attacking ? "For the " : "Defending the ") + title + ": " + w[5] + " of " + w[6] + " counties taken; " + army});
         }
         List<String> allies = new ArrayList<>();
@@ -218,10 +218,10 @@ public class NationScreen extends Screen {
             }
         }
         if (!allies.isEmpty()) {
-            lines.add(new String[]{"Allied with " + String.join(", ", allies)});
+            lines.add(new String[]{"nation/allied", "Allied with " + String.join(", ", allies)});
         }
         if (lines.isEmpty()) {
-            lines.add(new String[]{"At peace"});
+            lines.add(new String[]{"nation/at_peace", "At peace"});
         }
         return lines;
     }
@@ -303,24 +303,24 @@ public class NationScreen extends Screen {
             case COUNTY -> "City-state";
         };
     }
-
+    /** The nation's own lines, in the shape of {@link #facts()}. */
     /** The lines beside the diamonds: each a line, and maybe a quieter one under it. */
     private List<String[]> bullets(Realm realm, BaseMap.Nation n, Demographics people) {
         List<String[]> lines = new ArrayList<>();
-        lines.add(new String[]{rank(n)});
+        lines.add(new String[]{n.sanctum() ? "titles/sword_god" : Portraits.iconKey("titles", n.tier()), rank(n)});
         if (nation < realm.nationFaith().length) {
             String faith = realm.faiths().get(realm.nationFaith()[nation]).name();
-            lines.add(new String[]{"Followers of " + (faith.contains(" ") ? "the " : "") + faith, piety(realm.nationPiety()[nation])});
+            lines.add(new String[]{Portraits.faithIcon(realm.faiths().get(realm.nationFaith()[nation])), "Followers of " + (faith.contains(" ") ? "the " : "") + faith, piety(realm.nationPiety()[nation])});
         }
         if (ruler >= 0) {
-            lines.add(new String[]{ways(realm.people().get(ruler))});
+            lines.add(new String[]{null, ways(realm.people().get(ruler))});
         }
         if (nation < realm.nationCulture().length) {
-            lines.add(new String[]{realm.cultures().get(realm.nationCulture()[nation]).name(),
+            lines.add(new String[]{Portraits.iconKey("culture", realm.cultures().get(realm.nationCulture()[nation]).homeland()), realm.cultures().get(realm.nationCulture()[nation]).name(),
                     "Cultures: " + shares(people.cultures(), h -> realm.cultures().get(h).name())});
         }
         Race race = Race.values()[Demographics.largest(people.races())];
-        lines.add(new String[]{"Mostly " + race.title(), "Races: " + shares(people.races(), h -> Race.values()[h].title())});
+        lines.add(new String[]{Portraits.iconKey("race", race), "Mostly " + race.title(), "Races: " + shares(people.races(), h -> Race.values()[h].title())});
         return lines;
     }
 

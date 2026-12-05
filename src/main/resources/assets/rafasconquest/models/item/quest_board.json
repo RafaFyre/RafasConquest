@@ -1,3 +1,6 @@
 {
-  "parent": "rafasconquest:block/quest_board"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "rafasconquest:item/quest_board"
+  }
 }

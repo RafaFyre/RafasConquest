@@ -1,3 +1,6 @@
 {
-  "parent": "rafasconquest:block/dirt_path_slab"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "rafasconquest:item/dirt_path_slab"
+  }
 }

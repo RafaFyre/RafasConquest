@@ -33,4 +33,4 @@ land = " meet in battle"
 
 [herald]
 prefix = "[Herald] "
-yesterday = "Yesterday: {text}"
+edition = "The morning paper is out: {count} stories from yesterday. Read them in The Chronicle."

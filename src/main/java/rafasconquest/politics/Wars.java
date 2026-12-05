@@ -925,13 +925,12 @@ public final class Wars {
         return -1;
     }
 
-    /** The heralds: yesterday's news, today. */
+    /** The heralds: a new edition of the newspaper, with yesterday's news, is out. */
     private static void heralds(MinecraftServer server, Politics politics, long day) {
-        for (Politics.Event e : politics.chronicle()) {
-            if (e.day() == day - 1) {
-                server.getPlayerList().broadcastSystemMessage(Component.literal(say("herald.prefix")).withStyle(ChatFormatting.GOLD)
-                        .append(Component.literal(say("herald.yesterday", "text", e.text())).withStyle(ChatFormatting.YELLOW)), false);
-            }
+        long stories = politics.chronicle().stream().filter(e -> e.day() == day - 1).count();
+        if (stories > 0) {
+            server.getPlayerList().broadcastSystemMessage(Component.literal(say("herald.prefix")).withStyle(ChatFormatting.GOLD)
+                    .append(Component.literal(say("herald.edition", "count", stories)).withStyle(ChatFormatting.YELLOW)), false);
         }
     }
 
